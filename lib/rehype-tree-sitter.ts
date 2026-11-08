@@ -28,7 +28,7 @@ function runArborium(lang: string, code: string) {
         '--html',
       ],
       (err, stdout) => {
-        if (err) {
+        if (err instanceof Error) {
           reject(err)
         } else {
           resolve(stdout)
@@ -56,7 +56,9 @@ async function highlightCode(lang: string, code: string) {
         { cause: error },
       )
     }
-    console.warn(`arborium could not highlight a ${lang} block: ${error}`)
+    const reason =
+      error instanceof Error ? error.toString() : JSON.stringify(error)
+    console.warn(`arborium could not highlight a ${lang} block: ${reason}`)
     return null
   }
 }
