@@ -8,7 +8,7 @@
     "astro": "astro",
     "lint": "oxlint",
     "format": "oxfmt",
-    "typecheck": "astro sync && tsc --noEmit",
+    "typecheck": "astro sync && tsrs --noEmit",
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
@@ -25,6 +25,7 @@
     "@types/node": "^26.6.6",
     "oxfmt": "^0.76.0",
     "oxlint": "^1.91.0",
+    "tsrs": "0.23.0-ts7.1.0-beta",
     "typescript": "^7.0.2"
   }
 }

@@ -27,7 +27,8 @@ pnpm dev
 
 Starts locally on http://localhost:3000
 
-Checks: `pnpm lint` (oxlint), `pnpm format` (oxfmt), `pnpm typecheck` (tsc)
+Checks: `pnpm lint` (oxlint), `pnpm format` (oxfmt), `pnpm typecheck` (tsrs, the
+Rust port of tsc)
 
 ## Note
 
