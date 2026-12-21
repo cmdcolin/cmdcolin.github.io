@@ -5,7 +5,7 @@ use Exporter 'import';
 
 our @EXPORT = qw(
   esc_html esc_attr esc_xml trim rtrim indent_width strip_indent slugify
-  word_set enc_decode enc_encode fence_open fence_closes read_file write_file
+  word_set fence_open fence_closes read_file write_file
 );
 
 sub esc_html {
@@ -69,18 +69,6 @@ sub slugify {
 
 sub word_set {
   return { map { $_ => 1 } split ' ', $_[0] };
-}
-
-sub enc_decode {
-  my ($s) = @_;
-  $s =~ s/\\(.?)/$1 eq 'n' ? "\n" : $1 eq 't' ? "\t" : $1/gse;
-  return $s;
-}
-
-sub enc_encode {
-  my ($s) = @_;
-  $s =~ s/([\\\n\t])/$1 eq "\n" ? '\\n' : $1 eq "\t" ? '\\t' : '\\\\'/ge;
-  return $s;
 }
 
 sub fence_open {

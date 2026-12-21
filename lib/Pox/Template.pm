@@ -29,7 +29,7 @@ sub tpl_load {
   while (my $line = <$fh>) {
     chomp $line;
     my $tab = index $line, "\t";
-    $DATA{ substr $line, 0, $tab } = enc_decode(substr $line, $tab + 1) if $tab >= 0;
+    $DATA{ substr $line, 0, $tab } = substr $line, $tab + 1 if $tab >= 0;
   }
   close $fh;
 }

@@ -216,7 +216,7 @@ for my $doc (@docs) {
     $outfile = "$out$url";
   } else {
     $outfile = "$out$url.html";
-    $alias = "$out$url/index.html" if $opt{pretty} ne '0';
+    $alias = "$out$url/index.html";
   }
   print {$manifest} join("\t", @$doc{qw(id path url layout ext date)}, $outfile, $alias), "\n";
   $dirs{ parent($_) } = 1 for grep { $_ ne '' } $outfile, $alias;

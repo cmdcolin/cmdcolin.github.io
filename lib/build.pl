@@ -51,6 +51,14 @@ sub layout {
 
 tpl_load($opt{data});
 
+my $css = '';
+for my $file (sort glob 'assets/css/*.css') {
+  $css .= read_file($file) . "\n";
+}
+$css = min_css($css);
+$DATA{'site.css'} = $css;
+write_file("$opt{out}/assets/css/main.css", "$css\n");
+
 my @manifest = map { +{ id => $_->[0], url => $_->[2], layout => $_->[3], ext => $_->[4],
   date => $_->[5], out => $_->[6], alias => $_->[7] // '' } } tsv($opt{manifest});
 

@@ -12,7 +12,6 @@ commands:
   build     build the site into the output directory
   serve     run the development server
   new       create a document under content/
-  render    run a single pipeline stage on stdin or a file
   deploy    push the built site to the gh-pages branch
 
 run "pox <command> --help" where a command takes options.
@@ -23,7 +22,7 @@ command=${1:-help}
 [ $# -eq 0 ] || shift
 
 case "$command" in
-  build|serve|new|render|deploy)
+  build|serve|new|deploy)
     exec "$root/bin/$command" "$@"
     ;;
   help|-h|--help)

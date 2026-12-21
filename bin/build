@@ -12,23 +12,12 @@ LIB=lib
 
 . ./site.conf
 
-content=${CONTENT_DIR:-${content_dir:-content}}
-out=${OUTPUT_DIR:-${output_dir:-_site}}
-work=${BUILD_WORK_DIR:-.build}
-tab=$(printf '\t')
+content=content
+out=${output_dir:-_site}
+work=.build
 
 rm -rf "$out" "$work"
-mkdir -p "$out" "$work/doc"
-
-# ---------------------------------------------------------------- stylesheet
-
-: > "$work/all.css"
-for f in assets/css/*.css; do
-  [ -e "$f" ] || continue
-  cat "$f" >> "$work/all.css"
-  printf '\n' >> "$work/all.css"
-done
-perl "$LIB/render.pl" minify kind css file "$work/all.css" > "$work/site.css"
+mkdir -p "$out/assets/css" "$work/doc"
 
 # ----------------------------------------------------------- directory defaults
 #
@@ -63,7 +52,6 @@ done
   printf 'site.buildDate\t%s\n' "$(date -u +%Y-%m-%d)"
   printf 'site.buildDateRfc822\t%s\n' \
     "$(date -u '+%a, %d %b %Y %H:%M:%S +0000')"
-  perl "$LIB/render.pl" encode key site.css file "$work/site.css"
 } > "$work/site.data"
 
 # ------------------------------------------------------------------- scan
@@ -73,19 +61,17 @@ find "$content" -type f ! -name _defaults.conf | LC_ALL=C sort \
 
 perl "$LIB/scan.pl" content "$content" work "$work" out "$out" \
   dirconf "$work/dirconf.tsv" files "$work/files.txt" \
-  feed_limit "${feed_limit:-20}" pretty "${pretty_urls:-1}" drafts "${DRAFTS:-0}"
+  feed_limit "${feed_limit:-20}" drafts "${DRAFTS:-0}"
 
 cat "$work/content.data" >> "$work/site.data"
 
 # ------------------------------------------------------------------- render
 
 count=$(perl "$LIB/build.pl" data "$work/site.data" manifest "$work/manifest.tsv" \
-  groups "$work/groups.tsv" feed "$work/feed.tsv" work "$work")
+  groups "$work/groups.tsv" feed "$work/feed.tsv" work "$work" out "$out")
 
 # -------------------------------------------------------------------- assets
 
-mkdir -p "$out/assets/css"
-cp "$work/site.css" "$out/assets/css/main.css"
 if [ -d public ]; then
   (cd public && find . -type f | sed 's|^\./||') | while read -r f; do
     mkdir -p "$out/$(dirname "$f")"
