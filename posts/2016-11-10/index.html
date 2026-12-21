@@ -1,34 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="description" content="Creating a JBrowse plugin"><meta name="viewport" content="width=device-width"><link rel="icon" type="image/x-icon" href="/favicon.ico"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="/rss.xml"><meta name="generator" content="Astro v7.4.5"><title>Creating a JBrowse plugin</title><style>.container[data-astro-cid-vobai22x]{max-width:800px;margin:0 auto;padding:0 1rem}article[data-astro-cid-p5wnqomb]{max-width:100%}.post-content[data-astro-cid-p5wnqomb]{margin:2rem 0;line-height:1.6}
-</style><link rel="stylesheet" href="/_astro/Layout.BSA--c2y.css"></head><body><div><a href="/">Misc scribbles</a></div><div class="container" data-astro-cid-vobai22x><article data-astro-cid-p5wnqomb><div data-astro-cid-p5wnqomb><h1 data-astro-cid-p5wnqomb>Creating a JBrowse plugin</h1><h4 data-astro-cid-p5wnqomb>2016-11-10</h4></div><div class="post-content" data-astro-cid-p5wnqomb><p>I have been very impressed with peoples creativity and willingness to dig into
-all the details of JBrowse to customize its features. One great way to do this
-in a modular way is to create a “JBrowse plugin”. This concept sounds hard but
-you can set up a simple couple of files and refresh your browser and it will
-“just work”!</p>
-<h2 id="introduction-to-the-plugin-mindset">Introduction to the plugin mindset</h2>
-<p>In a plugin, you can define new things like custom track types, custom adaptors
-to new file types, new track selectors, or something really different. A key
-insight about the custom types of tracks and things though is that you can put
-the name of your new custom class in the jbrowse config file which will then
-find the code in your plugin and run it. Plugins can do other things, but the
-ability to just swap out track types or other components in the config file is a
-great benefit.</p>
-<h2 id="a-scenario">A scenario</h2>
-<p>One example that was talked about on the mailing list might involve adding new
-menu items for a given track. We might consider a plugin that defines a custom
-track type to add that functionality.</p>
-<p>Basically, we can use object- oriented principles to “inherit” from some
-existing track type like CanvasFeatures and then extend its functionality by
-overriding the functions.</p>
-<p>If you are not familiar with object-oriented javascript, dojo makes it pretty
-easy (but, especially get a background on this if you need to, see footnotes
-below).</p>
-<p>We can inherit a new track type by using the “define” function to include the
-dependencies needed in a file, and they are listed in an array at the top of
-your file.</p>
-<p>Then the “declare” function creates a new class. The first argument to declare
-is your parent class, like CanvasFeatures, and we type “return declare” because
-we are returning our new track class from the module.</p>
-<pre><code class="language-js"><a-f>define</a-f><a-p>([</a-p><a-s>'dojo/_base/declare'</a-s><a-p>,</a-p> <a-s>'JBrowse/View/Track/CanvasFeatures'</a-s><a-p>],</a-p> <a-k>function</a-k> <a-p>(</a-p>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/x-icon" href="/favicon.ico"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Creating a JBrowse plugin</title><meta name="description" content="I have been very impressed with peoples creativity and willingness to dig into all the details of JBrowse to customize its features. One great way to do this in a modular way is to create a &quot;JBrowse..."><meta name="author" content="Colin"><link rel="canonical" href="https://cmdcolin.github.io/posts/2016-11-10"><meta property="og:type" content="article"><meta property="og:title" content="Creating a JBrowse plugin"><meta property="og:description" content="I have been very impressed with peoples creativity and willingness to dig into all the details of JBrowse to customize its features. One great way to do this in a modular way is to create a &quot;JBrowse..."><meta property="og:url" content="https://cmdcolin.github.io/posts/2016-11-10"><meta property="og:site_name" content="Colin Diesh"><meta name="twitter:card" content="summary"><meta property="article:published_time" content="2016-11-10T00:00:00+00:00"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="https://cmdcolin.github.io/rss.xml"><style>:root{--arb-bg:#ffffff;--arb-fg:#1f2328;--arb-at:#0550ae;--arb-co:#0550ae;--arb-cb:#0550ae;--arb-fb:#8250df;--arb-f:#8250df;--arb-fm:#8250df;--arb-k:#cf222e;--arb-kc:#cf222e;--arb-ko:#cf222e;--arb-kd:#cf222e;--arb-ke:#cf222e;--arb-kf:#cf222e;--arb-ki:#cf222e;--arb-kp:#cf222e;--arb-kr:#cf222e;--arb-kt:#cf222e;--arb-ky:#cf222e;--arb-o:#cf222e;--arb-pr:#0550ae;--arb-p:#1f2328;--arb-pb:#1f2328;--arb-pd:#1f2328;--arb-ps:#0550ae;--arb-s:#0a3069;--arb-ss:#cf222e;--arb-tg:#116329;--arb-td:#116329;--arb-te:#116329;--arb-t:#953800;--arb-tb:#953800;--arb-tq:#953800;--arb-v:#1f2328;--arb-vb:#953800;--arb-vp:#953800;--arb-c:#6e7781;--arb-cd:#6e7781;--arb-m:#0550ae;--arb-l:#8250df;--arb-n:#0550ae;--arb-tl:#1f2328;--arb-tu:#0969da;--arb-tr:#8250df;--arb-se:#0550ae;--arb-tt:#8250df;--arb-sp:#1f2328;--arb-in:#cf222e;--arb-sc:#cf222e;--arb-rp:#cf222e;--arb-cn:#cf222e;--arb-ex:#cf222e;--arb-pp:#cf222e;--arb-ch:#0a3069;--arb-cs:#0a3069;--arb-vm:#1f2328;--arb-fd:#8250df;--arb-tf:#953800;--arb-fc:#8250df;--arb-km:#cf222e;--arb-dr:#cf222e;--arb-rx:#0a3069}@media (prefers-color-scheme:dark){:root{--arb-bg:#0d1117;--arb-fg:#e6edf3;--arb-at:#79c0ff;--arb-co:#79c0ff;--arb-cb:#79c0ff;--arb-fb:#d2a8ff;--arb-f:#d2a8ff;--arb-fm:#d2a8ff;--arb-k:#ff7b72;--arb-kc:#ff7b72;--arb-ko:#ff7b72;--arb-kd:#ff7b72;--arb-ke:#ff7b72;--arb-kf:#ff7b72;--arb-ki:#ff7b72;--arb-kp:#ff7b72;--arb-kr:#ff7b72;--arb-kt:#ff7b72;--arb-ky:#ff7b72;--arb-o:#ff7b72;--arb-pr:#79c0ff;--arb-p:#e6edf3;--arb-pb:#e6edf3;--arb-pd:#e6edf3;--arb-ps:#79c0ff;--arb-s:#a5d6ff;--arb-ss:#ff7b72;--arb-tg:#7ee787;--arb-td:#7ee787;--arb-te:#7ee787;--arb-t:#ffa657;--arb-tb:#ffa657;--arb-tq:#ffa657;--arb-v:#e6edf3;--arb-vb:#ffa657;--arb-vp:#ffa657;--arb-c:#8b949e;--arb-cd:#8b949e;--arb-m:#79c0ff;--arb-l:#d2a8ff;--arb-n:#79c0ff;--arb-tl:#e6edf3;--arb-tu:#58a6ff;--arb-tr:#d2a8ff;--arb-se:#79c0ff;--arb-tt:#d2a8ff;--arb-sp:#e6edf3;--arb-in:#ff7b72;--arb-sc:#ff7b72;--arb-rp:#ff7b72;--arb-cn:#ff7b72;--arb-ex:#ff7b72;--arb-pp:#ff7b72;--arb-ch:#a5d6ff;--arb-cs:#a5d6ff;--arb-vm:#e6edf3;--arb-fd:#d2a8ff;--arb-tf:#ffa657;--arb-fc:#d2a8ff;--arb-km:#ff7b72;--arb-dr:#ff7b72;--arb-rx:#a5d6ff}}pre:has(>code){background:var(--arb-bg);color:var(--arb-fg);padding:1em;border-radius:6px;overflow-x:auto}a-at{color:var(--arb-at)}a-co{color:var(--arb-co)}a-cb{color:var(--arb-cb)}a-fb{color:var(--arb-fb)}a-f{color:var(--arb-f)}a-fm{color:var(--arb-fm)}a-k{color:var(--arb-k)}a-kc{color:var(--arb-kc)}a-ko{color:var(--arb-ko)}a-kd{color:var(--arb-kd)}a-ke{color:var(--arb-ke)}a-kf{color:var(--arb-kf)}a-ki{color:var(--arb-ki)}a-kp{color:var(--arb-kp)}a-kr{color:var(--arb-kr)}a-kt{color:var(--arb-kt)}a-ky{color:var(--arb-ky)}a-o{color:var(--arb-o)}a-pr{color:var(--arb-pr)}a-p{color:var(--arb-p)}a-pb{color:var(--arb-pb)}a-pd{color:var(--arb-pd)}a-ps{color:var(--arb-ps)}a-s{color:var(--arb-s)}a-ss{color:var(--arb-ss)}a-tg{color:var(--arb-tg)}a-td{color:var(--arb-td)}a-te{color:var(--arb-te)}a-t{color:var(--arb-t)}a-tb{color:var(--arb-tb)}a-tq{color:var(--arb-tq)}a-v{color:var(--arb-v)}a-vb{color:var(--arb-vb)}a-vp{color:var(--arb-vp)}a-c{color:var(--arb-c)}a-cd{color:var(--arb-cd)}a-m{color:var(--arb-m)}a-l{color:var(--arb-l)}a-n{color:var(--arb-n)}a-tl{color:var(--arb-tl)}a-em{font-style:italic}a-st{font-weight:bold}a-tu{color:var(--arb-tu);text-decoration:underline}a-tr{color:var(--arb-tr)}a-se{color:var(--arb-se)}a-tt{color:var(--arb-tt);font-weight:bold}a-tx{text-decoration:line-through}a-sp{color:var(--arb-sp)}a-in{color:var(--arb-in)}a-sc{color:var(--arb-sc)}a-rp{color:var(--arb-rp)}a-cn{color:var(--arb-cn)}a-ex{color:var(--arb-ex)}a-pp{color:var(--arb-pp)}a-ch{color:var(--arb-ch)}a-cs{color:var(--arb-cs)}a-vm{color:var(--arb-vm)}a-fd{color:var(--arb-fd)}a-tf{color:var(--arb-tf)}a-fc{color:var(--arb-fc)}a-km{color:var(--arb-km)}a-dr{color:var(--arb-dr)}a-rx{color:var(--arb-rx)}body{font-family:'Helvetica','Arial',sans-serif;background-color:Canvas;color:CanvasText;color-scheme:light dark;overflow-wrap:break-word}img{max-width:100%}pre{max-width:100%;overflow:auto;padding:10px;border-radius:5px}li+li{margin-top:10px}.container{max-width:800px;margin:0 auto;padding:0 1rem}.footer-style{margin-top:4rem}.footer-link{margin:0.5rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:0.5rem}@media (prefers-color-scheme:dark){th,td{border-color:#555}}</style></head><body><div><a href="/">Misc scribbles</a></div><div class="container"><article><h1>Creating a JBrowse plugin</h1><h4>2016-11-10</h4><div><p>I have been very impressed with peoples creativity and willingness to dig into all the details of JBrowse to customize its features. One great way to do this in a modular way is to create a "JBrowse plugin". This concept sounds hard but you can set up a simple couple of files and refresh your browser and it will "just work"!</p><h2 id="introduction-to-the-plugin-mindset"><a href="#introduction-to-the-plugin-mindset" style="margin-right: 10px">#</a>Introduction to the plugin mindset</h2><p>In a plugin, you can define new things like custom track types, custom adaptors to new file types, new track selectors, or something really different. A key insight about the custom types of tracks and things though is that you can put the name of your new custom class in the jbrowse config file which will then find the code in your plugin and run it. Plugins can do other things, but the ability to just swap out track types or other components in the config file is a great benefit.</p><h2 id="a-scenario"><a href="#a-scenario" style="margin-right: 10px">#</a>A scenario</h2><p>One example that was talked about on the mailing list might involve adding new menu items for a given track. We might consider a plugin that defines a custom track type to add that functionality.</p><p>Basically, we can use object- oriented principles to "inherit" from some existing track type like CanvasFeatures and then extend its functionality by overriding the functions.</p><p>If you are not familiar with object-oriented javascript, dojo makes it pretty easy (but, especially get a background on this if you need to, see footnotes below).</p><p>We can inherit a new track type by using the "define" function to include the dependencies needed in a file, and they are listed in an array at the top of your file.</p><p>Then the "declare" function creates a new class. The first argument to declare is your parent class, like CanvasFeatures, and we type "return declare" because we are returning our new track class from the module.</p><pre><code class="language-js"><a-f>define</a-f><a-p>([</a-p><a-s>&#39;dojo/_base/declare&#39;</a-s><a-p>,</a-p> <a-s>&#39;JBrowse/View/Track/CanvasFeatures&#39;</a-s><a-p>],</a-p> <a-k>function</a-k> <a-p>(</a-p>
   <a-v>declare</a-v><a-p>,</a-p>
   <a-cr>CanvasFeatures</a-cr><a-p>,</a-p>
 <a-p>)</a-p> <a-p>{</a-p>
@@ -39,69 +9,29 @@ we are returning our new track class from the module.</p>
       <a-v>opts</a-v><a-p>.</a-p><a-f>push</a-f><a-p>(</a-p>
         <a-c>// add an extra menu item to the array returned from parent class function</a-c>
         <a-p>{</a-p>
-          <a-pr>label</a-pr>: <a-s>'Custom item'</a-s><a-p>,</a-p>
-          <a-pr>type</a-pr>: <a-s>'dijit/CheckedMenuItem'</a-s><a-p>,</a-p>
+          <a-pr>label</a-pr>: <a-s>&#39;Custom item&#39;</a-s><a-p>,</a-p>
+          <a-pr>type</a-pr>: <a-s>&#39;dijit/CheckedMenuItem&#39;</a-s><a-p>,</a-p>
           <a-f>onClick</a-f>: <a-k>function</a-k> <a-p>(</a-p><a-v>event</a-v><a-p>)</a-p> <a-p>{</a-p>
-            <a-v>console</a-v><a-p>.</a-p><a-f>log</a-f><a-p>(</a-p><a-s>'Clicked'</a-s><a-p>)</a-p>
+            <a-v>console</a-v><a-p>.</a-p><a-f>log</a-f><a-p>(</a-p><a-s>&#39;Clicked&#39;</a-s><a-p>)</a-p>
           <a-p>},</a-p>
-          <a-pr>iconClass</a-pr>: <a-s>'dijitIconPackage'</a-s><a-p>,</a-p>
+          <a-pr>iconClass</a-pr>: <a-s>&#39;dijitIconPackage&#39;</a-s><a-p>,</a-p>
         <a-p>},</a-p>
       <a-p>)</a-p>
       <a-k>return</a-k> <a-v>opts</a-v>
     <a-p>},</a-p>
   <a-p>})</a-p>
-<a-p>})</a-p>
-</code></pre>
-<p>Code listing 1. an example custom track type, MyTrack.js, that adds an extra
-track menu item</p>
-<h2 id="now-how-do-we-make-this-a-plugin">Now how do we make this a plugin?</h2>
-<p>In the above section, we created a new track subclass with a custom menu option.
-How do we use this track? We want to turn it into part of afine the boilerplate
-code from the
-<a href="http://gmod.org/wiki/JBrowse_Configuration_Guide#Writing_JBrowse_Plugins">Writing plugins</a>
-guide.</p>
-<pre><code class="language-js"><a-f>define</a-f><a-p>([</a-p><a-s>'dojo/_base/declare'</a-s><a-p>,</a-p> <a-s>'JBrowse/Plugin'</a-s><a-p>],</a-p> <a-k>function</a-k> <a-p>(</a-p>
+<a-p>})</a-p></code></pre><p>Code listing 1. an example custom track type, MyTrack.js, that adds an extra track menu item</p><h2 id="now-how-do-we-make-this-a-plugin"><a href="#now-how-do-we-make-this-a-plugin" style="margin-right: 10px">#</a>Now how do we make this a plugin?</h2><p>In the above section, we created a new track subclass with a custom menu option. How do we use this track? We want to turn it into part of afine the boilerplate code from the <a href="http://gmod.org/wiki/JBrowse_Configuration_Guide#Writing_JBrowse_Plugins">Writing plugins</a> guide.</p><pre><code class="language-js"><a-f>define</a-f><a-p>([</a-p><a-s>&#39;dojo/_base/declare&#39;</a-s><a-p>,</a-p> <a-s>&#39;JBrowse/Plugin&#39;</a-s><a-p>],</a-p> <a-k>function</a-k> <a-p>(</a-p>
   <a-v>declare</a-v><a-p>,</a-p>
   <a-cr>JBrowsePlugin</a-cr><a-p>,</a-p>
 <a-p>)</a-p> <a-p>{</a-p>
   <a-k>return</a-k> <a-f>declare</a-f><a-p>(</a-p>
-    <a-cr>JBrowsePlugin</a-cr><a-p>,</a-p> <a-c>// this line says our plugin's main.js derives from the "JBrowse/Plugin" base class</a-c>
+    <a-cr>JBrowsePlugin</a-cr><a-p>,</a-p> <a-c>// this line says our plugin&#39;s main.js derives from the &quot;JBrowse/Plugin&quot; base class</a-c>
     <a-p>{</a-p>
       <a-f>constructor</a-f>: <a-k>function</a-k> <a-p>(</a-p><a-v>args</a-v><a-p>)</a-p> <a-p>{</a-p>
-        <a-c>//don't necessarily have to do any initializing here, but you</a-c>
+        <a-c>//don&#39;t necessarily have to do any initializing here, but you</a-c>
         <a-c>//can get a handle to various jbrowse components if any initialization</a-c>
         <a-c>//is needed from the args.browser variable</a-c>
       <a-p>},</a-p>
     <a-p>},</a-p>
   <a-p>)</a-p>
-<a-p>})</a-p>
-</code></pre>
-<p>Code listing 2. Our plugin’s main.js</p>
-<p>After this, we create the plugin directory structure</p>
-<blockquote>
-<p>jbrowse/plugins/MyPlugin</p>
-<blockquote>
-<p>jbrowse/plugins/MyPlugin/js</p>
-<blockquote>
-<p>jbrowse/plugins/MyPlugin/js/main.js</p>
-<p>jbrowse/plugins/MyPlugin/js/MyTrack.js</p>
-</blockquote>
-</blockquote>
-</blockquote>
-<p>Then we can add our new plugin to a config file like <code>jbrowse_conf.json</code> as
-<code>"plugins": ["MyPlugin"]</code> and then make a track in <code>trackList.json</code> have
-<code>"type": "MyPlugin/MyTrack"</code> instead of for example <code>"type": "CanvasFeatures"</code>.
-That will tell jbrowse to load the <code>MyTrack</code> class from your plugin instead of
-the normal <code>CanvasFeatures</code> class.</p>
-<p>That’s about it!</p>
-<p>Note that the <code>bin/new-plugin.pl</code> script can automatically initialize some of
-this directory structure too. Try running <code>bin/new-plugin.pl MyPlugin</code> and see
-what happens.</p>
-<h3 id="footnotes">Footnotes:</h3>
-<p>It is important to understand the module format (AMD) which is what the “define”
-function is about and the dojo way of defining classes using the “declare”
-function. Together, this allows the dojo to create object-oriented programs that
-are modular in javascript. See
-<a href="http://dojotoolkit.org/reference-guide/1.10/dojo/_base/declare.html">http://dojotoolkit.org/reference-guide/1.10/dojo/_base/declare.html</a> and
-<a href="http://dojotoolkit.org/documentation/tutorials/1.9/modules/">http://dojotoolkit.org/documentation/tutorials/1.9/modules/</a> (understanding this
-helps you understand the “preamble” for declaring a jbrowse plugin)</p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style" data-astro-cid-ddhozxeg><a class="footer-link" href="/" data-astro-cid-ddhozxeg>Home</a><a class="footer-link" href="/archive" data-astro-cid-ddhozxeg>Blog archive</a><a class="footer-link" href="https://github.com/cmdcolin/" data-astro-cid-ddhozxeg>Github</a><a class="footer-link" href="/projects" data-astro-cid-ddhozxeg>Projects</a><a class="footer-link" href="/about" data-astro-cid-ddhozxeg>About</a></footer></body></html>
+<a-p>})</a-p></code></pre><p>Code listing 2. Our plugin's main.js</p><p>After this, we create the plugin directory structure</p><blockquote><p>jbrowse/plugins/MyPlugin</p><blockquote><p>jbrowse/plugins/MyPlugin/js</p><blockquote><p>jbrowse/plugins/MyPlugin/js/main.js</p><p>jbrowse/plugins/MyPlugin/js/MyTrack.js</p></blockquote></blockquote></blockquote><p>Then we can add our new plugin to a config file like <code>jbrowse_conf.json</code> as <code>"plugins": ["MyPlugin"]</code> and then make a track in <code>trackList.json</code> have <code>"type": "MyPlugin/MyTrack"</code> instead of for example <code>"type": "CanvasFeatures"</code>. That will tell jbrowse to load the <code>MyTrack</code> class from your plugin instead of the normal <code>CanvasFeatures</code> class.</p><p>That's about it!</p><p>Note that the <code>bin/new-plugin.pl</code> script can automatically initialize some of this directory structure too. Try running <code>bin/new-plugin.pl MyPlugin</code> and see what happens.</p><h3 id="footnotes"><a href="#footnotes" style="margin-right: 10px">#</a>Footnotes:</h3><p>It is important to understand the module format (AMD) which is what the "define" function is about and the dojo way of defining classes using the "declare" function. Together, this allows the dojo to create object-oriented programs that are modular in javascript. See <a href="http://dojotoolkit.org/reference-guide/1.10/dojo/_base/declare.html">http://dojotoolkit.org/reference-guide/1.10/dojo/_base/declare.html</a> and <a href="http://dojotoolkit.org/documentation/tutorials/1.9/modules/">http://dojotoolkit.org/documentation/tutorials/1.9/modules/</a> (understanding this helps you understand the "preamble" for declaring a jbrowse plugin)</p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>

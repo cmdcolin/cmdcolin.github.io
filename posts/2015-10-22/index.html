@@ -1,197 +1,111 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="description" content="Killing postgres the hard way"><meta name="viewport" content="width=device-width"><link rel="icon" type="image/x-icon" href="/favicon.ico"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="/rss.xml"><meta name="generator" content="Astro v7.4.5"><title>Killing postgres the hard way</title><style>.container[data-astro-cid-vobai22x]{max-width:800px;margin:0 auto;padding:0 1rem}article[data-astro-cid-p5wnqomb]{max-width:100%}.post-content[data-astro-cid-p5wnqomb]{margin:2rem 0;line-height:1.6}
-</style><link rel="stylesheet" href="/_astro/Layout.BSA--c2y.css"></head><body><div><a href="/">Misc scribbles</a></div><div class="container" data-astro-cid-vobai22x><article data-astro-cid-p5wnqomb><div data-astro-cid-p5wnqomb><h1 data-astro-cid-p5wnqomb>Killing postgres the hard way</h1><h4 data-astro-cid-p5wnqomb>2015-10-22</h4></div><div class="post-content" data-astro-cid-p5wnqomb><p>So today, I finally decided to do something about a query that we saw had been
-running for 25 DAYS on our server</p>
-<p>Note: If you find this post and you need to follow the hard way, backup your
-data first if possible.</p>
-<p>First I could obviously see the culprit: each postgresql query runs its own
-process so I could see in “htop” that there was this process that had been
-running for 600 hours, or about 25 days</p>
-<p>Next, I opened a psql console and ran this query:</p>
-<pre><code class="language-sql"><a-k>SELECT</a-k> <a-v>datname</a-v><a-p>,</a-p><a-v>procpid</a-v><a-p>,</a-p><a-v>current_query</a-v> <a-k>FROM</a-k> <a-t>pg_stat_activity</a-t> <a-k>WHERE</a-k> <a-v>datname</a-v><a-o>=</a-o><a-s>'database_name'</a-s> <a-k>ORDER</a-k> <a-k>BY</a-k> <a-v>procpid</a-v> <a-p>;</a-p>
-</code></pre>
-<p>This returns which actual queries are being run on the database at any given
-time. I could easily see the one problematic query being run, which was a badly
-constructed intermine template query that resulted in a weird “recursion”
-essentially.</p>
-<p>I wanted to try just terminating this query itself, so I ran this</p>
-<pre><code>SELECT pg_cancel_backend(29033);
-</code></pre>
-<p>Each time I ran it, it would say it returned one result but it did nothing.</p>
-<p>I also read that you can try to nicely “kill” it from the command line (no kill
--9) so I ran</p>
-<pre><code class="language-sh"><a-o>></a-o> kill <a-f>29033</a-f>
-</code></pre>
-<p>This also did not work!</p>
-<p>I thought perhaps all these problems were because tomcat was still active, so we
-shut down tomcat, and retried killing the specific query, but to no avail</p>
-<p>At this point, I just wanted to restart the whole database server. Kind of a
-risky move… but I am sort of a risky kind of guy…(that is not a good thing
-with databases). If you are doing this, make backups! I didn’t. Luckily I
-suffered no data loss but what follows is kind of intense.</p>
-<p>So first, I try and stop the database service</p>
-<pre><code class="language-sh"><a-o>></a-o> service <a-f>postgresql-9.1</a-f> stop
-</code></pre>
-<p>Unfortunately, this <code>[FAILED]</code> ! And of course, even though it failed, the
-database is now unusable. No logging into it anymore, we have to go with the
-hard way now…</p>
-<p>Looking at /etc/init.d/postgres-9.1 told me that the service stop command was
-effectively using something like this:</p>
-<pre><code class="language-sh"><a-o>></a-o> pg_ctl <a-co>-D</a-co> /db/postgres/data <a-co>-m</a-co> fast stop
-</code></pre>
-<p>After some reading, I learned that you can try using a slightly different flag
-to restart it</p>
-<pre><code class="language-sh"><a-o>></a-o> pg_ctl <a-co>-D</a-co> /db/postgres/data <a-co>-m</a-co> immediate  stop
-</code></pre>
-<p>I ran this and to my horror/surprise, it actually worked! At this point I
-decided to start postgresql back up again!</p>
-<pre><code class="language-sh"><a-o>></a-o> service <a-f>postgresql-9.1</a-f> start
-</code></pre>
-<p>The service start quickly returned a SUCCESS, which was great, but then I tried
-to start a psql console and the console froze on me! I could not even ctrl+c it!</p>
-<p>I got really worried at this point and I looked at the process manager, and saw
-that there was one postmaster process running but it was not clear what it was
-doing. I actually tried to shutdown the server again in a panic mode but at this
-point it said</p>
-<pre><code class="language-sh"><a-o>></a-o> /usr/pgsql-9.1/bin/pg_ctl <a-f>stop</a-f> <a-co>-D</a-co> /db/postgres/data/ <a-co>-m</a-co> immediate
-<a-o>></a-o> waiting <a-f>for</a-f> server to shut
-<a-o>></a-o> down...............................................................
-<a-o>></a-o> failed
-</code></pre>
-<p>It was probably good that it didn’t shut down, because I would quickly find out
-that it was in recovery mode. I looked at the postgresql logs and I saw this,
-reproduced here for full detail (from before the shutdown to the restart)</p>
-<pre><code class="language-sh"><a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
-<a-o>></a-o>
-<a-o>></a-o> ERROR:  <a-f>canceling</a-f> statement due to user request
-<a-o>></a-o> STATEMENT:  <a-f>CREATE</a-f> TABLE precomp_90519 AS SELECT DISTINCT a1_.id AS
-<a-o>></a-o> a1_id, <a-f>a2_.id</a-f> AS a2_id, a3_.id AS a3_id, a4_.id AS a4_id,
-<a-o>></a-o> a5_.id <a-f>AS</a-f> a5_id, a6_.id AS a6_id, a12_.id AS a12_id, a10_.id AS
-<a-o>></a-o> a10_id, <a-f>a1_.id</a-f> AS a13_, a1_.primaryIdentifier AS a14_,
-<a-o>></a-o> a1_.secondaryIdentifier <a-f>AS</a-f> a15_, a2_.type AS a16_, a3_.name AS
-<a-o>></a-o> a17_, <a-f>a4_.primaryIdentifier</a-f> AS a18_, a5_.primaryIdentifier AS
-<a-o>></a-o> a19_, <a-f>a6_.shortName</a-f> AS a20_, a12_.identifier AS a21_, a10_.code
-<a-o>></a-o> AS <a-f>a22_</a-f> FROM Gene AS a1_, Homologue AS a2_, Organism AS a3_, Gene
-<a-o>></a-o> AS <a-f>a4_,</a-f> Gene AS a5_, Organism AS a6_, GOAnnotation AS a7_,
-<a-o>></a-o> GOEvidence <a-f>AS</a-f> a8_, OntologyTerm AS a9_, GOEvidenceCode AS a10_,
-<a-o>></a-o> OntologyAnnotation <a-f>AS</a-f> a11_, OntologyTerm AS a12_, GeneGoAnnotation
-<a-o>></a-o> AS <a-f>indirect0,</a-f> EvidenceGOAnnotation AS indirect1 WHERE a1_.id =
-<a-o>></a-o> a2_.geneId <a-f>AND</a-f> a1_.organismId = a3_.id AND a2_.geneId = a4_.id
-<a-o>></a-o> AND <a-f>a2_.homologueId</a-f> = a5_.id AND a5_.organismId = a6_.id AND
-<a-o>></a-o> a1_.id <a-f>=</a-f> indirect0.Gene AND indirect0.GoAnnotation = a7_.id AND
-<a-o>></a-o> a7_.id <a-f>=</a-f> indirect1.GOAnnotation AND indirect1.Evidence = a8_.id AND
-<a-o>></a-o> a7_.ontologyTermId <a-f>=</a-f> a9_.id AND a8_.codeId = a10_.id AND a9_.id =
-<a-o>></a-o> a11_.ontologyTermId <a-f>AND</a-f> a11_.ontologyTermId = a12_.id ORDER BY
-<a-o>></a-o> a1_.primaryIdentifier, <a-f>a1_.secondaryIdentifier,</a-f> a2_.type,
-<a-o>></a-o> a3_.name, <a-f>a4_.primaryIdentifier,</a-f> a5_.primaryIdentifier,
-<a-o>></a-o> a6_.shortName, <a-f>a12_.identifier,</a-f> a10_.code, a1_.id, a2_.id,
-<a-o>></a-o> a3_.id, <a-f>a4_.id,</a-f> a5_.id, a6_.id, a12_.id, a10_.id
-<a-o>></a-o> LOG:  <a-f>could</a-f> not send data to client: Broken pipe
-<a-o>></a-o> STATEMENT:  <a-f>CREATE</a-f> TABLE precomp_90519 AS SELECT DISTINCT a1_.id AS
-<a-o>></a-o> a1_id, <a-f>a2_.id</a-f> AS a2_id, a3_.id AS a3_id, a4_.id AS a4_id,
-<a-o>></a-o> a5_.id <a-f>AS</a-f> a5_id, a6_.id AS a6_id, a12_.id AS a12_id, a10_.id AS
-<a-o>></a-o> a10_id, <a-f>a1_.id</a-f> AS a13_, a1_.primaryIdentifier AS a14_,
-<a-o>></a-o> a1_.secondaryIdentifier <a-f>AS</a-f> a15_, a2_.type AS a16_, a3_.name AS
-<a-o>></a-o> a17_, <a-f>a4_.primaryIdentifier</a-f> AS a18_, a5_.primaryIdentifier AS
-<a-o>></a-o> a19_, <a-f>a6_.shortName</a-f> AS a20_, a12_.identifier AS a21_, a10_.code
-<a-o>></a-o> AS <a-f>a22_</a-f> FROM Gene AS a1_, Homologue AS a2_, Organism AS a3_, Gene
-<a-o>></a-o> AS <a-f>a4_,</a-f> Gene AS a5_, Organism AS a6_, GOAnnotation AS a7_,
-<a-o>></a-o> GOEvidence <a-f>AS</a-f> a8_, OntologyTerm AS a9_, GOEvidenceCode AS a10_,
-<a-o>></a-o> OntologyAnnotation <a-f>AS</a-f> a11_, OntologyTerm AS a12_, GeneGoAnnotation
-<a-o>></a-o> AS <a-f>indirect0,</a-f> EvidenceGOAnnotation AS indirect1 WHERE a1_.id =
-<a-o>></a-o> a2_.geneId <a-f>AND</a-f> a1_.organismId = a3_.id AND a2_.geneId = a4_.id
-<a-o>></a-o> AND <a-f>a2_.homologueId</a-f> = a5_.id AND a5_.organismId = a6_.id AND
-<a-o>></a-o> a1_.id <a-f>=</a-f> indirect0.Gene AND indirect0.GoAnnotation = a7_.id AND
-<a-o>></a-o> a7_.id <a-f>=</a-f> indirect1.GOAnnotation AND indirect1.Evidence = a8_.id AND
-<a-o>></a-o> a7_.ontologyTermId <a-f>=</a-f> a9_.id AND a8_.codeId = a10_.id AND a9_.id =
-<a-o>></a-o> a11_.ontologyTermId <a-f>AND</a-f> a11_.ontologyTermId = a12_.id ORDER BY
-<a-o>></a-o> a1_.primaryIdentifier, <a-f>a1_.secondaryIdentifier,</a-f> a2_.type,
-<a-o>></a-o> a3_.name, <a-f>a4_.primaryIdentifier,</a-f> a5_.primaryIdentifier,
-<a-o>></a-o> a6_.shortName, <a-f>a12_.identifier,</a-f> a10_.code, a1_.id, a2_.id,
-<a-o>></a-o> a3_.id, <a-f>a4_.id,</a-f> a5_.id, a6_.id, a12_.id, a10_.id
-<a-o>></a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
-<a-o>></a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
-<a-o>></a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
-<a-o>></a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
-<a-o>></a-o> LOG:  <a-f>received</a-f> fast shutdown request
-<a-o>></a-o> LOG:  <a-f>aborting</a-f> any active transactions
-<a-o>></a-o> LOG:  <a-f>autovacuum</a-f> launcher shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> FATAL:  <a-f>the</a-f> database system is shutting down
-<a-o>></a-o> LOG:  <a-f>received</a-f> immediate shutdown request
-<a-o>></a-o> WARNING:  <a-f>terminating</a-f> connection because of crash of another server
-<a-o>></a-o> process
-<a-o>></a-o> DETAIL:  <a-f>The</a-f> postmaster has commanded this server process to roll back
-<a-o>></a-o> the <a-f>current</a-f> transaction and exit, because another server process
-<a-o>></a-o> exited <a-f>abnormally</a-f> and possibly corrupted shared memory.
-<a-o>></a-o> HINT:  <a-f>In</a-f> a moment you should be able to reconnect to the database and
-<a-o>></a-o> repeat <a-f>your</a-f> command.
-<a-o>></a-o> LOG:  <a-f>received</a-f> fast shutdown request
-<a-o>></a-o> LOG:  <a-f>database</a-f> system was interrupted; <a-f>last</a-f> known up at 2015-10-22
-<a-o>></a-o> 15:47:43 <a-f>CDT</a-f>
-<a-o>></a-o> LOG:  <a-f>received</a-f> immediate shutdown request
-<a-o>></a-o> LOG:  <a-f>database</a-f> system was interrupted; <a-f>last</a-f> known up at 2015-10-22
-<a-o>></a-o> 15:47:43 <a-f>CDT</a-f>
-<a-o>></a-o> LOG:  <a-f>database</a-f> system was not properly shut down; <a-f>automatic</a-f> recovery
-<a-o>></a-o> in <a-f>progress</a-f>
-<a-o>></a-o> LOG:  <a-f>record</a-f> with zero length at BBD/1CC2F0C0
-<a-o>></a-o> ...
-</code></pre>
-<p>You can see all the weird activity that was done here</p>
-<ul>
-<li>first the attempt to “canceling statement due to user request” did not work</li>
-<li>then the database stop using -m fast</li>
-<li>then the database stop using -m immediate</li>
-<li>the restart (with the HINT, should be ready soon)</li>
-<li>the panic mode where i tried to shut it again anyways</li>
-</ul>
-<p>During the recovery period, I was still very concerned about the database was
-doing, so I used “strace” to look at the main postmaster process.</p>
-<p>I was pleasantly surprised to see that the postmaster process was just cleaning
-up files in /db/postgres/data/base/pgsql_tmp/, I could see the file system
-“unlink” command with successful status codes.</p>
-<p>There were about 150 large files in /db/postgres/data/base/pgsql_tmp/, and I
-waited about an hour for them to be deleted, and after that, the postgresql log
-file said it was ready, and indeed, it was perfect :)</p>
-<pre><code class="language-sh"><a-o>></a-o> LOG:  <a-f>redo</a-f> is not required
-<a-o>></a-o> LOG:  <a-f>database</a-f> system is ready to accept connections
-<a-o>></a-o> LOG:  <a-f>autovacuum</a-f> launcher started
-</code></pre>
-<p>What a relief!</p>
-<p>I hope this might help any wayward stragglers to see how the postgresql restart
-process works. Sometimes things don’t shut down cleanly, but I think it is still
-good to know some alternative steps to kill -9</p>
-<h2 id="footnote">Footnote</h2>
-<p>This all happened right before the demo of our project to some stakeholders (it
-was a small academic lab project, but still crucial!) so that made it extra
-scary</p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style" data-astro-cid-ddhozxeg><a class="footer-link" href="/" data-astro-cid-ddhozxeg>Home</a><a class="footer-link" href="/archive" data-astro-cid-ddhozxeg>Blog archive</a><a class="footer-link" href="https://github.com/cmdcolin/" data-astro-cid-ddhozxeg>Github</a><a class="footer-link" href="/projects" data-astro-cid-ddhozxeg>Projects</a><a class="footer-link" href="/about" data-astro-cid-ddhozxeg>About</a></footer></body></html>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/x-icon" href="/favicon.ico"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Killing postgres the hard way</title><meta name="description" content="So today, I finally decided to do something about a query that we saw had been running for 25 DAYS on our server"><meta name="author" content="Colin"><link rel="canonical" href="https://cmdcolin.github.io/posts/2015-10-22"><meta property="og:type" content="article"><meta property="og:title" content="Killing postgres the hard way"><meta property="og:description" content="So today, I finally decided to do something about a query that we saw had been running for 25 DAYS on our server"><meta property="og:url" content="https://cmdcolin.github.io/posts/2015-10-22"><meta property="og:site_name" content="Colin Diesh"><meta name="twitter:card" content="summary"><meta property="article:published_time" content="2015-10-22T00:00:00+00:00"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="https://cmdcolin.github.io/rss.xml"><style>:root{--arb-bg:#ffffff;--arb-fg:#1f2328;--arb-at:#0550ae;--arb-co:#0550ae;--arb-cb:#0550ae;--arb-fb:#8250df;--arb-f:#8250df;--arb-fm:#8250df;--arb-k:#cf222e;--arb-kc:#cf222e;--arb-ko:#cf222e;--arb-kd:#cf222e;--arb-ke:#cf222e;--arb-kf:#cf222e;--arb-ki:#cf222e;--arb-kp:#cf222e;--arb-kr:#cf222e;--arb-kt:#cf222e;--arb-ky:#cf222e;--arb-o:#cf222e;--arb-pr:#0550ae;--arb-p:#1f2328;--arb-pb:#1f2328;--arb-pd:#1f2328;--arb-ps:#0550ae;--arb-s:#0a3069;--arb-ss:#cf222e;--arb-tg:#116329;--arb-td:#116329;--arb-te:#116329;--arb-t:#953800;--arb-tb:#953800;--arb-tq:#953800;--arb-v:#1f2328;--arb-vb:#953800;--arb-vp:#953800;--arb-c:#6e7781;--arb-cd:#6e7781;--arb-m:#0550ae;--arb-l:#8250df;--arb-n:#0550ae;--arb-tl:#1f2328;--arb-tu:#0969da;--arb-tr:#8250df;--arb-se:#0550ae;--arb-tt:#8250df;--arb-sp:#1f2328;--arb-in:#cf222e;--arb-sc:#cf222e;--arb-rp:#cf222e;--arb-cn:#cf222e;--arb-ex:#cf222e;--arb-pp:#cf222e;--arb-ch:#0a3069;--arb-cs:#0a3069;--arb-vm:#1f2328;--arb-fd:#8250df;--arb-tf:#953800;--arb-fc:#8250df;--arb-km:#cf222e;--arb-dr:#cf222e;--arb-rx:#0a3069}@media (prefers-color-scheme:dark){:root{--arb-bg:#0d1117;--arb-fg:#e6edf3;--arb-at:#79c0ff;--arb-co:#79c0ff;--arb-cb:#79c0ff;--arb-fb:#d2a8ff;--arb-f:#d2a8ff;--arb-fm:#d2a8ff;--arb-k:#ff7b72;--arb-kc:#ff7b72;--arb-ko:#ff7b72;--arb-kd:#ff7b72;--arb-ke:#ff7b72;--arb-kf:#ff7b72;--arb-ki:#ff7b72;--arb-kp:#ff7b72;--arb-kr:#ff7b72;--arb-kt:#ff7b72;--arb-ky:#ff7b72;--arb-o:#ff7b72;--arb-pr:#79c0ff;--arb-p:#e6edf3;--arb-pb:#e6edf3;--arb-pd:#e6edf3;--arb-ps:#79c0ff;--arb-s:#a5d6ff;--arb-ss:#ff7b72;--arb-tg:#7ee787;--arb-td:#7ee787;--arb-te:#7ee787;--arb-t:#ffa657;--arb-tb:#ffa657;--arb-tq:#ffa657;--arb-v:#e6edf3;--arb-vb:#ffa657;--arb-vp:#ffa657;--arb-c:#8b949e;--arb-cd:#8b949e;--arb-m:#79c0ff;--arb-l:#d2a8ff;--arb-n:#79c0ff;--arb-tl:#e6edf3;--arb-tu:#58a6ff;--arb-tr:#d2a8ff;--arb-se:#79c0ff;--arb-tt:#d2a8ff;--arb-sp:#e6edf3;--arb-in:#ff7b72;--arb-sc:#ff7b72;--arb-rp:#ff7b72;--arb-cn:#ff7b72;--arb-ex:#ff7b72;--arb-pp:#ff7b72;--arb-ch:#a5d6ff;--arb-cs:#a5d6ff;--arb-vm:#e6edf3;--arb-fd:#d2a8ff;--arb-tf:#ffa657;--arb-fc:#d2a8ff;--arb-km:#ff7b72;--arb-dr:#ff7b72;--arb-rx:#a5d6ff}}pre:has(>code){background:var(--arb-bg);color:var(--arb-fg);padding:1em;border-radius:6px;overflow-x:auto}a-at{color:var(--arb-at)}a-co{color:var(--arb-co)}a-cb{color:var(--arb-cb)}a-fb{color:var(--arb-fb)}a-f{color:var(--arb-f)}a-fm{color:var(--arb-fm)}a-k{color:var(--arb-k)}a-kc{color:var(--arb-kc)}a-ko{color:var(--arb-ko)}a-kd{color:var(--arb-kd)}a-ke{color:var(--arb-ke)}a-kf{color:var(--arb-kf)}a-ki{color:var(--arb-ki)}a-kp{color:var(--arb-kp)}a-kr{color:var(--arb-kr)}a-kt{color:var(--arb-kt)}a-ky{color:var(--arb-ky)}a-o{color:var(--arb-o)}a-pr{color:var(--arb-pr)}a-p{color:var(--arb-p)}a-pb{color:var(--arb-pb)}a-pd{color:var(--arb-pd)}a-ps{color:var(--arb-ps)}a-s{color:var(--arb-s)}a-ss{color:var(--arb-ss)}a-tg{color:var(--arb-tg)}a-td{color:var(--arb-td)}a-te{color:var(--arb-te)}a-t{color:var(--arb-t)}a-tb{color:var(--arb-tb)}a-tq{color:var(--arb-tq)}a-v{color:var(--arb-v)}a-vb{color:var(--arb-vb)}a-vp{color:var(--arb-vp)}a-c{color:var(--arb-c)}a-cd{color:var(--arb-cd)}a-m{color:var(--arb-m)}a-l{color:var(--arb-l)}a-n{color:var(--arb-n)}a-tl{color:var(--arb-tl)}a-em{font-style:italic}a-st{font-weight:bold}a-tu{color:var(--arb-tu);text-decoration:underline}a-tr{color:var(--arb-tr)}a-se{color:var(--arb-se)}a-tt{color:var(--arb-tt);font-weight:bold}a-tx{text-decoration:line-through}a-sp{color:var(--arb-sp)}a-in{color:var(--arb-in)}a-sc{color:var(--arb-sc)}a-rp{color:var(--arb-rp)}a-cn{color:var(--arb-cn)}a-ex{color:var(--arb-ex)}a-pp{color:var(--arb-pp)}a-ch{color:var(--arb-ch)}a-cs{color:var(--arb-cs)}a-vm{color:var(--arb-vm)}a-fd{color:var(--arb-fd)}a-tf{color:var(--arb-tf)}a-fc{color:var(--arb-fc)}a-km{color:var(--arb-km)}a-dr{color:var(--arb-dr)}a-rx{color:var(--arb-rx)}body{font-family:'Helvetica','Arial',sans-serif;background-color:Canvas;color:CanvasText;color-scheme:light dark;overflow-wrap:break-word}img{max-width:100%}pre{max-width:100%;overflow:auto;padding:10px;border-radius:5px}li+li{margin-top:10px}.container{max-width:800px;margin:0 auto;padding:0 1rem}.footer-style{margin-top:4rem}.footer-link{margin:0.5rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:0.5rem}@media (prefers-color-scheme:dark){th,td{border-color:#555}}</style></head><body><div><a href="/">Misc scribbles</a></div><div class="container"><article><h1>Killing postgres the hard way</h1><h4>2015-10-22</h4><div><p>So today, I finally decided to do something about a query that we saw had been running for 25 DAYS on our server</p><p>Note: If you find this post and you need to follow the hard way, backup your data first if possible.</p><p>First I could obviously see the culprit: each postgresql query runs its own process so I could see in "htop" that there was this process that had been running for 600 hours, or about 25 days</p><p>Next, I opened a psql console and ran this query:</p><pre><code class="language-sql"><a-k>SELECT</a-k> <a-v>datname</a-v><a-p>,</a-p><a-v>procpid</a-v><a-p>,</a-p><a-v>current_query</a-v> <a-k>FROM</a-k> <a-t>pg_stat_activity</a-t> <a-k>WHERE</a-k> <a-v>datname</a-v><a-o>=</a-o><a-s>&#39;database_name&#39;</a-s> <a-k>ORDER</a-k> <a-k>BY</a-k> <a-v>procpid</a-v> <a-p>;</a-p></code></pre><p>This returns which actual queries are being run on the database at any given time. I could easily see the one problematic query being run, which was a badly constructed intermine template query that resulted in a weird "recursion" essentially.</p><p>I wanted to try just terminating this query itself, so I ran this</p><pre><code>SELECT pg_cancel_backend(29033);</code></pre><p>Each time I ran it, it would say it returned one result but it did nothing.</p><p>I also read that you can try to nicely "kill" it from the command line (no kill -9) so I ran</p><pre><code class="language-sh"><a-o>&gt;</a-o> kill <a-f>29033</a-f></code></pre><p>This also did not work!</p><p>I thought perhaps all these problems were because tomcat was still active, so we shut down tomcat, and retried killing the specific query, but to no avail</p><p>At this point, I just wanted to restart the whole database server. Kind of a risky move... but I am sort of a risky kind of guy...(that is not a good thing with databases). If you are doing this, make backups! I didn't. Luckily I suffered no data loss but what follows is kind of intense.</p><p>So first, I try and stop the database service</p><pre><code class="language-sh"><a-o>&gt;</a-o> service <a-f>postgresql-9.1</a-f> stop</code></pre><p>Unfortunately, this <code>[FAILED]</code> ! And of course, even though it failed, the database is now unusable. No logging into it anymore, we have to go with the hard way now...</p><p>Looking at /etc/init.d/postgres-9.1 told me that the service stop command was effectively using something like this:</p><pre><code class="language-sh"><a-o>&gt;</a-o> pg_ctl <a-co>-D</a-co> /db/postgres/data <a-co>-m</a-co> fast stop</code></pre><p>After some reading, I learned that you can try using a slightly different flag to restart it</p><pre><code class="language-sh"><a-o>&gt;</a-o> pg_ctl <a-co>-D</a-co> /db/postgres/data <a-co>-m</a-co> immediate  stop</code></pre><p>I ran this and to my horror/surprise, it actually worked! At this point I decided to start postgresql back up again!</p><pre><code class="language-sh"><a-o>&gt;</a-o> service <a-f>postgresql-9.1</a-f> start</code></pre><p>The service start quickly returned a SUCCESS, which was great, but then I tried to start a psql console and the console froze on me! I could not even ctrl+c it!</p><p>I got really worried at this point and I looked at the process manager, and saw that there was one postmaster process running but it was not clear what it was doing. I actually tried to shutdown the server again in a panic mode but at this point it said</p><pre><code class="language-sh"><a-o>&gt;</a-o> /usr/pgsql-9.1/bin/pg_ctl <a-f>stop</a-f> <a-co>-D</a-co> /db/postgres/data/ <a-co>-m</a-co> immediate
+<a-o>&gt;</a-o> waiting <a-f>for</a-f> server to shut
+<a-o>&gt;</a-o> down...............................................................
+<a-o>&gt;</a-o> failed</code></pre><p>It was probably good that it didn't shut down, because I would quickly find out that it was in recovery mode. I looked at the postgresql logs and I saw this, reproduced here for full detail (from before the shutdown to the restart)</p><pre><code class="language-sh"><a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o> WARNING:  <a-f>pgstat</a-f> wait timeout
+<a-o>&gt;</a-o>
+<a-o>&gt;</a-o> ERROR:  <a-f>canceling</a-f> statement due to user request
+<a-o>&gt;</a-o> STATEMENT:  <a-f>CREATE</a-f> TABLE precomp_90519 AS SELECT DISTINCT a1_.id AS
+<a-o>&gt;</a-o> a1_id, <a-f>a2_.id</a-f> AS a2_id, a3_.id AS a3_id, a4_.id AS a4_id,
+<a-o>&gt;</a-o> a5_.id <a-f>AS</a-f> a5_id, a6_.id AS a6_id, a12_.id AS a12_id, a10_.id AS
+<a-o>&gt;</a-o> a10_id, <a-f>a1_.id</a-f> AS a13_, a1_.primaryIdentifier AS a14_,
+<a-o>&gt;</a-o> a1_.secondaryIdentifier <a-f>AS</a-f> a15_, a2_.type AS a16_, a3_.name AS
+<a-o>&gt;</a-o> a17_, <a-f>a4_.primaryIdentifier</a-f> AS a18_, a5_.primaryIdentifier AS
+<a-o>&gt;</a-o> a19_, <a-f>a6_.shortName</a-f> AS a20_, a12_.identifier AS a21_, a10_.code
+<a-o>&gt;</a-o> AS <a-f>a22_</a-f> FROM Gene AS a1_, Homologue AS a2_, Organism AS a3_, Gene
+<a-o>&gt;</a-o> AS <a-f>a4_,</a-f> Gene AS a5_, Organism AS a6_, GOAnnotation AS a7_,
+<a-o>&gt;</a-o> GOEvidence <a-f>AS</a-f> a8_, OntologyTerm AS a9_, GOEvidenceCode AS a10_,
+<a-o>&gt;</a-o> OntologyAnnotation <a-f>AS</a-f> a11_, OntologyTerm AS a12_, GeneGoAnnotation
+<a-o>&gt;</a-o> AS <a-f>indirect0,</a-f> EvidenceGOAnnotation AS indirect1 WHERE a1_.id =
+<a-o>&gt;</a-o> a2_.geneId <a-f>AND</a-f> a1_.organismId = a3_.id AND a2_.geneId = a4_.id
+<a-o>&gt;</a-o> AND <a-f>a2_.homologueId</a-f> = a5_.id AND a5_.organismId = a6_.id AND
+<a-o>&gt;</a-o> a1_.id <a-f>=</a-f> indirect0.Gene AND indirect0.GoAnnotation = a7_.id AND
+<a-o>&gt;</a-o> a7_.id <a-f>=</a-f> indirect1.GOAnnotation AND indirect1.Evidence = a8_.id AND
+<a-o>&gt;</a-o> a7_.ontologyTermId <a-f>=</a-f> a9_.id AND a8_.codeId = a10_.id AND a9_.id =
+<a-o>&gt;</a-o> a11_.ontologyTermId <a-f>AND</a-f> a11_.ontologyTermId = a12_.id ORDER BY
+<a-o>&gt;</a-o> a1_.primaryIdentifier, <a-f>a1_.secondaryIdentifier,</a-f> a2_.type,
+<a-o>&gt;</a-o> a3_.name, <a-f>a4_.primaryIdentifier,</a-f> a5_.primaryIdentifier,
+<a-o>&gt;</a-o> a6_.shortName, <a-f>a12_.identifier,</a-f> a10_.code, a1_.id, a2_.id,
+<a-o>&gt;</a-o> a3_.id, <a-f>a4_.id,</a-f> a5_.id, a6_.id, a12_.id, a10_.id
+<a-o>&gt;</a-o> LOG:  <a-f>could</a-f> not send data to client: Broken pipe
+<a-o>&gt;</a-o> STATEMENT:  <a-f>CREATE</a-f> TABLE precomp_90519 AS SELECT DISTINCT a1_.id AS
+<a-o>&gt;</a-o> a1_id, <a-f>a2_.id</a-f> AS a2_id, a3_.id AS a3_id, a4_.id AS a4_id,
+<a-o>&gt;</a-o> a5_.id <a-f>AS</a-f> a5_id, a6_.id AS a6_id, a12_.id AS a12_id, a10_.id AS
+<a-o>&gt;</a-o> a10_id, <a-f>a1_.id</a-f> AS a13_, a1_.primaryIdentifier AS a14_,
+<a-o>&gt;</a-o> a1_.secondaryIdentifier <a-f>AS</a-f> a15_, a2_.type AS a16_, a3_.name AS
+<a-o>&gt;</a-o> a17_, <a-f>a4_.primaryIdentifier</a-f> AS a18_, a5_.primaryIdentifier AS
+<a-o>&gt;</a-o> a19_, <a-f>a6_.shortName</a-f> AS a20_, a12_.identifier AS a21_, a10_.code
+<a-o>&gt;</a-o> AS <a-f>a22_</a-f> FROM Gene AS a1_, Homologue AS a2_, Organism AS a3_, Gene
+<a-o>&gt;</a-o> AS <a-f>a4_,</a-f> Gene AS a5_, Organism AS a6_, GOAnnotation AS a7_,
+<a-o>&gt;</a-o> GOEvidence <a-f>AS</a-f> a8_, OntologyTerm AS a9_, GOEvidenceCode AS a10_,
+<a-o>&gt;</a-o> OntologyAnnotation <a-f>AS</a-f> a11_, OntologyTerm AS a12_, GeneGoAnnotation
+<a-o>&gt;</a-o> AS <a-f>indirect0,</a-f> EvidenceGOAnnotation AS indirect1 WHERE a1_.id =
+<a-o>&gt;</a-o> a2_.geneId <a-f>AND</a-f> a1_.organismId = a3_.id AND a2_.geneId = a4_.id
+<a-o>&gt;</a-o> AND <a-f>a2_.homologueId</a-f> = a5_.id AND a5_.organismId = a6_.id AND
+<a-o>&gt;</a-o> a1_.id <a-f>=</a-f> indirect0.Gene AND indirect0.GoAnnotation = a7_.id AND
+<a-o>&gt;</a-o> a7_.id <a-f>=</a-f> indirect1.GOAnnotation AND indirect1.Evidence = a8_.id AND
+<a-o>&gt;</a-o> a7_.ontologyTermId <a-f>=</a-f> a9_.id AND a8_.codeId = a10_.id AND a9_.id =
+<a-o>&gt;</a-o> a11_.ontologyTermId <a-f>AND</a-f> a11_.ontologyTermId = a12_.id ORDER BY
+<a-o>&gt;</a-o> a1_.primaryIdentifier, <a-f>a1_.secondaryIdentifier,</a-f> a2_.type,
+<a-o>&gt;</a-o> a3_.name, <a-f>a4_.primaryIdentifier,</a-f> a5_.primaryIdentifier,
+<a-o>&gt;</a-o> a6_.shortName, <a-f>a12_.identifier,</a-f> a10_.code, a1_.id, a2_.id,
+<a-o>&gt;</a-o> a3_.id, <a-f>a4_.id,</a-f> a5_.id, a6_.id, a12_.id, a10_.id
+<a-o>&gt;</a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
+<a-o>&gt;</a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
+<a-o>&gt;</a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
+<a-o>&gt;</a-o> LOG:  <a-f>unexpected</a-f> EOF on client connection
+<a-o>&gt;</a-o> LOG:  <a-f>received</a-f> fast shutdown request
+<a-o>&gt;</a-o> LOG:  <a-f>aborting</a-f> any active transactions
+<a-o>&gt;</a-o> LOG:  <a-f>autovacuum</a-f> launcher shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> FATAL:  <a-f>the</a-f> database system is shutting down
+<a-o>&gt;</a-o> LOG:  <a-f>received</a-f> immediate shutdown request
+<a-o>&gt;</a-o> WARNING:  <a-f>terminating</a-f> connection because of crash of another server
+<a-o>&gt;</a-o> process
+<a-o>&gt;</a-o> DETAIL:  <a-f>The</a-f> postmaster has commanded this server process to roll back
+<a-o>&gt;</a-o> the <a-f>current</a-f> transaction and exit, because another server process
+<a-o>&gt;</a-o> exited <a-f>abnormally</a-f> and possibly corrupted shared memory.
+<a-o>&gt;</a-o> HINT:  <a-f>In</a-f> a moment you should be able to reconnect to the database and
+<a-o>&gt;</a-o> repeat <a-f>your</a-f> command.
+<a-o>&gt;</a-o> LOG:  <a-f>received</a-f> fast shutdown request
+<a-o>&gt;</a-o> LOG:  <a-f>database</a-f> system was interrupted; <a-f>last</a-f> known up at 2015-10-22
+<a-o>&gt;</a-o> 15:47:43 <a-f>CDT</a-f>
+<a-o>&gt;</a-o> LOG:  <a-f>received</a-f> immediate shutdown request
+<a-o>&gt;</a-o> LOG:  <a-f>database</a-f> system was interrupted; <a-f>last</a-f> known up at 2015-10-22
+<a-o>&gt;</a-o> 15:47:43 <a-f>CDT</a-f>
+<a-o>&gt;</a-o> LOG:  <a-f>database</a-f> system was not properly shut down; <a-f>automatic</a-f> recovery
+<a-o>&gt;</a-o> in <a-f>progress</a-f>
+<a-o>&gt;</a-o> LOG:  <a-f>record</a-f> with zero length at BBD/1CC2F0C0
+<a-o>&gt;</a-o> ...</code></pre><p>You can see all the weird activity that was done here</p><ul><li>first the attempt to "canceling statement due to user request" did not work</li><li>then the database stop using -m fast</li><li>then the database stop using -m immediate</li><li>the restart (with the HINT, should be ready soon)</li><li>the panic mode where i tried to shut it again anyways</li></ul><p>During the recovery period, I was still very concerned about the database was doing, so I used "strace" to look at the main postmaster process.</p><p>I was pleasantly surprised to see that the postmaster process was just cleaning up files in /db/postgres/data/base/pgsql_tmp/, I could see the file system "unlink" command with successful status codes.</p><p>There were about 150 large files in /db/postgres/data/base/pgsql_tmp/, and I waited about an hour for them to be deleted, and after that, the postgresql log file said it was ready, and indeed, it was perfect :)</p><pre><code class="language-sh"><a-o>&gt;</a-o> LOG:  <a-f>redo</a-f> is not required
+<a-o>&gt;</a-o> LOG:  <a-f>database</a-f> system is ready to accept connections
+<a-o>&gt;</a-o> LOG:  <a-f>autovacuum</a-f> launcher started</code></pre><p>What a relief!</p><p>I hope this might help any wayward stragglers to see how the postgresql restart process works. Sometimes things don't shut down cleanly, but I think it is still good to know some alternative steps to kill -9</p><h2 id="footnote"><a href="#footnote" style="margin-right: 10px">#</a>Footnote</h2><p>This all happened right before the demo of our project to some stakeholders (it was a small academic lab project, but still crucial!) so that made it extra scary</p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>

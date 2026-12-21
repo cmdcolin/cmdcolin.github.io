@@ -1,590 +1,7 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="description" content="Structural variants and the SAM format - the long (reads) and short (reads) of it"><meta name="viewport" content="width=device-width"><link rel="icon" type="image/x-icon" href="/favicon.ico"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="/rss.xml"><meta name="generator" content="Astro v7.4.5"><title>Structural variants and the SAM format - the long (reads) and short (reads) of it</title><style>.container[data-astro-cid-vobai22x]{max-width:800px;margin:0 auto;padding:0 1rem}article[data-astro-cid-p5wnqomb]{max-width:100%}.post-content[data-astro-cid-p5wnqomb]{margin:2rem 0;line-height:1.6}
-</style><link rel="stylesheet" href="/_astro/Layout.BSA--c2y.css"></head><body><div><a href="/">Misc scribbles</a></div><div class="container" data-astro-cid-vobai22x><article data-astro-cid-p5wnqomb><div data-astro-cid-p5wnqomb><h1 data-astro-cid-p5wnqomb>Structural variants and the SAM format - the long (reads) and short (reads) of it</h1><h4 data-astro-cid-p5wnqomb>2022-02-06</h4></div><div class="post-content" data-astro-cid-p5wnqomb><p>The
-<a href="https://samtools.github.io/hts-specs/SAMv1.pdf"><code>SAM</code> file format and its specification</a>
-is pretty amazing, but also terse and abstract. To really understand what is
-going on with your reads, you need to play with real-world data and learn from
-tutorials.</p>
-<p>I’ll relay some things I’ve learned over the years, focused on how <code>SAM</code>
-concepts relate to structural variants.</p>
-<p>Disclaimer: I’m a developer of JBrowse 2. This document has some screenshots and
-links for it, feel free to try it at <a href="https://jbrowse.org">https://jbrowse.org</a>.</p>
-<h2 id="what-is-a-structural-variant">What is a structural variant?</h2>
-<p>A structural variant (SV) is a large change in the genome. The usual cutoff is
-50bp or more (smaller than that is usually just called an “indel”). The main
-types are:</p>
-<ul>
-<li>Deletions</li>
-<li>Insertions (including mobile element insertions)</li>
-<li>Duplications (tandem, where the copy lands right next to the original, or
-dispersed, where it lands somewhere else)</li>
-<li>Inversions</li>
-<li>Translocations (a piece of one chromosome joined to another)</li>
-<li>Complex combinations of the above</li>
-</ul>
-<h2 id="basics">Basics</h2>
-<h3 id="what-is-a-sam-file-and-how-does-it-relate-to-bam-and-cram">What is a <code>SAM</code> file, and how does it relate to <code>BAM</code> and <code>CRAM</code>?</h3>
-<ul>
-<li>
-<p>A <code>SAM</code> file <strong>generally</strong> contains “reads” from a sequencer, with information
-about how they are mapped to a reference genome <sup><a href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref="" aria-describedby="footnote-label">1</a></sup><sup><a href="#user-content-fn-2" id="user-content-fnref-2" data-footnote-ref="" aria-describedby="footnote-label">2</a></sup>.</p>
-</li>
-<li>
-<p>It is <strong>generally</strong> produced when an aligner takes in raw, unaligned reads
-(often stored in <code>FASTQ</code> format files) and aligns them to a reference genome
-<sup><a href="#user-content-fn-3" id="user-content-fnref-3" data-footnote-ref="" aria-describedby="footnote-label">3</a></sup>.</p>
-</li>
-<li>
-<p>A <code>SAM</code> file is a text format that you can read with your text editor. <code>BAM</code>
-and <code>CRAM</code> are compressed representations of the <code>SAM</code> format.</p>
-</li>
-</ul>
-<p>You generally see <code>BAM</code> or <code>CRAM</code> in the wild instead of <code>SAM</code> since the files
-are very large, so the compressed versions are better to store on disk.</p>
-<p>See Appendix E on how to convert between SAM/BAM/CRAM.</p>
-<h3 id="what-is-in-a-sambamcram-file">What is in a <code>SAM</code>/<code>BAM</code>/<code>CRAM</code> file?</h3>
-<p>A <code>SAM</code> file contains a “header” and a series of “records”.</p>
-<h3 id="what-is-a-sam-record">What is a <code>SAM</code> “record”?</h3>
-<p>A record is a single line in a <code>SAM</code> file, and it generally corresponds to a
-single read, but as we will see, a split alignment may produce multiple records
-that refer to the same source read.</p>
-<p>Note that the words “read” and “record” are sometimes used interchangeably, but
-record has the more specific meaning of being a single line in the <code>SAM</code> file.</p>
-<h3 id="what-are-tags-in-a-sam-file">What are tags in a <code>SAM</code> file?</h3>
-<p>A SAM file has a core set of required fields, and then an arbitrary list of
-extra columns called tags. The tags have a two-character abbreviation like <code>NM</code>
-(edit distance) or <code>MQ</code> (the mapping quality of the read’s <em>mate</em>, not of the
-read itself, which is the <code>MAPQ</code> column) or many others. Tags containing lower
-case letters, or starting with X, Y, or Z, are reserved for local/user-defined
-use, and the rest are reserved for official usages. See
-<a href="https://samtools.github.io/hts-specs/SAMtags.pdf">SAMtags.pdf</a> for more
-details.</p>
-<h3 id="what-is-a-cigar-string-and-how-do-you-interpret-it">What is a <code>CIGAR</code> string, and how do you interpret it?</h3>
-<p>A <code>CIGAR</code> string is a “compact idiosyncratic gapped alignment report”. It tells
-you about insertions, deletions, and clipping. It is a series of “operators”
-with lengths.</p>
-<p>Insertion example:</p>
-<p><code>50M50I50M</code></p>
-<p>That would be 50bp of matching bases (<code>50M</code>), followed by a 50bp insertion
-(<code>50I</code>), followed by another 50bp of matches (<code>50M</code>). The 50bp insertion means
-the read contains 50 bases in the middle, which did not match the reference
-genome that you are comparing the read to.</p>
-<p>Clipping example:</p>
-<p><code>50S50M50S</code></p>
-<p>This means that 50bp matched (<code>50M</code> in the middle of the <code>CIGAR</code> string) and
-both sides of the read are soft-clipped. The clipping means the aligner was not
-able to align the read’s ends on either side. Note that clipping is not always
-from an SV: leftover adapter sequence and low quality read ends get clipped too.</p>
-<p>Notes:</p>
-<ul>
-<li>
-<p><em>Finding mismatches</em>: A <code>CIGAR</code> string match like <code>50M</code> means 50 bases
-“matched” the reference genome, but that only means that there are no
-insertions or deletions in those 50 bases. There could be underlying
-mismatches in the read compared to the reference. Note: there is also
-“extended <code>CIGAR</code>” that replaces <code>M</code> with <code>=</code> (exact match) and <code>X</code>
-(mismatch). Also see Appendix D on the <code>MD</code> tag and finding where the
-mismatches are, but note that <code>MD</code> tag is tricky.</p>
-</li>
-<li>
-<p><em>Ambiguity of representation</em>: A <code>CIGAR</code> string with insertions and deletions
-could be <code>50M1D1I50M</code>. This string had a 1bp deletion and a 1bp insertion
-back-to-back. This could be just a mismatch! There is ambiguity in sequence
-alignment representations. Downstream programs must accommodate this.</p>
-</li>
-<li>
-<p><em>Split records and soft-clipping</em>: A <code>CIGAR</code> string with soft-clipping
-<code>500S50M</code> this means that 500 bases of the read were not aligned at this
-position, but 50 bases were!</p>
-</li>
-</ul>
-<p>See <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> for all the
-CIGAR operators.</p>
-<p>If you are working with <code>SAM</code> data, you will often write loops that directly
-parse CIGAR strings. See Appendix B for handy functions for parsing <code>CIGAR</code>
-strings. Don’t fear the <code>CIGAR</code>!</p>
-<p>Note regarding soft clipping: this will be discussed further in this post, but
-“supplementary alignments” might indicate that e.g. those 500 bases that were
-soft-clipped aligned to another region on the genome.</p>
-<h3 id="how-do-you-determine-start-and-end-and-strand-of-a-record">How do you determine “start” and “end” and “strand” of a record?</h3>
-<p>SAM records do not have easy-to-interpret “start” and “end” and “strand” fields
-like, say, lines in a <code>BED</code> file do.</p>
-<p>Instead, each SAM record has:</p>
-<ul>
-<li>A single <code>POS</code> coordinate</li>
-<li>A <code>CIGAR</code> string</li>
-<li>A flags field, that might say “read reverse complemented”</li>
-</ul>
-<p>Using this, you can find the “end” coordinate of a record by starting at the POS
-coordinate and enumerating the reference-consuming operators of the <code>CIGAR</code>:
-matches (M/=/X), deletions (D), and skips (N). Processing the whole <code>CIGAR</code>
-effectively gives you the “end” coordinate on the reference genome, so “end” is
-derived from the <code>CIGAR</code>. The “start” field corresponds to the <code>POS</code> field.</p>
-<h3 id="what-are-forward-and-reverse-strand-reads">What are “forward” and “reverse” strand reads?</h3>
-<p>Reads can align to the “forward strand” of the reference genome (e.g. it matches
-the DNA letters as written in the reference genome FASTA file), resulting in
-“forward strand reads”.</p>
-<p>Or, they can align to the reverse complement of the DNA in the reference genome,
-resulting in “reverse strand reads”.</p>
-<p>Strandedness is recorded for each record in the SAM/BAM/CRAM file by having the
-SAM flags bitwise flag 16 enabled
-(<a href="https://broadinstitute.github.io/picard/explain-flags.html">https://broadinstitute.github.io/picard/explain-flags.html</a>), where this flag is
-called “read reverse strand”.</p>
-<h3 id="do-you-count-backwards-with-the-cigar-for-reverse-strand-reads">Do you count backwards with the <code>CIGAR</code> for reverse strand reads?</h3>
-<p>As mentioned above, you get the “start” and “end” by processing the <code>CIGAR</code>, so
-one might wonder whether you count “downwards” from POS for reverse strand
-reads. This is actually not correct though.</p>
-<p>Here is what the <code>SAM</code> spec has to say about this:</p>
-<blockquote>
-<p>“<code>POS</code> is the 1-based leftmost mapping POSition of the first <code>CIGAR</code> operation
-that “consumes” a reference base”</p>
-</blockquote>
-<p>And regarding <code>CIGAR</code> and other fields:</p>
-<blockquote>
-<p>“For segments that have been mapped to the reverse strand, the recorded <code>SEQ</code>
-is reverse complemented from the original unmapped sequence and <code>CIGAR</code>,
-<code>QUAL</code>, and strand-sensitive optional fields are reversed and thus recorded
-consistently with the sequence bases as represented”</p>
-</blockquote>
-<p>That is a little bit of a mind boggle but effectively, no matter whether the
-record is forward or reverse strand, you count upwards when processing the
-<code>CIGAR</code>.</p>
-<p>You can see in an example of this in SAMv1 section 1.1 — the read <code>r001/2</code> is a
-“reverse strand” read, and its <code>POS</code>, or “start” position, is 37, and then the
-<code>CIGAR</code> (9M, 9 matches) counts upwards from there, giving it an “end” position
-of 45.</p>
-<h3 id="how-are-reads-ordered-in-a-sam-file">How are reads ordered in a <code>SAM</code> file?</h3>
-<p>When you run an aligner program like bwa or minimap2, you type e.g.</p>
-<pre><code>minimap2 -a reference_genome.fa reads.fq > out.sam
-</code></pre>
-<p>out.sam will be ordered in the same order as the fastq. For preparation for
-loading into analysis tools or genome browsers, we will often sort the reads
-using <code>samtools sort</code> which will group by chromosome name, and then increasing
-in coordinate start position. Then <code>samtools index</code> creates an index file (e.g.
-bam.bai, cram.crai). The index file lets you quickly query the reads in a
-specific genomic region (e.g. with <code>samtools view myfile chr10:1000-2000</code>). See
-Appendix G for how this indexing actually works.</p>
-<h3 id="what-happens-to-reads-that-dont-align-to-the-genome">What happens to reads that don’t align to the genome?</h3>
-<p>If a read failed to align to the reference genome, it may still be in your <code>SAM</code>
-file, marked as unmapped using the flag column. Sometimes, “dumpster diving”
-(looking at the unmapped records from a <code>SAM</code> file) can be used to aid
-structural variant searches (e.g. there may be novel sequence in there not from
-the reference genome that could be assembled). Similarly, with paired-end reads,
-a pile of reads whose mate didn’t map can point to an insertion of sequence that
-isn’t in the reference.</p>
-<h3 id="what-is-mapping-quality-mapq">What is mapping quality (<code>MAPQ</code>)?</h3>
-<p>The <code>MAPQ</code> column (column 5) is the aligner’s confidence that the read is placed
-in the right spot. A read that could map equally well to several places (e.g. in
-a repeat or a segmental duplication) gets a low <code>MAPQ</code>, often 0.</p>
-<p>This matters for SVs: reads with low <code>MAPQ</code> produce a lot of fake “discordant”
-pairs and fake split reads, because one end got placed in the wrong copy of a
-repeat.</p>
-<h2 id="detecting-svs-from-long-reads">Detecting SVs from long reads</h2>
-<p>Long reads offer a wide array of methods for detecting SVs:</p>
-<ul>
-<li><em>Moderate insertions/deletions</em>: Long reads can completely span moderate sized
-insertions and deletions, indicated by <code>I</code> or <code>D</code> in a <code>CIGAR</code> string.</li>
-<li><em>Large insertions/deletions</em>: If a long read does not completely span an
-insertion or deletion, it may be split aligned on either side of the SV or
-could be soft/hard clipped where it can’t align all the way through an
-insertion.</li>
-<li><em>Duplications</em>: A split alignment across a tandem duplication “jumps back”
-upstream, so two pieces of the same read overlap each other on the reference,
-on the same strand.</li>
-<li><em>Translocations</em>: A split long alignment can span long-range or even
-inter-chromosomal translocations, so part of the read maps to one chromosome
-and one part maps to the other.</li>
-<li><em>Inversions</em>: A split alignment can span an inversion. In this case, long
-reads can be split into multiple parts, one part of it aligns in the reverse
-orientation, while the other part aligns in the forward orientation. A read
-that spans the whole inversion is often split into three pieces (forward,
-reverse, forward), while one that crosses only one end of it splits into two.</li>
-</ul>
-<p>There are many other methods for detecting SVs from long reads — not all use
-mapped reads (some use <em>de novo</em> assembly for example) — but mapped-read methods
-are still useful to know.</p>
-<h3 id="what-are-splitsupplementarychimeric-alignments">What are split/supplementary/chimeric alignments?</h3>
-<p>Split alignments, or chimeric alignments, are alignments where part of the read
-maps to one place, and another part to another. For example, part of a long read
-may map to <code>chr1</code> and part of it maps to <code>chr4</code>. It is worth reading the
-definition of “Chimeric alignment” from
-<a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> when you get the
-chance.</p>
-<p>As <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> tells us, one
-record is marked as “representative”, sometimes also called the “primary”
-record, while the other components of the split read are marked “supplementary”,
-given the 2048 flag. The “primary” record generally has a <code>SEQ</code> field that
-represents the entirety of the original read’s sequence (with CIGAR soft
-clipping operators saying which part of that sequence aligned), while the
-“supplementary alignments” often only store their own segment of the read, with
-CIGAR hard clipping operators indicating that it is partial (more on this
-below).</p>
-<p>Note that the primary is not necessarily the “leftmost” piece, on either the
-read or the reference. The spec says the choice of which piece is primary is
-arbitrary (in practice, aligners usually pick the best scoring piece).</p>
-<p>Supplementary alignments are especially common with long reads and can signal
-structural variants: a read may split across a chromosomal fusion, align to
-either side of a large deletion, or span an inversion (part aligning forward,
-part reverse).</p>
-<p>There is no limitation on how many splits might occur so the split can align to
-3, 4, or more different places. Each part of the split puts a new line in the
-SAM file, and note that all the records also have the same read name, or <code>QNAME</code>
-(first column of <code>SAM</code>).</p>
-<h3 id="what-are-secondary-alignmentsmulti-mappers">What are secondary alignments/multi-mappers?</h3>
-<p>Secondary alignments generally come from “multi-mappers” where the entire read
-maps equally well (or at least somewhat equally well) to, say, somewhere on both
-<code>chr4</code> and <code>chr1</code>. “Multi mapping” results in secondary alignments (flag 256),
-while split reads result in supplementary alignments (flag 2048). See “Multiple
-mapping” in the <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> for
-the definition of multi-mapping. Note also that secondary alignments sometimes
-are missing the <code>SEQ</code> field entirely too, see
-<a href="https://github.com/lh3/minimap2/issues/458#issuecomment-516661855">https://github.com/lh3/minimap2/issues/458#issuecomment-516661855</a>.</p>
-<p>I wrote a tool called
-<a href="https://github.com/cmdcolin/secondary_rewriter">secondary_rewriter</a> to add the
-<code>SEQ</code> field back to secondary alignments, which may help in some cases.</p>
-<h3 id="what-is-the-sa-tag">What is the <code>SA</code> tag?</h3>
-<p>The <code>SA</code> tag is outputted on each part of the supplementary/split/chimeric
-alignment, e.g. the primary contains an <code>SA</code> tag that refers to information
-(e.g. the location) of where all the supplementary alignments were placed, and
-each of the supplementary alignments also contains an <code>SA</code> tag that refers to
-the primary alignment and each other supplementary alignment.</p>
-<p>Each entry in the <code>SA</code> tag is <code>rname,pos,strand,CIGAR,mapQ,NM;</code>. Here is a toy
-example of a 1000bp read that spans a 5kb deletion, so the first 600bp align
-before the deletion and the last 400bp align after it (some columns omitted):</p>
-<pre><code>read1  0     chr1  10001  60  600M400S  ...  SA:Z:chr1,15601,+,600H400M,60,2;
-read1  2048  chr1  15601  60  600H400M  ...  SA:Z:chr1,10001,+,600M400S,60,3;
-</code></pre>
-<p>The primary (flag 0) soft clips the last 400bp, and the supplementary
-(flag 2048) hard clips the first 600bp. Each one’s <code>SA</code> tag points at the other.
-The first one ends at 10600, and the second one starts at 15601, so the 5kb in
-between is the deletion.</p>
-<p>Fun fact: The <code>SA</code> tag conceptually can result in a ‘quadratic explosion’ of
-data, because each part of the split contains references to every other part.
-For example, if a read is split into 4 pieces, then each record would have an
-<code>SA</code> tag with 3 segments, so 3*4 segments will be documented in the <code>SA</code> tag.
-In many cases, this is not a problem, but if you imagine a finished chromosome
-aligned to a draft assembly, it may get split so many times that this could be a
-factor.</p>
-<p>See <a href="https://samtools.github.io/hts-specs/SAMtags.pdf">SAMtags.pdf</a> for more
-info on the <code>SA</code> tag.</p>
-<h3 id="visualizing-split-reads-across-a-breakend-or-translocation">Visualizing split reads across a breakend or translocation</h3>
-<p>For an inter-chromosomal translocation (or any SV whose two ends are too far
-apart to see in one view), JBrowse 2’s “breakpoint split view” visualizes
-support for the event, showing reads that are split-aligned across the SV (and
-connections between paired-end reads across it too). If a read is split across
-three or more places, it adds a panel for each one.</p>
-<p>The <a href="https://jbrowse.org/jb2/docs/user_guides/sv_inspector_view/">SV inspector</a>
-workflow helps you set these up, and you can launch the breakpoint split view
-from it, or from clicking on a split read. Both work best on breakends (see the
-“Breakends” section of the <a href="https://samtools.github.io/hts-specs/">VCF spec</a>)
-and <code>&#x3C;TRA></code> events from <code>VCF</code>, or <code>BEDPE</code> SV calls.</p>
-<p><img src="/media/breakpoint_split_view.png" alt="" loading="lazy" decoding="async"></p>
-<h3 id="visualizing-a-read-vs-reference-view-given-a-split-alignment">Visualizing a ‘read vs reference’ view given a split alignment</h3>
-<p>Given any one record of a split read, we can reconstruct what the whole read
-looks like compared to the reference genome. We don’t need the primary
-specifically: the record’s <code>SA</code> tag lists every other piece, so the record plus
-its <code>SA</code> tag describe the whole read.</p>
-<p>The primary is special in one respect: it carries the <code>SEQ</code> of the entire read,
-so it’s where the full read sequence lives if you want to display the bases.
-(Whether supplementary records also carry the full <code>SEQ</code> depends on the aligner:
-<code>minimap2</code> and <code>bwa</code> hard-clip them by default so they store only their aligned
-portion, but <code>-Y</code> makes them soft-clip and keep the entire <code>SEQ</code>.) JBrowse 2
-implements this reconstruction with a synteny-style rendering (“Linear read vs
-ref”) and a dotplot (“Dotplot of read vs ref”).<sup><a href="#user-content-fn-4" id="user-content-fnref-4" data-footnote-ref="" aria-describedby="footnote-label">4</a></sup></p>
-<p><img src="/media/linear_alignment.png" alt="" loading="lazy" decoding="async"></p>
-<p>Figure showing JBrowse 2 piecing together a long read vs the reference genome
-from a single read</p>
-<p>To do this, JBrowse takes the <code>CIGAR</code> of the record you started from plus each
-piece in its <code>SA</code> tag, and sorts them by the length of the clip at the start of
-the read, counting soft (<code>S</code>) and hard (<code>H</code>) clips alike (since supplementary
-records may be either, depending on the aligner).</p>
-<p>Watch the strand when you do this. A <code>CIGAR</code> is written in reference
-orientation, so for a piece aligned to the minus strand the clip at the start of
-the read is the one at the <em>end</em> of its <code>CIGAR</code>. Take the leading clip for <code>+</code>
-pieces and the trailing clip for <code>-</code> pieces (the <code>SA</code> tag gives you the strand
-of each piece alongside its <code>CIGAR</code>), and you have every piece measured on the
-same axis: the original read, 5’ to 3’. A larger clip means the piece starts
-further along that read, so the clip lengths give the order of the pieces —
-telling us where each came from in the original read, which we plot in a
-synteny-style display. Get the strand wrong and the pieces of an inversion sort
-backwards, which is exactly the case you were trying to look at.</p>
-<h3 id="sam-vs-vcf---breakends-vs-split-alignments"><code>SAM</code> vs <code>VCF</code> - Breakends vs split alignments</h3>
-<p>A nice property of <code>SAM</code> is that from a single record I can reconstruct the
-“derived” genome around a region of interest. The <code>SA</code> tag is just a set of
-linear alignments that piece together easily, and you only need that one record
-to do it.</p>
-<p>Doing the same from the <code>VCF</code> Breakend specification (section 5.4 of
-<a href="https://samtools.github.io/hts-specs/VCFv4.3.pdf">VCF4.3.pdf</a>) is harder: a
-Breakend is only an edge in a graph (sequences are the nodes), so reconstructing
-a structural variant means building that graph and decoding paths through it. An
-inversion, for example, may take 4 <code>VCF</code> records to express (two junctions, each
-written from both sides), unless it is written as a single <code>&#x3C;INV></code> symbolic
-allele. Note that <code>&#x3C;TRA></code> is not one of the symbolic alleles the VCF spec allows
-(translocations are written as breakends), though some callers output it anyway.
-Some tools do tackle this — the GRIDSS / PURPLE / LINX pipeline reconstructs
-derivative chromosomes from breakends, and so does my
-<a href="https://github.com/cmdcolin/derivative-chromosome-utils">derivative-chromosome-utils</a>
-— but it remains more involved than piecing together an <code>SA</code> tag.</p>
-<p>The catch with single reads is that they can be noisy (contain errors). <em>de
-novo</em> assembled contigs can also be stored in <code>SAM</code> format and are much less
-noisy, being built from many reads.</p>
-<h3 id="haplotype-tagged-reads">Haplotype-tagged reads</h3>
-<p>It is now common to create <code>SAM</code>/<code>BAM</code>/<code>CRAM</code> files with tagged reads, which
-tells us which haplotype a read was inferred to have come from. This is commonly
-done with the <code>HP</code> tag, which might have <code>HP=1</code> and <code>HP=2</code> for a diploid genome.
-Tools like <code>whatshap</code> can add these tags to a <code>SAM</code> file, and IGV and JBrowse 2
-can color, sort, and group by these tags.</p>
-<p><img src="/media/color_by_tag.png" alt="" loading="lazy" decoding="async"></p>
-<p>Screenshot of JBrowse 2 with the “Color by tag” and “Sort by tag” settings
-enabled (coloring and sorting by the <code>HP</code> tag), letting us see that only one
-haplotype has a deletion. Tutorial for how to do this in JBrowse 2 here:
-<a href="https://jbrowse.org/jb2/docs/user_guides/alignments_track/#sort-color-and-filter-by-tag">https://jbrowse.org/jb2/docs/user_guides/alignments_track/#sort-color-and-filter-by-tag</a></p>
-<h2 id="how-do-you-detect-svs-with-short-paired-end-reads">How do you detect SVs with short (paired-end) reads?</h2>
-<h3 id="distance-between-pairs-being-abnormally-large-or-short">Distance between pairs being abnormally large or short</h3>
-<p>The distance between pairs is encoded by the <code>TLEN</code> column (“template length”).
-This is measured from the leftmost mapped base of the pair to the rightmost
-mapped base of the pair, so it covers both reads and the gap between them, not
-just the gap. For well-mapped pairs it is relatively constant, called the
-“insert size”, and comes from how paired-end sequencing reads both ends of a
-fragment. <code>TLEN</code> is positive on the leftmost read, negative on the other one,
-and 0 when the mate is unmapped or on a different chromosome.</p>
-<p>But, if you are mapping reads vs the reference genome, and you observe that they
-are abnormally far apart, say 50kb apart instead of 1kb apart, this may indicate
-that your sample contains a deletion relative to the reference. Similarly, if
-they are abnormally close together, this may indicate an insertion.</p>
-<p>What counts as “abnormal” is relative to the spread of insert sizes in your
-library, so a deletion that is small compared to that spread can’t be detected
-this way. Pairs also only tell you the SV is “somewhere between the reads”,
-while clipped and split reads (below) can tell you the exact base.</p>
-<p><img src="/media/multi-sv-trio.png" alt="" loading="lazy" decoding="async"></p>
-<p>Screenshot of JBrowse 2 showing a deletion in a trio, with “Per-read arcs”
-connecting each pair, and the pairs with a larger than expected insert size
-colored red.</p>
-<h3 id="mate-pairs-vs-paired-end-reads">Mate pairs vs paired end reads</h3>
-<p>“Mate paired” reads have a larger distance between pairs (aka the insert size is
-larger). Think: mate pairs have 2-5kb between pairs instead of a couple hundred
-bp. Mate pairs can be useful in scaffolding de novo genome assemblies since the
-larger range can span gaps, giving evidence that multiple contigs are connected.
-Mate pair libraries are not very common anymore (long reads have mostly taken
-over that role), but you may still run into them in older data.</p>
-<p>“Paired-end” reads typically have like 200-500bp distance between pairs (aka,
-the insert size).</p>
-<p>Data sheet
-<a href="https://web.archive.org/web/20210827021305/https://www.illumina.com/Documents/products/datasheets/datasheet_genomic_sequence.pdf">https://web.archive.org/web/20210827021305/https://www.illumina.com/Documents/products/datasheets/datasheet_genomic_sequence.pdf</a></p>
-<p>Note that mate pairs have a different pair orientation, and pairs don’t
-necessarily point at each other, they “point away from each other” in normal
-conditions due to how the library is constructed. See Appendix A for more info.</p>
-<h3 id="linked-reads-aka-simulated-long-reads">Linked reads aka simulated long reads</h3>
-<p>Briefly: linked reads are another method that uses short reads but gives long
-read information, by tagging short reads that came from the same long molecule
-with a shared barcode. Note that 10x Genomics, the company that originally
-popularized this method, has since discontinued commercial linked-read
-sequencing to focus on single cell.
-<a href="https://www.10xgenomics.com/products/linked-reads">https://www.10xgenomics.com/products/linked-reads</a></p>
-<h3 id="an-abundance-of-reads-being-clipped-at-a-particular-position">An abundance of reads being “clipped” at a particular position</h3>
-<p>This can indicate that part of the reads map well, but then there was an abrupt
-stop to the mapping. This might mean that there is a sequence that was an
-insertion at that position, or a deletion, or a translocation.</p>
-<p>The clipping is indicated by the <code>CIGAR</code> string, either at the start or end of
-it by an <code>S</code> or an <code>H</code>. The <code>S</code> indicates “soft clipping”, and indicates that
-the sequence of the clipped portion can be found in the <code>SEQ</code> field of that same
-record. The <code>H</code> is hard clipped, and the sequence that is hard clipped will not
-appear in that record’s <code>SEQ</code> (you can usually find it in the primary
-alignment’s <code>SEQ</code> instead).</p>
-<p><img src="/media/clipping_pileup.png" alt="" loading="lazy" decoding="async"></p>
-<p>Screenshot of JBrowse 2 showing blue clipping indicator with a “pileup” of
-soft-clipping at a particular position shown in blue. The clipping is an
-“interbase” operation (it occurs between base pair coordinates) so it is plotted
-separately from the normal coverage histogram.</p>
-<p><img src="/media/show_soft_clipping.png" alt="" loading="lazy" decoding="async"></p>
-<p>Screenshot of JBrowse 2 showing an insertion with Nanopore (top), PacBio
-(middle) and Illumina short reads. The long reads may completely span the
-insertion, so the <code>CIGAR</code> string on those have an <code>I</code> operator and are indicated
-by the purple triangle above the reads. For the short reads, the reads near the
-insertion will be clipped since they will not properly map to the reference
-genome and cannot span the insertion. The “Show soft clipping” setting in
-JBrowse 2 and IGV can be used to show visually the bases that extend into the
-insertion (shown on the bottom track).</p>
-<h3 id="unexpected-pair-orientation">Unexpected pair orientation</h3>
-<p>With standard paired end sequencing, the pairs normally point at each other:</p>
-<pre><code>forward          reverse
---->             &#x3C;---
-</code></pre>
-<p>If the stranded-ness of the pair is off, then it could indicate a structural
-variant. See Appendix A for a handy function for calculating pair orientation.</p>
-<p>Roughly:</p>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<table><thead><tr><th>Orientation</th><th>JBrowse 2 color</th><th>Could indicate</th></tr></thead><tbody><tr><td>LR <code>--->  &#x3C;---</code></td><td>grey</td><td>normal</td></tr><tr><td>RL <code>&#x3C;---  ---></code></td><td>teal</td><td>tandem duplication</td></tr><tr><td>LL <code>--->  ---></code></td><td>green</td><td>inversion (left junction)</td></tr><tr><td>RR <code>&#x3C;---  &#x3C;---</code></td><td>navy</td><td>inversion (right junction)</td></tr><tr><td>mate on other chromosome</td><td>rust</td><td>translocation</td></tr></tbody></table>
-<p>This guide from IGV is helpful for interpreting the pair directionality with
-patterns of SVs using “Color by pair orientation”</p>
-<p><a href="https://software.broadinstitute.org/software/igv/interpreting_pair_orientations">https://software.broadinstitute.org/software/igv/interpreting_pair_orientations</a></p>
-<p><img src="/media/inverted_duplication_2026.png" alt="" loading="lazy" decoding="async"></p>
-<p>Figure: JBrowse 2 showing an inverted duplication in 1000 genomes data, with
-“Per-read arcs” connecting the pairs. The inversion shows up as green (LL, <code>--></code>
-and <code>--></code>) and navy (RR, <code>&#x3C;--</code> and <code>&#x3C;--</code>) pairs. Note that the “duplication”
-part of an inverted duplication doesn’t produce its own orientation signal in
-the pairs.</p>
-<h3 id="caveat-about-tlen">Caveat about TLEN</h3>
-<p>Note that <code>TLEN</code> is a field in the SAM format that is somewhat ill-defined, at
-least in the sense that different tools may use it differently
-<a href="https://github.com/pysam-developers/pysam/issues/667#issuecomment-381521767">https://github.com/pysam-developers/pysam/issues/667#issuecomment-381521767</a></p>
-<p>If needed, you can compute the distance yourself from the paired records, but I
-haven’t had trouble relying on the <code>TLEN</code> in the data files.</p>
-<h2 id="calling-copy-number-variants-with-your-short-or-long-reads">Calling copy number variants with your short or long reads</h2>
-<p>Another type of SV you can get from <code>SAM</code> files is copy number variants (CNVs).
-Looking at depth-of-coverage for abnormalities can reveal them; a tool like
-<code>mosdepth</code> quickly produces a file of coverage across the genome. Note that
-coverage tells you “how many copies” but not “where”: a duplication raises the
-coverage, but doesn’t tell you where the extra copy went (tandem, or somewhere
-else entirely). The pair and split read signals above can help answer that. Also
-see Appendix F for reasons coverage can be uneven that are not CNVs.</p>
-<p>Be aware that if you are comparing the coverage counts from different tools,
-they have different defaults that may affect comparison. Some discard <code>QC_FAIL</code>,
-<code>DUP</code>, and <code>SECONDARY</code> flagged reads. This is probably appropriate, and
-corresponds to what most genome browsers will display (see
-<a href="https://gist.github.com/cmdcolin/9f677eca28448d8a7c5d6e9917fc56af">https://gist.github.com/cmdcolin/9f677eca28448d8a7c5d6e9917fc56af</a> for a short
-summary of depth calculated from different tools).</p>
-<p>Both long and short reads can be used for CNV detection; long reads may be more
-accurate thanks to better mapping through difficult regions.</p>
-<p><img src="/media/coverage_cnv.png" alt="" loading="lazy" decoding="async"></p>
-<p>Screenshot showing coverage in <code>BigWig</code> format from nanopore reads on normal and
-tumor tissue from a melanoma cancer cell line (COLO829) plotted using JBrowse 2.
-This coverage data is calculated from nanopore sequencing from
-<a href="https://www.biorxiv.org/content/10.1101/2020.10.15.340497v1.full">here</a> using
-<a href="https://github.com/brentp/mosdepth"><code>mosdepth</code></a>, converted from <code>BedGraph</code> to
-<code>BigWig</code>, and loaded into JBrowse 2. See
-(<a href="https://jbrowse.org/code/jb2/v1.6.4/?config=test_data%2Fconfig_demo.json&#x26;session=share-MZj3d18lzH&#x26;password=3X7bS">demo</a>
-and
-<a href="https://jbrowse.org/jb2/docs/user_guides/quantitative_track/#viewing-whole-genome-coverage-for-cnv-profiling">tutorial</a>)</p>
-<h2 id="the-future-with-graph-genomes-and-de-novo-assemblies">The future, with graph genomes and <em>de novo</em> assemblies</h2>
-<p>Currently, SV visualization is mostly based on comparing data to a reference
-genome (and <code>SAM</code> is a signature of this: it stores everything in reference
-coordinates). This is starting to look more like comparative genomics, comparing
-an SV to a population-specific or graph-genome reference, now that things like
-the T2T-CHM13 genome and the Human Pangenome Reference Consortium assemblies are
-available.</p>
-<p><em>de novo</em> assembly has more power to detect SVs than some read-based methods
-(<a href="https://twitter.com/lh3lh3/status/1362921612690010118/photo/1">https://twitter.com/lh3lh3/status/1362921612690010118/photo/1</a>), so as assembled
-genomes improve and become more widespread, we are seeing a shift in how SVs are
-called. I’d also like to see fast ‘on the fly’ gene prediction on assembled
-genomes, to see what SNPs or altered splicing look like in duplicated gene
-copies.</p>
-<p>Fun fact: the
-<a href="https://github.com/lh3/gfatools/blob/master/doc/rGFA.md#the-graph-alignment-format-gaf"><code>GAF</code></a>
-(graph alignment format) is a strict superset of
-<a href="https://github.com/lh3/miniasm/blob/master/PAF.md"><code>PAF</code></a> (pairwise alignment
-format) by storing graph node labels in the <code>target name</code> slot of <code>PAF</code>, and can
-refer to an <code>rGFA</code> (reference genome graph)! Looking forward to the graph genome
-world.</p>
-<h2 id="conclusion">Conclusion</h2>
-<p>Algorithms that call structural variants face many challenges, but understanding
-how the reads are encoded in SAM format, and seeing what they look like in the
-genome browser is a useful first step to gaining a better understanding.</p>
-<p>In summary, some of the signatures of SVs may include:</p>
-<ul>
-<li>Aberrant insert size (<code>TLEN</code>) detection (longer for deletion, shorter for
-insertion)</li>
-<li>Aberrant pair orientation (pairs are not pointing at each other)</li>
-<li>Split-read detection (<code>SA</code> tag)</li>
-<li><code>CIGAR</code> string processing (<code>D</code> operator for deletions, <code>I</code> operator for
-insertions)</li>
-<li>Over-abundance of clipping (<code>S</code> or <code>H</code> operators in <code>CIGAR</code>)</li>
-<li>Reads whose mate didn’t map (flag 8) piling up at one spot, for insertions</li>
-<li>Depth of coverage changes for CNVs</li>
-<li>Aligning <em>de novo</em> assembly vs a reference genome
-(<a href="https://twitter.com/lh3lh3/status/1362921612690010118/photo/1">https://twitter.com/lh3lh3/status/1362921612690010118/photo/1</a>)</li>
-</ul>
-<p>That last point is worth expanding on: aligning a <em>de novo</em> assembly to a
-reference can output <code>SAM</code>, but it can also output
-<a href="https://github.com/lh3/miniasm/blob/master/PAF.md"><code>PAF</code></a> format, which can be
-loaded into the JBrowse 2 synteny views. The techniques for detecting SVs from
-<code>PAF</code> are fundamentally similar to those listed above, but may look a bit
-different (see the <code>cs</code> tag in <code>PAF</code> for example, which is a modified
-<code>CIGAR</code>-like string).</p>
-<p>Roughly, by SV type:</p>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<table><thead><tr><th>SV type</th><th>Read pairs</th><th>Coverage</th><th>Clipping and split reads</th></tr></thead><tbody><tr><td>Deletion</td><td>insert size too large</td><td>drops</td><td>clipping at both ends, split across the gap</td></tr><tr><td>Insertion</td><td>insert size too small, mate unmapped</td><td>unchanged</td><td>clipping at one spot, or <code>I</code> in long reads</td></tr><tr><td>Inversion</td><td>LL and RR pairs</td><td>unchanged</td><td>clipping at both ends, split onto other strand</td></tr><tr><td>Tandem duplication</td><td>RL pairs</td><td>goes up</td><td>split read jumps back upstream</td></tr><tr><td>Translocation</td><td>mate on another chromosome</td><td>unchanged</td><td>split onto the other chromosome</td></tr></tbody></table>
-<p>Keep in mind that each of these can also be produced by artifacts, especially in
-repeats and low <code>MAPQ</code> regions, so it helps to see several signals agree.</p>
-<p>If you have any ideas I should include here, let me know!</p>
-<h2 id="appendix-a-interpreting-pair-orientation">Appendix A: Interpreting pair orientation</h2>
-<p>This is fairly low-level, but it’s a handy utility for determining pair
-orientation from a single SAM/BAM/CRAM record.</p>
-<pre><code class="language-ts"><a-c>// @param flags - flags from a single read</a-c>
-<a-c>// @param ref - this read's RNAME (reference sequence name)</a-c>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/x-icon" href="/favicon.ico"><meta name="viewport" content="width=device-width, initial-scale=1"><title>&gt;- Structural variants and the SAM format - the long (reads) and short (reads) of it</title><meta name="description" content="The SAM file format and its specification is pretty amazing, but also terse and abstract. To really understand what is going on with your reads, you need to play with real-world data and learn from..."><meta name="author" content="Colin"><link rel="canonical" href="https://cmdcolin.github.io/posts/2022-02-06-sv-sam"><meta property="og:type" content="article"><meta property="og:title" content="&gt;- Structural variants and the SAM format - the long (reads) and short (reads) of it"><meta property="og:description" content="The SAM file format and its specification is pretty amazing, but also terse and abstract. To really understand what is going on with your reads, you need to play with real-world data and learn from..."><meta property="og:url" content="https://cmdcolin.github.io/posts/2022-02-06-sv-sam"><meta property="og:site_name" content="Colin Diesh"><meta name="twitter:card" content="summary"><meta property="article:published_time" content="2022-02-06T00:00:00+00:00"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="https://cmdcolin.github.io/rss.xml"><style>:root{--arb-bg:#ffffff;--arb-fg:#1f2328;--arb-at:#0550ae;--arb-co:#0550ae;--arb-cb:#0550ae;--arb-fb:#8250df;--arb-f:#8250df;--arb-fm:#8250df;--arb-k:#cf222e;--arb-kc:#cf222e;--arb-ko:#cf222e;--arb-kd:#cf222e;--arb-ke:#cf222e;--arb-kf:#cf222e;--arb-ki:#cf222e;--arb-kp:#cf222e;--arb-kr:#cf222e;--arb-kt:#cf222e;--arb-ky:#cf222e;--arb-o:#cf222e;--arb-pr:#0550ae;--arb-p:#1f2328;--arb-pb:#1f2328;--arb-pd:#1f2328;--arb-ps:#0550ae;--arb-s:#0a3069;--arb-ss:#cf222e;--arb-tg:#116329;--arb-td:#116329;--arb-te:#116329;--arb-t:#953800;--arb-tb:#953800;--arb-tq:#953800;--arb-v:#1f2328;--arb-vb:#953800;--arb-vp:#953800;--arb-c:#6e7781;--arb-cd:#6e7781;--arb-m:#0550ae;--arb-l:#8250df;--arb-n:#0550ae;--arb-tl:#1f2328;--arb-tu:#0969da;--arb-tr:#8250df;--arb-se:#0550ae;--arb-tt:#8250df;--arb-sp:#1f2328;--arb-in:#cf222e;--arb-sc:#cf222e;--arb-rp:#cf222e;--arb-cn:#cf222e;--arb-ex:#cf222e;--arb-pp:#cf222e;--arb-ch:#0a3069;--arb-cs:#0a3069;--arb-vm:#1f2328;--arb-fd:#8250df;--arb-tf:#953800;--arb-fc:#8250df;--arb-km:#cf222e;--arb-dr:#cf222e;--arb-rx:#0a3069}@media (prefers-color-scheme:dark){:root{--arb-bg:#0d1117;--arb-fg:#e6edf3;--arb-at:#79c0ff;--arb-co:#79c0ff;--arb-cb:#79c0ff;--arb-fb:#d2a8ff;--arb-f:#d2a8ff;--arb-fm:#d2a8ff;--arb-k:#ff7b72;--arb-kc:#ff7b72;--arb-ko:#ff7b72;--arb-kd:#ff7b72;--arb-ke:#ff7b72;--arb-kf:#ff7b72;--arb-ki:#ff7b72;--arb-kp:#ff7b72;--arb-kr:#ff7b72;--arb-kt:#ff7b72;--arb-ky:#ff7b72;--arb-o:#ff7b72;--arb-pr:#79c0ff;--arb-p:#e6edf3;--arb-pb:#e6edf3;--arb-pd:#e6edf3;--arb-ps:#79c0ff;--arb-s:#a5d6ff;--arb-ss:#ff7b72;--arb-tg:#7ee787;--arb-td:#7ee787;--arb-te:#7ee787;--arb-t:#ffa657;--arb-tb:#ffa657;--arb-tq:#ffa657;--arb-v:#e6edf3;--arb-vb:#ffa657;--arb-vp:#ffa657;--arb-c:#8b949e;--arb-cd:#8b949e;--arb-m:#79c0ff;--arb-l:#d2a8ff;--arb-n:#79c0ff;--arb-tl:#e6edf3;--arb-tu:#58a6ff;--arb-tr:#d2a8ff;--arb-se:#79c0ff;--arb-tt:#d2a8ff;--arb-sp:#e6edf3;--arb-in:#ff7b72;--arb-sc:#ff7b72;--arb-rp:#ff7b72;--arb-cn:#ff7b72;--arb-ex:#ff7b72;--arb-pp:#ff7b72;--arb-ch:#a5d6ff;--arb-cs:#a5d6ff;--arb-vm:#e6edf3;--arb-fd:#d2a8ff;--arb-tf:#ffa657;--arb-fc:#d2a8ff;--arb-km:#ff7b72;--arb-dr:#ff7b72;--arb-rx:#a5d6ff}}pre:has(>code){background:var(--arb-bg);color:var(--arb-fg);padding:1em;border-radius:6px;overflow-x:auto}a-at{color:var(--arb-at)}a-co{color:var(--arb-co)}a-cb{color:var(--arb-cb)}a-fb{color:var(--arb-fb)}a-f{color:var(--arb-f)}a-fm{color:var(--arb-fm)}a-k{color:var(--arb-k)}a-kc{color:var(--arb-kc)}a-ko{color:var(--arb-ko)}a-kd{color:var(--arb-kd)}a-ke{color:var(--arb-ke)}a-kf{color:var(--arb-kf)}a-ki{color:var(--arb-ki)}a-kp{color:var(--arb-kp)}a-kr{color:var(--arb-kr)}a-kt{color:var(--arb-kt)}a-ky{color:var(--arb-ky)}a-o{color:var(--arb-o)}a-pr{color:var(--arb-pr)}a-p{color:var(--arb-p)}a-pb{color:var(--arb-pb)}a-pd{color:var(--arb-pd)}a-ps{color:var(--arb-ps)}a-s{color:var(--arb-s)}a-ss{color:var(--arb-ss)}a-tg{color:var(--arb-tg)}a-td{color:var(--arb-td)}a-te{color:var(--arb-te)}a-t{color:var(--arb-t)}a-tb{color:var(--arb-tb)}a-tq{color:var(--arb-tq)}a-v{color:var(--arb-v)}a-vb{color:var(--arb-vb)}a-vp{color:var(--arb-vp)}a-c{color:var(--arb-c)}a-cd{color:var(--arb-cd)}a-m{color:var(--arb-m)}a-l{color:var(--arb-l)}a-n{color:var(--arb-n)}a-tl{color:var(--arb-tl)}a-em{font-style:italic}a-st{font-weight:bold}a-tu{color:var(--arb-tu);text-decoration:underline}a-tr{color:var(--arb-tr)}a-se{color:var(--arb-se)}a-tt{color:var(--arb-tt);font-weight:bold}a-tx{text-decoration:line-through}a-sp{color:var(--arb-sp)}a-in{color:var(--arb-in)}a-sc{color:var(--arb-sc)}a-rp{color:var(--arb-rp)}a-cn{color:var(--arb-cn)}a-ex{color:var(--arb-ex)}a-pp{color:var(--arb-pp)}a-ch{color:var(--arb-ch)}a-cs{color:var(--arb-cs)}a-vm{color:var(--arb-vm)}a-fd{color:var(--arb-fd)}a-tf{color:var(--arb-tf)}a-fc{color:var(--arb-fc)}a-km{color:var(--arb-km)}a-dr{color:var(--arb-dr)}a-rx{color:var(--arb-rx)}body{font-family:'Helvetica','Arial',sans-serif;background-color:Canvas;color:CanvasText;color-scheme:light dark;overflow-wrap:break-word}img{max-width:100%}pre{max-width:100%;overflow:auto;padding:10px;border-radius:5px}li+li{margin-top:10px}.container{max-width:800px;margin:0 auto;padding:0 1rem}.footer-style{margin-top:4rem}.footer-link{margin:0.5rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:0.5rem}@media (prefers-color-scheme:dark){th,td{border-color:#555}}</style></head><body><div><a href="/">Misc scribbles</a></div><div class="container"><article><h1>&gt;- Structural variants and the SAM format - the long (reads) and short (reads) of it</h1><h4>2022-02-06</h4><div><p>The <a href="https://samtools.github.io/hts-specs/SAMv1.pdf"><code>SAM</code> file format and its specification</a> is pretty amazing, but also terse and abstract. To really understand what is going on with your reads, you need to play with real-world data and learn from tutorials.</p><p>I'll relay some things I've learned over the years, focused on how <code>SAM</code> concepts relate to structural variants.</p><p>Disclaimer: I'm a developer of JBrowse 2. This document has some screenshots and links for it, feel free to try it at <a href="https://jbrowse.org">https://jbrowse.org</a>.</p><h2 id="what-is-a-structural-variant"><a href="#what-is-a-structural-variant" style="margin-right: 10px">#</a>What is a structural variant?</h2><p>A structural variant (SV) is a large change in the genome. The usual cutoff is 50bp or more (smaller than that is usually just called an "indel"). The main types are:</p><ul><li>Deletions</li><li>Insertions (including mobile element insertions)</li><li>Duplications (tandem, where the copy lands right next to the original, or dispersed, where it lands somewhere else) </li><li>Inversions</li><li>Translocations (a piece of one chromosome joined to another)</li><li>Complex combinations of the above</li></ul><h2 id="basics"><a href="#basics" style="margin-right: 10px">#</a>Basics</h2><h3 id="what-is-a-sam-file-and-how-does-it-relate-to-bam-and-cram"><a href="#what-is-a-sam-file-and-how-does-it-relate-to-bam-and-cram" style="margin-right: 10px">#</a>What is a <code>SAM</code> file, and how does it relate to <code>BAM</code> and <code>CRAM</code>?</h3><ul><li><p>A <code>SAM</code> file <strong>generally</strong> contains "reads" from a sequencer, with information about how they are mapped to a reference genome [^1][^2].</p></li><li><p>It is <strong>generally</strong> produced when an aligner takes in raw, unaligned reads (often stored in <code>FASTQ</code> format files) and aligns them to a reference genome [^3].</p></li><li><p>A <code>SAM</code> file is a text format that you can read with your text editor. <code>BAM</code> and <code>CRAM</code> are compressed representations of the <code>SAM</code> format.</p></li></ul><p>You generally see <code>BAM</code> or <code>CRAM</code> in the wild instead of <code>SAM</code> since the files are very large, so the compressed versions are better to store on disk.</p><p>See Appendix E on how to convert between SAM/BAM/CRAM.</p><p>[^1]: <code>SAM</code> can contain any type of sequence, not specifically reads. If you created a <em>de novo</em> assembly, you could align the contigs of the <em>de novo</em> assembly to a reference genome and store the results in <code>SAM</code>.</p><p>[^2]: Does not always have to have information about mapping to a reference genome. You can also store unaligned data in <code>SAM</code>/<code>BAM</code>/<code>CRAM</code> (so-called <code>uBAM</code> for example) but most of the time, the reads in <code>SAM</code> format are aligned to a reference genome.</p><p>[^3]: Examples of programs that do alignment include <code>bwa</code>, <code>bowtie</code>, and <code>minimap2</code> (there are many others). These programs can all produce <code>SAM</code> outputs.</p><h3 id="what-is-in-a-sambamcram-file"><a href="#what-is-in-a-sambamcram-file" style="margin-right: 10px">#</a>What is in a <code>SAM</code>/<code>BAM</code>/<code>CRAM</code> file?</h3><p>A <code>SAM</code> file contains a "header" and a series of "records".</p><h3 id="what-is-a-sam-record"><a href="#what-is-a-sam-record" style="margin-right: 10px">#</a>What is a <code>SAM</code> "record"?</h3><p>A record is a single line in a <code>SAM</code> file, and it generally corresponds to a single read, but as we will see, a split alignment may produce multiple records that refer to the same source read.</p><p>Note that the words "read" and "record" are sometimes used interchangeably, but record has the more specific meaning of being a single line in the <code>SAM</code> file.</p><h3 id="what-are-tags-in-a-sam-file"><a href="#what-are-tags-in-a-sam-file" style="margin-right: 10px">#</a>What are tags in a <code>SAM</code> file?</h3><p>A SAM file has a core set of required fields, and then an arbitrary list of extra columns called tags. The tags have a two-character abbreviation like <code>NM</code> (edit distance) or <code>MQ</code> (the mapping quality of the read's <em>mate</em>, not of the read itself, which is the <code>MAPQ</code> column) or many others. Tags containing lower case letters, or starting with X, Y, or Z, are reserved for local/user-defined use, and the rest are reserved for official usages. See <a href="https://samtools.github.io/hts-specs/SAMtags.pdf">SAMtags.pdf</a> for more details.</p><h3 id="what-is-a-cigar-string-and-how-do-you-interpret-it"><a href="#what-is-a-cigar-string-and-how-do-you-interpret-it" style="margin-right: 10px">#</a>What is a <code>CIGAR</code> string, and how do you interpret it?</h3><p>A <code>CIGAR</code> string is a "compact idiosyncratic gapped alignment report". It tells you about insertions, deletions, and clipping. It is a series of "operators" with lengths.</p><p>Insertion example:</p><p><code>50M50I50M</code></p><p>That would be 50bp of matching bases (<code>50M</code>), followed by a 50bp insertion (<code>50I</code>), followed by another 50bp of matches (<code>50M</code>). The 50bp insertion means the read contains 50 bases in the middle, which did not match the reference genome that you are comparing the read to.</p><p>Clipping example:</p><p><code>50S50M50S</code></p><p>This means that 50bp matched (<code>50M</code> in the middle of the <code>CIGAR</code> string) and both sides of the read are soft-clipped. The clipping means the aligner was not able to align the read's ends on either side. Note that clipping is not always from an SV: leftover adapter sequence and low quality read ends get clipped too.</p><p>Notes:</p><ul><li><p><em>Finding mismatches</em>: A <code>CIGAR</code> string match like <code>50M</code> means 50 bases "matched" the reference genome, but that only means that there are no insertions or deletions in those 50 bases. There could be underlying mismatches in the read compared to the reference. Note: there is also "extended <code>CIGAR</code>" that replaces <code>M</code> with <code>=</code> (exact match) and <code>X</code> (mismatch). Also see Appendix D on the <code>MD</code> tag and finding where the mismatches are, but note that <code>MD</code> tag is tricky.</p></li><li><p><em>Ambiguity of representation</em>: A <code>CIGAR</code> string with insertions and deletions could be <code>50M1D1I50M</code>. This string had a 1bp deletion and a 1bp insertion back-to-back. This could be just a mismatch! There is ambiguity in sequence alignment representations. Downstream programs must accommodate this.</p></li><li><p><em>Split records and soft-clipping</em>: A <code>CIGAR</code> string with soft-clipping <code>500S50M</code> this means that 500 bases of the read were not aligned at this position, but 50 bases were!</p></li></ul><p>See <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> for all the CIGAR operators.</p><p>If you are working with <code>SAM</code> data, you will often write loops that directly parse CIGAR strings. See Appendix B for handy functions for parsing <code>CIGAR</code> strings. Don't fear the <code>CIGAR</code>!</p><p>Note regarding soft clipping: this will be discussed further in this post, but "supplementary alignments" might indicate that e.g. those 500 bases that were soft-clipped aligned to another region on the genome.</p><h3 id="how-do-you-determine-start-and-end-and-strand-of-a-record"><a href="#how-do-you-determine-start-and-end-and-strand-of-a-record" style="margin-right: 10px">#</a>How do you determine "start" and "end" and "strand" of a record?</h3><p>SAM records do not have easy-to-interpret "start" and "end" and "strand" fields like, say, lines in a <code>BED</code> file do.</p><p>Instead, each SAM record has:</p><ul><li>A single <code>POS</code> coordinate</li><li>A <code>CIGAR</code> string</li><li>A flags field, that might say "read reverse complemented"</li></ul><p>Using this, you can find the "end" coordinate of a record by starting at the POS coordinate and enumerating the reference-consuming operators of the <code>CIGAR</code>: matches (M/=/X), deletions (D), and skips (N). Processing the whole <code>CIGAR</code> effectively gives you the "end" coordinate on the reference genome, so "end" is derived from the <code>CIGAR</code>. The "start" field corresponds to the <code>POS</code> field.</p><h3 id="what-are-forward-and-reverse-strand-reads"><a href="#what-are-forward-and-reverse-strand-reads" style="margin-right: 10px">#</a>What are "forward" and "reverse" strand reads?</h3><p>Reads can align to the "forward strand" of the reference genome (e.g. it matches the DNA letters as written in the reference genome FASTA file), resulting in "forward strand reads".</p><p>Or, they can align to the reverse complement of the DNA in the reference genome, resulting in "reverse strand reads".</p><p>Strandedness is recorded for each record in the SAM/BAM/CRAM file by having the SAM flags bitwise flag 16 enabled (<a href="https://broadinstitute.github.io/picard/explain-flags.html">https://broadinstitute.github.io/picard/explain-flags.html</a>), where this flag is called "read reverse strand".</p><h3 id="do-you-count-backwards-with-the-cigar-for-reverse-strand-reads"><a href="#do-you-count-backwards-with-the-cigar-for-reverse-strand-reads" style="margin-right: 10px">#</a>Do you count backwards with the <code>CIGAR</code> for reverse strand reads?</h3><p>As mentioned above, you get the "start" and "end" by processing the <code>CIGAR</code>, so one might wonder whether you count "downwards" from POS for reverse strand reads. This is actually not correct though.</p><p>Here is what the <code>SAM</code> spec has to say about this:</p><blockquote><p>"<code>POS</code> is the 1-based leftmost mapping POSition of the first <code>CIGAR</code> operation that “consumes” a reference base"</p></blockquote><p>And regarding <code>CIGAR</code> and other fields:</p><blockquote><p>"For segments that have been mapped to the reverse strand, the recorded <code>SEQ</code> is reverse complemented from the original unmapped sequence and <code>CIGAR</code>, <code>QUAL</code>, and strand-sensitive optional fields are reversed and thus recorded consistently with the sequence bases as represented"</p></blockquote><p>That is a little bit of a mind boggle but effectively, no matter whether the record is forward or reverse strand, you count upwards when processing the <code>CIGAR</code>.</p><p>You can see in an example of this in SAMv1 section 1.1 -- the read <code>r001/2</code> is a "reverse strand" read, and its <code>POS</code>, or "start" position, is 37, and then the <code>CIGAR</code> (9M, 9 matches) counts upwards from there, giving it an "end" position of 45.</p><h3 id="how-are-reads-ordered-in-a-sam-file"><a href="#how-are-reads-ordered-in-a-sam-file" style="margin-right: 10px">#</a>How are reads ordered in a <code>SAM</code> file?</h3><p>When you run an aligner program like bwa or minimap2, you type e.g.</p><pre><code>minimap2 -a reference_genome.fa reads.fq &gt; out.sam</code></pre><p>out.sam will be ordered in the same order as the fastq. For preparation for loading into analysis tools or genome browsers, we will often sort the reads using <code>samtools sort</code> which will group by chromosome name, and then increasing in coordinate start position. Then <code>samtools index</code> creates an index file (e.g. bam.bai, cram.crai). The index file lets you quickly query the reads in a specific genomic region (e.g. with <code>samtools view myfile chr10:1000-2000</code>). See Appendix G for how this indexing actually works.</p><h3 id="what-happens-to-reads-that-dont-align-to-the-genome"><a href="#what-happens-to-reads-that-dont-align-to-the-genome" style="margin-right: 10px">#</a>What happens to reads that don't align to the genome?</h3><p>If a read failed to align to the reference genome, it may still be in your <code>SAM</code> file, marked as unmapped using the flag column. Sometimes, "dumpster diving" (looking at the unmapped records from a <code>SAM</code> file) can be used to aid structural variant searches (e.g. there may be novel sequence in there not from the reference genome that could be assembled). Similarly, with paired-end reads, a pile of reads whose mate didn't map can point to an insertion of sequence that isn't in the reference.</p><h3 id="what-is-mapping-quality-mapq"><a href="#what-is-mapping-quality-mapq" style="margin-right: 10px">#</a>What is mapping quality (<code>MAPQ</code>)?</h3><p>The <code>MAPQ</code> column (column 5) is the aligner's confidence that the read is placed in the right spot. A read that could map equally well to several places (e.g. in a repeat or a segmental duplication) gets a low <code>MAPQ</code>, often 0.</p><p>This matters for SVs: reads with low <code>MAPQ</code> produce a lot of fake "discordant" pairs and fake split reads, because one end got placed in the wrong copy of a repeat.</p><h2 id="detecting-svs-from-long-reads"><a href="#detecting-svs-from-long-reads" style="margin-right: 10px">#</a>Detecting SVs from long reads</h2><p>Long reads offer a wide array of methods for detecting SVs:</p><ul><li><em>Moderate insertions/deletions</em>: Long reads can completely span moderate sized insertions and deletions, indicated by <code>I</code> or <code>D</code> in a <code>CIGAR</code> string. </li><li><em>Large insertions/deletions</em>: If a long read does not completely span an insertion or deletion, it may be split aligned on either side of the SV or could be soft/hard clipped where it can't align all the way through an insertion. </li><li><em>Duplications</em>: A split alignment across a tandem duplication "jumps back" upstream, so two pieces of the same read overlap each other on the reference, on the same strand. </li><li><em>Translocations</em>: A split long alignment can span long-range or even inter-chromosomal translocations, so part of the read maps to one chromosome and one part maps to the other. </li><li><em>Inversions</em>: A split alignment can span an inversion. In this case, long reads can be split into multiple parts, one part of it aligns in the reverse orientation, while the other part aligns in the forward orientation. A read that spans the whole inversion is often split into three pieces (forward, reverse, forward), while one that crosses only one end of it splits into two. </li></ul><p>There are many other methods for detecting SVs from long reads — not all use mapped reads (some use <em>de novo</em> assembly for example) — but mapped-read methods are still useful to know.</p><h3 id="what-are-splitsupplementarychimeric-alignments"><a href="#what-are-splitsupplementarychimeric-alignments" style="margin-right: 10px">#</a>What are split/supplementary/chimeric alignments?</h3><p>Split alignments, or chimeric alignments, are alignments where part of the read maps to one place, and another part to another. For example, part of a long read may map to <code>chr1</code> and part of it maps to <code>chr4</code>. It is worth reading the definition of "Chimeric alignment" from <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> when you get the chance.</p><p>As <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> tells us, one record is marked as "representative", sometimes also called the "primary" record, while the other components of the split read are marked "supplementary", given the 2048 flag. The "primary" record generally has a <code>SEQ</code> field that represents the entirety of the original read's sequence (with CIGAR soft clipping operators saying which part of that sequence aligned), while the "supplementary alignments" often only store their own segment of the read, with CIGAR hard clipping operators indicating that it is partial (more on this below).</p><p>Note that the primary is not necessarily the "leftmost" piece, on either the read or the reference. The spec says the choice of which piece is primary is arbitrary (in practice, aligners usually pick the best scoring piece).</p><p>Supplementary alignments are especially common with long reads and can signal structural variants: a read may split across a chromosomal fusion, align to either side of a large deletion, or span an inversion (part aligning forward, part reverse).</p><p>There is no limitation on how many splits might occur so the split can align to 3, 4, or more different places. Each part of the split puts a new line in the SAM file, and note that all the records also have the same read name, or <code>QNAME</code> (first column of <code>SAM</code>).</p><h3 id="what-are-secondary-alignmentsmulti-mappers"><a href="#what-are-secondary-alignmentsmulti-mappers" style="margin-right: 10px">#</a>What are secondary alignments/multi-mappers?</h3><p>Secondary alignments generally come from "multi-mappers" where the entire read maps equally well (or at least somewhat equally well) to, say, somewhere on both <code>chr4</code> and <code>chr1</code>. "Multi mapping" results in secondary alignments (flag 256), while split reads result in supplementary alignments (flag 2048). See "Multiple mapping" in the <a href="https://samtools.github.io/hts-specs/SAMv1.pdf">SAMv1.pdf</a> for the definition of multi-mapping. Note also that secondary alignments sometimes are missing the <code>SEQ</code> field entirely too, see <a href="https://github.com/lh3/minimap2/issues/458#issuecomment-516661855">https://github.com/lh3/minimap2/issues/458#issuecomment-516661855</a>.</p><p>I wrote a tool called <a href="https://github.com/cmdcolin/secondary_rewriter">secondary_rewriter</a> to add the <code>SEQ</code> field back to secondary alignments, which may help in some cases.</p><h3 id="what-is-the-sa-tag"><a href="#what-is-the-sa-tag" style="margin-right: 10px">#</a>What is the <code>SA</code> tag?</h3><p>The <code>SA</code> tag is outputted on each part of the supplementary/split/chimeric alignment, e.g. the primary contains an <code>SA</code> tag that refers to information (e.g. the location) of where all the supplementary alignments were placed, and each of the supplementary alignments also contains an <code>SA</code> tag that refers to the primary alignment and each other supplementary alignment.</p><p>Each entry in the <code>SA</code> tag is <code>rname,pos,strand,CIGAR,mapQ,NM;</code>. Here is a toy example of a 1000bp read that spans a 5kb deletion, so the first 600bp align before the deletion and the last 400bp align after it (some columns omitted):</p><pre><code>read1  0     chr1  10001  60  600M400S  ...  SA:Z:chr1,15601,+,600H400M,60,2;
+read1  2048  chr1  15601  60  600H400M  ...  SA:Z:chr1,10001,+,600M400S,60,3;</code></pre><p>The primary (flag 0) soft clips the last 400bp, and the supplementary (flag 2048) hard clips the first 600bp. Each one's <code>SA</code> tag points at the other. The first one ends at 10600, and the second one starts at 15601, so the 5kb in between is the deletion.</p><p>Fun fact: The <code>SA</code> tag conceptually can result in a 'quadratic explosion' of data, because each part of the split contains references to every other part. For example, if a read is split into 4 pieces, then each record would have an <code>SA</code> tag with 3 segments, so 3*4 segments will be documented in the <code>SA</code> tag. In many cases, this is not a problem, but if you imagine a finished chromosome aligned to a draft assembly, it may get split so many times that this could be a factor.</p><p>See <a href="https://samtools.github.io/hts-specs/SAMtags.pdf">SAMtags.pdf</a> for more info on the <code>SA</code> tag.</p><h3 id="visualizing-split-reads-across-a-breakend-or-translocation"><a href="#visualizing-split-reads-across-a-breakend-or-translocation" style="margin-right: 10px">#</a>Visualizing split reads across a breakend or translocation</h3><p>For an inter-chromosomal translocation (or any SV whose two ends are too far apart to see in one view), JBrowse 2's "breakpoint split view" visualizes support for the event, showing reads that are split-aligned across the SV (and connections between paired-end reads across it too). If a read is split across three or more places, it adds a panel for each one.</p><p>The <a href="https://jbrowse.org/jb2/docs/user_guides/sv_inspector_view/">SV inspector</a> workflow helps you set these up, and you can launch the breakpoint split view from it, or from clicking on a split read. Both work best on breakends (see the "Breakends" section of the <a href="https://samtools.github.io/hts-specs/">VCF spec</a>) and <code>&lt;TRA&gt;</code> events from <code>VCF</code>, or <code>BEDPE</code> SV calls.</p><p><img src="/media/breakpoint_split_view.png" alt=""></p><h3 id="visualizing-a-read-vs-reference-view-given-a-split-alignment"><a href="#visualizing-a-read-vs-reference-view-given-a-split-alignment" style="margin-right: 10px">#</a>Visualizing a 'read vs reference' view given a split alignment</h3><p>Given any one record of a split read, we can reconstruct what the whole read looks like compared to the reference genome. We don't need the primary specifically: the record's <code>SA</code> tag lists every other piece, so the record plus its <code>SA</code> tag describe the whole read.</p><p>The primary is special in one respect: it carries the <code>SEQ</code> of the entire read, so it's where the full read sequence lives if you want to display the bases. (Whether supplementary records also carry the full <code>SEQ</code> depends on the aligner: <code>minimap2</code> and <code>bwa</code> hard-clip them by default so they store only their aligned portion, but <code>-Y</code> makes them soft-clip and keep the entire <code>SEQ</code>.) JBrowse 2 implements this reconstruction with a synteny-style rendering ("Linear read vs ref") and a dotplot ("Dotplot of read vs ref").<a href="Similar">^4</a></p><p><img src="/media/linear_alignment.png" alt=""></p><p>Figure showing JBrowse 2 piecing together a long read vs the reference genome from a single read</p><p>To do this, JBrowse takes the <code>CIGAR</code> of the record you started from plus each piece in its <code>SA</code> tag, and sorts them by the length of the clip at the start of the read, counting soft (<code>S</code>) and hard (<code>H</code>) clips alike (since supplementary records may be either, depending on the aligner).</p><p>Watch the strand when you do this. A <code>CIGAR</code> is written in reference orientation, so for a piece aligned to the minus strand the clip at the start of the read is the one at the <em>end</em> of its <code>CIGAR</code>. Take the leading clip for <code>+</code> pieces and the trailing clip for <code>-</code> pieces (the <code>SA</code> tag gives you the strand of each piece alongside its <code>CIGAR</code>), and you have every piece measured on the same axis: the original read, 5' to 3'. A larger clip means the piece starts further along that read, so the clip lengths give the order of the pieces — telling us where each came from in the original read, which we plot in a synteny-style display. Get the strand wrong and the pieces of an inversion sort backwards, which is exactly the case you were trying to look at.</p><h3 id="sam-vs-vcf---breakends-vs-split-alignments"><a href="#sam-vs-vcf---breakends-vs-split-alignments" style="margin-right: 10px">#</a><code>SAM</code> vs <code>VCF</code> - Breakends vs split alignments</h3><p>A nice property of <code>SAM</code> is that from a single record I can reconstruct the "derived" genome around a region of interest. The <code>SA</code> tag is just a set of linear alignments that piece together easily, and you only need that one record to do it.</p><p>Doing the same from the <code>VCF</code> Breakend specification (section 5.4 of <a href="https://samtools.github.io/hts-specs/VCFv4.3.pdf">VCF4.3.pdf</a>) is harder: a Breakend is only an edge in a graph (sequences are the nodes), so reconstructing a structural variant means building that graph and decoding paths through it. An inversion, for example, may take 4 <code>VCF</code> records to express (two junctions, each written from both sides), unless it is written as a single <code>&lt;INV&gt;</code> symbolic allele. Note that <code>&lt;TRA&gt;</code> is not one of the symbolic alleles the VCF spec allows (translocations are written as breakends), though some callers output it anyway. Some tools do tackle this — the GRIDSS / PURPLE / LINX pipeline reconstructs derivative chromosomes from breakends, and so does my <a href="https://github.com/cmdcolin/derivative-chromosome-utils">derivative-chromosome-utils</a> — but it remains more involved than piecing together an <code>SA</code> tag.</p><p>The catch with single reads is that they can be noisy (contain errors). <em>de novo</em> assembled contigs can also be stored in <code>SAM</code> format and are much less noisy, being built from many reads.</p><h3 id="haplotype-tagged-reads"><a href="#haplotype-tagged-reads" style="margin-right: 10px">#</a>Haplotype-tagged reads</h3><p>It is now common to create <code>SAM</code>/<code>BAM</code>/<code>CRAM</code> files with tagged reads, which tells us which haplotype a read was inferred to have come from. This is commonly done with the <code>HP</code> tag, which might have <code>HP=1</code> and <code>HP=2</code> for a diploid genome. Tools like <code>whatshap</code> can add these tags to a <code>SAM</code> file, and IGV and JBrowse 2 can color, sort, and group by these tags.</p><p><img src="/media/color_by_tag.png" alt=""></p><p>Screenshot of JBrowse 2 with the "Color by tag" and "Sort by tag" settings enabled (coloring and sorting by the <code>HP</code> tag), letting us see that only one haplotype has a deletion. Tutorial for how to do this in JBrowse 2 here: <a href="https://jbrowse.org/jb2/docs/user_guides/alignments_track/#sort-color-and-filter-by-tag">https://jbrowse.org/jb2/docs/user_guides/alignments_track/#sort-color-and-filter-by-tag</a></p><h2 id="how-do-you-detect-svs-with-short-paired-end-reads"><a href="#how-do-you-detect-svs-with-short-paired-end-reads" style="margin-right: 10px">#</a>How do you detect SVs with short (paired-end) reads?</h2><h3 id="distance-between-pairs-being-abnormally-large-or-short"><a href="#distance-between-pairs-being-abnormally-large-or-short" style="margin-right: 10px">#</a>Distance between pairs being abnormally large or short</h3><p>The distance between pairs is encoded by the <code>TLEN</code> column ("template length"). This is measured from the leftmost mapped base of the pair to the rightmost mapped base of the pair, so it covers both reads and the gap between them, not just the gap. For well-mapped pairs it is relatively constant, called the "insert size", and comes from how paired-end sequencing reads both ends of a fragment. <code>TLEN</code> is positive on the leftmost read, negative on the other one, and 0 when the mate is unmapped or on a different chromosome.</p><p>But, if you are mapping reads vs the reference genome, and you observe that they are abnormally far apart, say 50kb apart instead of 1kb apart, this may indicate that your sample contains a deletion relative to the reference. Similarly, if they are abnormally close together, this may indicate an insertion.</p><p>What counts as "abnormal" is relative to the spread of insert sizes in your library, so a deletion that is small compared to that spread can't be detected this way. Pairs also only tell you the SV is "somewhere between the reads", while clipped and split reads (below) can tell you the exact base.</p><p><img src="/media/multi-sv-trio.png" alt=""></p><p>Screenshot of JBrowse 2 showing a deletion in a trio, with "Per-read arcs" connecting each pair, and the pairs with a larger than expected insert size colored red.</p><h3 id="mate-pairs-vs-paired-end-reads"><a href="#mate-pairs-vs-paired-end-reads" style="margin-right: 10px">#</a>Mate pairs vs paired end reads</h3><p>"Mate paired" reads have a larger distance between pairs (aka the insert size is larger). Think: mate pairs have 2-5kb between pairs instead of a couple hundred bp. Mate pairs can be useful in scaffolding de novo genome assemblies since the larger range can span gaps, giving evidence that multiple contigs are connected. Mate pair libraries are not very common anymore (long reads have mostly taken over that role), but you may still run into them in older data.</p><p>"Paired-end" reads typically have like 200-500bp distance between pairs (aka, the insert size).</p><p>Data sheet <a href="https://web.archive.org/web/20210827021305/https://www.illumina.com/Documents/products/datasheets/datasheet_genomic_sequence.pdf">https://web.archive.org/web/20210827021305/https://www.illumina.com/Documents/products/datasheets/datasheet_genomic_sequence.pdf</a></p><p>Note that mate pairs have a different pair orientation, and pairs don't necessarily point at each other, they "point away from each other" in normal conditions due to how the library is constructed. See Appendix A for more info.</p><h3 id="linked-reads-aka-simulated-long-reads"><a href="#linked-reads-aka-simulated-long-reads" style="margin-right: 10px">#</a>Linked reads aka simulated long reads</h3><p>Briefly: linked reads are another method that uses short reads but gives long read information, by tagging short reads that came from the same long molecule with a shared barcode. Note that 10x Genomics, the company that originally popularized this method, has since discontinued commercial linked-read sequencing to focus on single cell. <a href="https://www.10xgenomics.com/products/linked-reads">https://www.10xgenomics.com/products/linked-reads</a></p><h3 id="an-abundance-of-reads-being-clipped-at-a-particular-position"><a href="#an-abundance-of-reads-being-clipped-at-a-particular-position" style="margin-right: 10px">#</a>An abundance of reads being "clipped" at a particular position</h3><p>This can indicate that part of the reads map well, but then there was an abrupt stop to the mapping. This might mean that there is a sequence that was an insertion at that position, or a deletion, or a translocation.</p><p>The clipping is indicated by the <code>CIGAR</code> string, either at the start or end of it by an <code>S</code> or an <code>H</code>. The <code>S</code> indicates "soft clipping", and indicates that the sequence of the clipped portion can be found in the <code>SEQ</code> field of that same record. The <code>H</code> is hard clipped, and the sequence that is hard clipped will not appear in that record's <code>SEQ</code> (you can usually find it in the primary alignment's <code>SEQ</code> instead).</p><p><img src="/media/clipping_pileup.png" alt=""></p><p>Screenshot of JBrowse 2 showing blue clipping indicator with a "pileup" of soft-clipping at a particular position shown in blue. The clipping is an "interbase" operation (it occurs between base pair coordinates) so it is plotted separately from the normal coverage histogram.</p><p><img src="/media/show_soft_clipping.png" alt=""></p><p>Screenshot of JBrowse 2 showing an insertion with Nanopore (top), PacBio (middle) and Illumina short reads. The long reads may completely span the insertion, so the <code>CIGAR</code> string on those have an <code>I</code> operator and are indicated by the purple triangle above the reads. For the short reads, the reads near the insertion will be clipped since they will not properly map to the reference genome and cannot span the insertion. The "Show soft clipping" setting in JBrowse 2 and IGV can be used to show visually the bases that extend into the insertion (shown on the bottom track).</p><h3 id="unexpected-pair-orientation"><a href="#unexpected-pair-orientation" style="margin-right: 10px">#</a>Unexpected pair orientation</h3><p>With standard paired end sequencing, the pairs normally point at each other:</p><pre><code>forward          reverse
+---&gt;             &lt;---</code></pre><p>If the stranded-ness of the pair is off, then it could indicate a structural variant. See Appendix A for a handy function for calculating pair orientation.</p><p>Roughly:</p><table><thead><tr><th>Orientation</th><th>JBrowse 2 color</th><th>Could indicate</th></tr></thead><tbody><tr><td>LR <code>---&gt; &lt;---</code></td><td>grey</td><td>normal</td></tr><tr><td>RL <code>&lt;--- ---&gt;</code></td><td>teal</td><td>tandem duplication</td></tr><tr><td>LL <code>---&gt; ---&gt;</code></td><td>green</td><td>inversion (left junction)</td></tr><tr><td>RR <code>&lt;--- &lt;---</code></td><td>navy</td><td>inversion (right junction)</td></tr><tr><td>mate on other chromosome</td><td>rust</td><td>translocation</td></tr></tbody></table><p>This guide from IGV is helpful for interpreting the pair directionality with patterns of SVs using "Color by pair orientation"</p><p><a href="https://software.broadinstitute.org/software/igv/interpreting_pair_orientations">https://software.broadinstitute.org/software/igv/interpreting_pair_orientations</a></p><p><img src="/media/inverted_duplication_2026.png" alt=""></p><p>Figure: JBrowse 2 showing an inverted duplication in 1000 genomes data, with "Per-read arcs" connecting the pairs. The inversion shows up as green (LL, <code>--&gt;</code> and <code>--&gt;</code>) and navy (RR, <code>&lt;--</code> and <code>&lt;--</code>) pairs. Note that the "duplication" part of an inverted duplication doesn't produce its own orientation signal in the pairs.</p><h3 id="caveat-about-tlen"><a href="#caveat-about-tlen" style="margin-right: 10px">#</a>Caveat about TLEN</h3><p>Note that <code>TLEN</code> is a field in the SAM format that is somewhat ill-defined, at least in the sense that different tools may use it differently <a href="https://github.com/pysam-developers/pysam/issues/667#issuecomment-381521767">https://github.com/pysam-developers/pysam/issues/667#issuecomment-381521767</a></p><p>If needed, you can compute the distance yourself from the paired records, but I haven't had trouble relying on the <code>TLEN</code> in the data files.</p><h2 id="calling-copy-number-variants-with-your-short-or-long-reads"><a href="#calling-copy-number-variants-with-your-short-or-long-reads" style="margin-right: 10px">#</a>Calling copy number variants with your short or long reads</h2><p>Another type of SV you can get from <code>SAM</code> files is copy number variants (CNVs). Looking at depth-of-coverage for abnormalities can reveal them; a tool like <code>mosdepth</code> quickly produces a file of coverage across the genome. Note that coverage tells you "how many copies" but not "where": a duplication raises the coverage, but doesn't tell you where the extra copy went (tandem, or somewhere else entirely). The pair and split read signals above can help answer that. Also see Appendix F for reasons coverage can be uneven that are not CNVs.</p><p>Be aware that if you are comparing the coverage counts from different tools, they have different defaults that may affect comparison. Some discard <code>QC_FAIL</code>, <code>DUP</code>, and <code>SECONDARY</code> flagged reads. This is probably appropriate, and corresponds to what most genome browsers will display (see <a href="https://gist.github.com/cmdcolin/9f677eca28448d8a7c5d6e9917fc56af">https://gist.github.com/cmdcolin/9f677eca28448d8a7c5d6e9917fc56af</a> for a short summary of depth calculated from different tools).</p><p>Both long and short reads can be used for CNV detection; long reads may be more accurate thanks to better mapping through difficult regions.</p><p><img src="/media/coverage_cnv.png" alt=""></p><p>Screenshot showing coverage in <code>BigWig</code> format from nanopore reads on normal and tumor tissue from a melanoma cancer cell line (COLO829) plotted using JBrowse 2. This coverage data is calculated from nanopore sequencing from <a href="https://www.biorxiv.org/content/10.1101/2020.10.15.340497v1.full">here</a> using <a href="https://github.com/brentp/mosdepth"><code>mosdepth</code></a>, converted from <code>BedGraph</code> to <code>BigWig</code>, and loaded into JBrowse 2. See (<a href="https://jbrowse.org/code/jb2/v1.6.4/?config=test_data%2Fconfig_demo.json&amp;session=share-MZj3d18lzH&amp;password=3X7bS">demo</a> and <a href="https://jbrowse.org/jb2/docs/user_guides/quantitative_track/#viewing-whole-genome-coverage-for-cnv-profiling">tutorial</a>)</p><h2 id="the-future-with-graph-genomes-and-de-novo-assemblies"><a href="#the-future-with-graph-genomes-and-de-novo-assemblies" style="margin-right: 10px">#</a>The future, with graph genomes and <em>de novo</em> assemblies</h2><p>Currently, SV visualization is mostly based on comparing data to a reference genome (and <code>SAM</code> is a signature of this: it stores everything in reference coordinates). This is starting to look more like comparative genomics, comparing an SV to a population-specific or graph-genome reference, now that things like the T2T-CHM13 genome and the Human Pangenome Reference Consortium assemblies are available.</p><p><em>de novo</em> assembly has more power to detect SVs than some read-based methods (<a href="https://twitter.com/lh3lh3/status/1362921612690010118/photo/1">https://twitter.com/lh3lh3/status/1362921612690010118/photo/1</a>), so as assembled genomes improve and become more widespread, we are seeing a shift in how SVs are called. I'd also like to see fast 'on the fly' gene prediction on assembled genomes, to see what SNPs or altered splicing look like in duplicated gene copies.</p><p>Fun fact: the <a href="https://github.com/lh3/gfatools/blob/master/doc/rGFA.md#the-graph-alignment-format-gaf"><code>GAF</code></a> (graph alignment format) is a strict superset of <a href="https://github.com/lh3/miniasm/blob/master/PAF.md"><code>PAF</code></a> (pairwise alignment format) by storing graph node labels in the <code>target name</code> slot of <code>PAF</code>, and can refer to an <code>rGFA</code> (reference genome graph)! Looking forward to the graph genome world.</p><h2 id="conclusion"><a href="#conclusion" style="margin-right: 10px">#</a>Conclusion</h2><p>Algorithms that call structural variants face many challenges, but understanding how the reads are encoded in SAM format, and seeing what they look like in the genome browser is a useful first step to gaining a better understanding.</p><p>In summary, some of the signatures of SVs may include:</p><ul><li>Aberrant insert size (<code>TLEN</code>) detection (longer for deletion, shorter for insertion) </li><li>Aberrant pair orientation (pairs are not pointing at each other)</li><li>Split-read detection (<code>SA</code> tag)</li><li><code>CIGAR</code> string processing (<code>D</code> operator for deletions, <code>I</code> operator for insertions) </li><li>Over-abundance of clipping (<code>S</code> or <code>H</code> operators in <code>CIGAR</code>)</li><li>Reads whose mate didn't map (flag 8) piling up at one spot, for insertions</li><li>Depth of coverage changes for CNVs</li><li>Aligning <em>de novo</em> assembly vs a reference genome (<a href="https://twitter.com/lh3lh3/status/1362921612690010118/photo/1">https://twitter.com/lh3lh3/status/1362921612690010118/photo/1</a>) </li></ul><p>That last point is worth expanding on: aligning a <em>de novo</em> assembly to a reference can output <code>SAM</code>, but it can also output <a href="https://github.com/lh3/miniasm/blob/master/PAF.md"><code>PAF</code></a> format, which can be loaded into the JBrowse 2 synteny views. The techniques for detecting SVs from <code>PAF</code> are fundamentally similar to those listed above, but may look a bit different (see the <code>cs</code> tag in <code>PAF</code> for example, which is a modified <code>CIGAR</code>-like string).</p><p>Roughly, by SV type:</p><table><thead><tr><th>SV type</th><th>Read pairs</th><th>Coverage</th><th>Clipping and split reads</th></tr></thead><tbody><tr><td>Deletion</td><td>insert size too large</td><td>drops</td><td>clipping at both ends, split across the gap</td></tr><tr><td>Insertion</td><td>insert size too small, mate unmapped</td><td>unchanged</td><td>clipping at one spot, or <code>I</code> in long reads</td></tr><tr><td>Inversion</td><td>LL and RR pairs</td><td>unchanged</td><td>clipping at both ends, split onto other strand</td></tr><tr><td>Tandem duplication</td><td>RL pairs</td><td>goes up</td><td>split read jumps back upstream</td></tr><tr><td>Translocation</td><td>mate on another chromosome</td><td>unchanged</td><td>split onto the other chromosome</td></tr></tbody></table><p>Keep in mind that each of these can also be produced by artifacts, especially in repeats and low <code>MAPQ</code> regions, so it helps to see several signals agree.</p><p>If you have any ideas I should include here, let me know!</p><h2 id="appendix-a-interpreting-pair-orientation"><a href="#appendix-a-interpreting-pair-orientation" style="margin-right: 10px">#</a>Appendix A: Interpreting pair orientation</h2><p>This is fairly low-level, but it's a handy utility for determining pair orientation from a single SAM/BAM/CRAM record.</p><pre><code class="language-ts"><a-c>// @param flags - flags from a single read</a-c>
+<a-c>// @param ref - this read&#39;s RNAME (reference sequence name)</a-c>
 <a-c>// @param rnext - the RNEXT field, used to check the mate is on the same reference</a-c>
 <a-c>// @param tlen - the TLEN field from SAM</a-c>
 <a-c>// @return e.g. F1R2 normal paired end orientation</a-c>
@@ -594,35 +11,35 @@ orientation from a single SAM/BAM/CRAM record.</p>
   <a-v>rnext</a-v>: <a-t>string</a-t><a-p>,</a-p>
   <a-v>tlen</a-v>: <a-t>number</a-t><a-p>,</a-p>
 <a-p>)</a-p> <a-p>{</a-p>
-  <a-c>// this read is paired &#x26;&#x26;</a-c>
-  <a-c>// this read is not unmapped &#x26;&#x26;</a-c>
-  <a-c>// this read's mate is also not unmapped &#x26;&#x26;</a-c>
-  <a-c>// this read's mate is on the same reference genome (RNEXT '=' means same as RNAME)</a-c>
+  <a-c>// this read is paired &amp;&amp;</a-c>
+  <a-c>// this read is not unmapped &amp;&amp;</a-c>
+  <a-c>// this read&#39;s mate is also not unmapped &amp;&amp;</a-c>
+  <a-c>// this read&#39;s mate is on the same reference genome (RNEXT &#39;=&#39; means same as RNAME)</a-c>
   <a-k>if</a-k> <a-p>(</a-p>
-    <a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>1</a-n> <a-o>&#x26;&#x26;</a-o>
-    <a-o>!</a-o><a-p>(</a-p><a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>4</a-n><a-p>)</a-p> <a-o>&#x26;&#x26;</a-o>
-    <a-o>!</a-o><a-p>(</a-p><a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>8</a-n><a-p>)</a-p> <a-o>&#x26;&#x26;</a-o>
-    <a-p>(</a-p><a-v>rnext</a-v> <a-o>===</a-o> <a-s>'='</a-s> <a-o>||</a-o> <a-v>ref</a-v> <a-o>===</a-o> <a-v>rnext</a-v><a-p>)</a-p>
+    <a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>1</a-n> <a-o>&amp;&amp;</a-o>
+    <a-o>!</a-o><a-p>(</a-p><a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>4</a-n><a-p>)</a-p> <a-o>&amp;&amp;</a-o>
+    <a-o>!</a-o><a-p>(</a-p><a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>8</a-n><a-p>)</a-p> <a-o>&amp;&amp;</a-o>
+    <a-p>(</a-p><a-v>rnext</a-v> <a-o>===</a-o> <a-s>&#39;=&#39;</a-s> <a-o>||</a-o> <a-v>ref</a-v> <a-o>===</a-o> <a-v>rnext</a-v><a-p>)</a-p>
   <a-p>)</a-p> <a-p>{</a-p>
-    <a-k>const</a-k> <a-v>s1</a-v> <a-o>=</a-o> <a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>16</a-n> ? <a-s>'R'</a-s> : <a-s>'F'</a-s>
-    <a-k>const</a-k> <a-v>s2</a-v> <a-o>=</a-o> <a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>32</a-n> ? <a-s>'R'</a-s> : <a-s>'F'</a-s>
-    <a-k>let</a-k> <a-v>o1</a-v> <a-o>=</a-o> <a-s>' '</a-s>
-    <a-k>let</a-k> <a-v>o2</a-v> <a-o>=</a-o> <a-s>' '</a-s>
+    <a-k>const</a-k> <a-v>s1</a-v> <a-o>=</a-o> <a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>16</a-n> ? <a-s>&#39;R&#39;</a-s> : <a-s>&#39;F&#39;</a-s>
+    <a-k>const</a-k> <a-v>s2</a-v> <a-o>=</a-o> <a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>32</a-n> ? <a-s>&#39;R&#39;</a-s> : <a-s>&#39;F&#39;</a-s>
+    <a-k>let</a-k> <a-v>o1</a-v> <a-o>=</a-o> <a-s>&#39; &#39;</a-s>
+    <a-k>let</a-k> <a-v>o2</a-v> <a-o>=</a-o> <a-s>&#39; &#39;</a-s>
 
     <a-c>// if first in pair</a-c>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>64</a-n><a-p>)</a-p> <a-p>{</a-p>
-      <a-v>o1</a-v> <a-o>=</a-o> <a-s>'1'</a-s>
-      <a-v>o2</a-v> <a-o>=</a-o> <a-s>'2'</a-s>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>64</a-n><a-p>)</a-p> <a-p>{</a-p>
+      <a-v>o1</a-v> <a-o>=</a-o> <a-s>&#39;1&#39;</a-s>
+      <a-v>o2</a-v> <a-o>=</a-o> <a-s>&#39;2&#39;</a-s>
     <a-p>}</a-p>
 
     <a-c>// else if second in pair</a-c>
-    <a-k>else</a-k> <a-k>if</a-k> <a-p>(</a-p><a-v>flags</a-v> <a-o>&#x26;</a-o> <a-n>128</a-n><a-p>)</a-p> <a-p>{</a-p>
-      <a-v>o1</a-v> <a-o>=</a-o> <a-s>'2'</a-s>
-      <a-v>o2</a-v> <a-o>=</a-o> <a-s>'1'</a-s>
+    <a-k>else</a-k> <a-k>if</a-k> <a-p>(</a-p><a-v>flags</a-v> <a-o>&amp;</a-o> <a-n>128</a-n><a-p>)</a-p> <a-p>{</a-p>
+      <a-v>o1</a-v> <a-o>=</a-o> <a-s>&#39;2&#39;</a-s>
+      <a-v>o2</a-v> <a-o>=</a-o> <a-s>&#39;1&#39;</a-s>
     <a-p>}</a-p>
 
     <a-k>const</a-k> <a-v>tmp</a-v> <a-o>=</a-o> <a-p>[]</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>tlen</a-v> <a-o>></a-o> <a-n>0</a-n><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>tlen</a-v> <a-o>&gt;</a-o> <a-n>0</a-n><a-p>)</a-p> <a-p>{</a-p>
       <a-v>tmp</a-v><a-p>[</a-p><a-n>0</a-n><a-p>]</a-p> <a-o>=</a-o> <a-v>s1</a-v>
       <a-v>tmp</a-v><a-p>[</a-p><a-n>1</a-n><a-p>]</a-p> <a-o>=</a-o> <a-v>o1</a-v>
       <a-v>tmp</a-v><a-p>[</a-p><a-n>2</a-n><a-p>]</a-p> <a-o>=</a-o> <a-v>s2</a-v>
@@ -633,83 +50,65 @@ orientation from a single SAM/BAM/CRAM record.</p>
       <a-v>tmp</a-v><a-p>[</a-p><a-n>0</a-n><a-p>]</a-p> <a-o>=</a-o> <a-v>s2</a-v>
       <a-v>tmp</a-v><a-p>[</a-p><a-n>1</a-n><a-p>]</a-p> <a-o>=</a-o> <a-v>o2</a-v>
     <a-p>}</a-p>
-    <a-k>return</a-k> <a-v>tmp</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-s>''</a-s><a-p>)</a-p>
+    <a-k>return</a-k> <a-v>tmp</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-s>&#39;&#39;</a-s><a-p>)</a-p>
   <a-p>}</a-p>
   <a-k>return</a-k> <a-co>null</a-co>
-<a-p>}</a-p>
-</code></pre>
-<p>Then this can be broken down further by orientation type</p>
-<ul>
-<li>Paired end reads are “fr”</li>
-<li>Mate pair reads are “rf”</li>
-</ul>
-<p>So you can interpret e.g. F1R2 in relation to being a paired end read (fr) or
-mate pair (rf) below and with this link
-<a href="https://software.broadinstitute.org/software/igv/interpreting_pair_orientations">https://software.broadinstitute.org/software/igv/interpreting_pair_orientations</a></p>
-<pre><code class="language-json">{
-  <a-s>"fr"</a-s>: {
-    <a-s>"F1R2"</a-s>: <a-s>"LR"</a-s>,
-    <a-s>"F2R1"</a-s>: <a-s>"LR"</a-s>,
+<a-p>}</a-p></code></pre><p>Then this can be broken down further by orientation type</p><ul><li>Paired end reads are "fr"</li><li>Mate pair reads are "rf"</li></ul><p>So you can interpret e.g. F1R2 in relation to being a paired end read (fr) or mate pair (rf) below and with this link <a href="https://software.broadinstitute.org/software/igv/interpreting_pair_orientations">https://software.broadinstitute.org/software/igv/interpreting_pair_orientations</a></p><pre><code class="language-json">{
+  <a-s>&quot;fr&quot;</a-s>: {
+    <a-s>&quot;F1R2&quot;</a-s>: <a-s>&quot;LR&quot;</a-s>,
+    <a-s>&quot;F2R1&quot;</a-s>: <a-s>&quot;LR&quot;</a-s>,
 
-    <a-s>"F1F2"</a-s>: <a-s>"LL"</a-s>,
-    <a-s>"F2F1"</a-s>: <a-s>"LL"</a-s>,
+    <a-s>&quot;F1F2&quot;</a-s>: <a-s>&quot;LL&quot;</a-s>,
+    <a-s>&quot;F2F1&quot;</a-s>: <a-s>&quot;LL&quot;</a-s>,
 
-    <a-s>"R1R2"</a-s>: <a-s>"RR"</a-s>,
-    <a-s>"R2R1"</a-s>: <a-s>"RR"</a-s>,
+    <a-s>&quot;R1R2&quot;</a-s>: <a-s>&quot;RR&quot;</a-s>,
+    <a-s>&quot;R2R1&quot;</a-s>: <a-s>&quot;RR&quot;</a-s>,
 
-    <a-s>"R1F2"</a-s>: <a-s>"RL"</a-s>,
-    <a-s>"R2F1"</a-s>: <a-s>"RL"</a-s>
+    <a-s>&quot;R1F2&quot;</a-s>: <a-s>&quot;RL&quot;</a-s>,
+    <a-s>&quot;R2F1&quot;</a-s>: <a-s>&quot;RL&quot;</a-s>
   },
 
-  <a-s>"rf"</a-s>: {
-    <a-s>"R1F2"</a-s>: <a-s>"LR"</a-s>,
-    <a-s>"R2F1"</a-s>: <a-s>"LR"</a-s>,
+  <a-s>&quot;rf&quot;</a-s>: {
+    <a-s>&quot;R1F2&quot;</a-s>: <a-s>&quot;LR&quot;</a-s>,
+    <a-s>&quot;R2F1&quot;</a-s>: <a-s>&quot;LR&quot;</a-s>,
 
-    <a-s>"R1R2"</a-s>: <a-s>"LL"</a-s>,
-    <a-s>"R2R1"</a-s>: <a-s>"LL"</a-s>,
+    <a-s>&quot;R1R2&quot;</a-s>: <a-s>&quot;LL&quot;</a-s>,
+    <a-s>&quot;R2R1&quot;</a-s>: <a-s>&quot;LL&quot;</a-s>,
 
-    <a-s>"F1F2"</a-s>: <a-s>"RR"</a-s>,
-    <a-s>"F2F1"</a-s>: <a-s>"RR"</a-s>,
+    <a-s>&quot;F1F2&quot;</a-s>: <a-s>&quot;RR&quot;</a-s>,
+    <a-s>&quot;F2F1&quot;</a-s>: <a-s>&quot;RR&quot;</a-s>,
 
-    <a-s>"F1R2"</a-s>: <a-s>"RL"</a-s>,
-    <a-s>"F2R1"</a-s>: <a-s>"RL"</a-s>
+    <a-s>&quot;F1R2&quot;</a-s>: <a-s>&quot;RL&quot;</a-s>,
+    <a-s>&quot;F2R1&quot;</a-s>: <a-s>&quot;RL&quot;</a-s>
   }
-}
-</code></pre>
-<h2 id="appendix-b-cigar-parsing">Appendix B: <code>CIGAR</code> parsing</h2>
-<pre><code class="language-ts"><a-c>// @param cigar: CIGAR string in text form</a-c>
-<a-c>// @returns an array of elements like ['30','M', '2','I', '50','M', '40','D']</a-c>
+}</code></pre><h2 id="appendix-b-cigar-parsing"><a href="#appendix-b-cigar-parsing" style="margin-right: 10px">#</a>Appendix B: <code>CIGAR</code> parsing</h2><pre><code class="language-ts"><a-c>// @param cigar: CIGAR string in text form</a-c>
+<a-c>// @returns an array of elements like [&#39;30&#39;,&#39;M&#39;, &#39;2&#39;,&#39;I&#39;, &#39;50&#39;,&#39;M&#39;, &#39;40&#39;,&#39;D&#39;]</a-c>
 <a-c>// which you can consume in a loop two elements at a time</a-c>
 <a-k>function</a-k> <a-f>parseCigar</a-f><a-p>(</a-p><a-v>cigar</a-v>: <a-t>string</a-t><a-p>)</a-p> <a-p>{</a-p>
   <a-k>return</a-k> <a-v>cigar</a-v><a-p>.</a-p><a-f>split</a-f><a-p>(</a-p><a-o>/</a-o><a-s>([MIDNSHPX=])</a-s><a-o>/</a-o><a-p>)</a-p>
-<a-p>}</a-p>
-</code></pre>
-<p>(note: this leaves an empty string at the end of the array, which the loop below
-just ignores)</p>
-<p>Then parse the returned array two at a time</p>
-<pre><code class="language-ts"><a-c>// this function does nothing, but is informative for how to interpret a</a-c>
+<a-p>}</a-p></code></pre><p>(note: this leaves an empty string at the end of the array, which the loop below just ignores)</p><p>Then parse the returned array two at a time</p><pre><code class="language-ts"><a-c>// this function does nothing, but is informative for how to interpret a</a-c>
 <a-c>// CIGAR string</a-c>
 <a-c>// @param cigar - CIGAR string from record</a-c>
 <a-c>// @param readSeq -  the SEQ from record</a-c>
 <a-c>// @param refSeq -  the reference sequence underlying the read, starting at the</a-c>
-<a-c>// read's POS</a-c>
+<a-c>// read&#39;s POS</a-c>
 <a-k>function</a-k> <a-f>interpretCigar</a-f><a-p>(</a-p><a-v>cigar</a-v>: <a-t>string</a-t><a-p>,</a-p> <a-v>readSeq</a-v>: <a-t>string</a-t><a-p>,</a-p> <a-v>refSeq</a-v>: <a-t>string</a-t><a-p>)</a-p> <a-p>{</a-p>
   <a-k>const</a-k> <a-v>opts</a-v> <a-o>=</a-o> <a-f>parseCigar</a-f><a-p>(</a-p><a-v>cigar</a-v><a-p>)</a-p>
   <a-k>let</a-k> <a-v>qpos</a-v> <a-o>=</a-o> <a-n>0</a-n> <a-c>// query position, position on the read</a-c>
   <a-k>let</a-k> <a-v>tpos</a-v> <a-o>=</a-o> <a-n>0</a-n> <a-c>// target position, position on the reference sequence</a-c>
 
-  <a-c>// opts will be an array like this ['30','M', '2','I', '50','M', '40','D']</a-c>
+  <a-c>// opts will be an array like this [&#39;30&#39;,&#39;M&#39;, &#39;2&#39;,&#39;I&#39;, &#39;50&#39;,&#39;M&#39;, &#39;40&#39;,&#39;D&#39;]</a-c>
   <a-c>// which we parse two elements at a time</a-c>
-  <a-k>for</a-k> <a-p>(</a-p><a-k>let</a-k> <a-v>i</a-v> <a-o>=</a-o> <a-n>0</a-n><a-p>;</a-p> <a-v>i</a-v> <a-o>&#x3C;</a-o> <a-v>opts</a-v><a-p>.</a-p><a-pr>length</a-pr><a-p>;</a-p> <a-v>i</a-v> <a-o>+=</a-o> <a-n>2</a-n><a-p>)</a-p> <a-p>{</a-p>
+  <a-k>for</a-k> <a-p>(</a-p><a-k>let</a-k> <a-v>i</a-v> <a-o>=</a-o> <a-n>0</a-n><a-p>;</a-p> <a-v>i</a-v> <a-o>&lt;</a-o> <a-v>opts</a-v><a-p>.</a-p><a-pr>length</a-pr><a-p>;</a-p> <a-v>i</a-v> <a-o>+=</a-o> <a-n>2</a-n><a-p>)</a-p> <a-p>{</a-p>
     <a-k>const</a-k> <a-v>len</a-v> <a-o>=</a-o> <a-o>+</a-o><a-v>opts</a-v><a-p>[</a-p><a-v>i</a-v><a-p>]</a-p>
     <a-k>const</a-k> <a-v>op</a-v> <a-o>=</a-o> <a-v>opts</a-v><a-p>[</a-p><a-v>i</a-v> <a-o>+</a-o> <a-n>1</a-n><a-p>]</a-p>
     <a-c>// do things. refer to the CIGAR chart in SAMv1.pdf for which operators</a-c>
-    <a-c>// "consume reference" to see whether to increment</a-c>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'M'</a-s> <a-o>||</a-o> <a-v>op</a-v> <a-o>===</a-o> <a-s>'='</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-c>// &quot;consume reference&quot; to see whether to increment</a-c>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;M&#39;</a-s> <a-o>||</a-o> <a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;=&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// matches consume query and reference</a-c>
       <a-k>const</a-k> <a-v>refMatch</a-v> <a-o>=</a-o> <a-v>refSeq</a-v><a-p>.</a-p><a-f>slice</a-f><a-p>(</a-p><a-v>tpos</a-v><a-p>,</a-p> <a-v>tpos</a-v> <a-o>+</a-o> <a-v>len</a-v><a-p>)</a-p>
       <a-k>const</a-k> <a-v>readMatch</a-v> <a-o>=</a-o> <a-v>readSeq</a-v><a-p>.</a-p><a-f>slice</a-f><a-p>(</a-p><a-v>qpos</a-v><a-p>,</a-p> <a-v>qpos</a-v> <a-o>+</a-o> <a-v>len</a-v><a-p>)</a-p>
-      <a-k>for</a-k> <a-p>(</a-p><a-k>let</a-k> <a-v>j</a-v> <a-o>=</a-o> <a-n>0</a-n><a-p>;</a-p> <a-v>j</a-v> <a-o>&#x3C;</a-o> <a-v>len</a-v><a-p>;</a-p> <a-v>j</a-v><a-o>++</a-o><a-p>)</a-p> <a-p>{</a-p>
+      <a-k>for</a-k> <a-p>(</a-p><a-k>let</a-k> <a-v>j</a-v> <a-o>=</a-o> <a-n>0</a-n><a-p>;</a-p> <a-v>j</a-v> <a-o>&lt;</a-o> <a-v>len</a-v><a-p>;</a-p> <a-v>j</a-v><a-o>++</a-o><a-p>)</a-p> <a-p>{</a-p>
         <a-k>if</a-k> <a-p>(</a-p><a-v>refMatch</a-v><a-p>[</a-p><a-v>j</a-v><a-p>]</a-p> <a-o>!==</a-o> <a-v>readMatch</a-v><a-p>[</a-p><a-v>j</a-v><a-p>])</a-p> <a-p>{</a-p>
           <a-c>// SNP at this position</a-c>
         <a-p>}</a-p>
@@ -717,279 +116,63 @@ just ignores)</p>
       <a-v>qpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
       <a-v>tpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
     <a-p>}</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'I'</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;I&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// insertions only consume query</a-c>
       <a-c>// sequence of the insertion from the read is</a-c>
       <a-k>const</a-k> <a-v>insSeq</a-v> <a-o>=</a-o> <a-v>readSeq</a-v><a-p>.</a-p><a-f>slice</a-f><a-p>(</a-p><a-v>qpos</a-v><a-p>,</a-p> <a-v>qpos</a-v> <a-o>+</a-o> <a-v>len</a-v><a-p>)</a-p>
       <a-v>qpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
     <a-p>}</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'D'</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;D&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// deletions only consume reference</a-c>
       <a-c>// sequence of the deletion from the reference is</a-c>
       <a-k>const</a-k> <a-v>delSeq</a-v> <a-o>=</a-o> <a-v>refSeq</a-v><a-p>.</a-p><a-f>slice</a-f><a-p>(</a-p><a-v>tpos</a-v><a-p>,</a-p> <a-v>tpos</a-v> <a-o>+</a-o> <a-v>len</a-v><a-p>)</a-p>
       <a-v>tpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
     <a-p>}</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'N'</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;N&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// skips only consume reference</a-c>
       <a-c>// skips are similar to deletions but are related to spliced alignments</a-c>
       <a-v>tpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
     <a-p>}</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'X'</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;X&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// mismatch using the extended CIGAR format</a-c>
       <a-c>// could lookup the mismatch letter in a string containing the reference</a-c>
       <a-k>const</a-k> <a-v>mismatch</a-v> <a-o>=</a-o> <a-v>refSeq</a-v><a-p>.</a-p><a-f>slice</a-f><a-p>(</a-p><a-v>tpos</a-v><a-p>,</a-p> <a-v>tpos</a-v> <a-o>+</a-o> <a-v>len</a-v><a-p>)</a-p>
       <a-v>qpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
       <a-v>tpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
     <a-p>}</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'H'</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;H&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// does not consume query or reference</a-c>
       <a-c>// hardclip is just an indicator</a-c>
     <a-p>}</a-p>
-    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>'S'</a-s><a-p>)</a-p> <a-p>{</a-p>
+    <a-k>if</a-k> <a-p>(</a-p><a-v>op</a-v> <a-o>===</a-o> <a-s>&#39;S&#39;</a-s><a-p>)</a-p> <a-p>{</a-p>
       <a-c>// softclip consumes query</a-c>
       <a-c>// below gets the entire soft clipped portion</a-c>
       <a-k>const</a-k> <a-v>softClipStr</a-v> <a-o>=</a-o> <a-v>readSeq</a-v><a-p>.</a-p><a-f>slice</a-f><a-p>(</a-p><a-v>qpos</a-v><a-p>,</a-p> <a-v>qpos</a-v> <a-o>+</a-o> <a-v>len</a-v><a-p>)</a-p>
       <a-v>qpos</a-v> <a-o>+=</a-o> <a-v>len</a-v>
     <a-p>}</a-p>
   <a-p>}</a-p>
-<a-p>}</a-p>
-</code></pre>
-<p>Note for example, that to determine how long a record is on the reference
-sequence, you have to combine the records start position with the CIGAR string,
-basically parsing the CIGAR string to add up tpos and return tpos</p>
-<h2 id="appendix-c-align-fastq-directly-to-cram">Appendix C: Align <code>FASTQ</code> directly to <code>CRAM</code></h2>
-<p>This example from the htslib documentation
-(<a href="http://www.htslib.org/workflow/fastq.html">http://www.htslib.org/workflow/fastq.html</a>) shows how you can stream directly
-from <code>FASTQ</code> to <code>CRAM</code> (and generate the index file .crai too)</p>
-<p>If you want, you can make this a little shell script, easy_align_shortreads.sh</p>
-<p>easy_align_shortreads.sh</p>
-<pre><code class="language-sh"><a-c>#!/bin/bash</a-c>
-<a-f>minimap2</a-f> <a-co>-t</a-co> 8 <a-co>-a</a-co> <a-co>-x</a-co> sr <a-s>"</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>"</a-s> <a-s>"</a-s><a-o>$</a-o><a-pr>2</a-pr><a-s>"</a-s> <a-s>"</a-s><a-o>$</a-o><a-pr>3</a-pr><a-s>"</a-s>  <a-o>|</a-o> \
+<a-p>}</a-p></code></pre><p>Note for example, that to determine how long a record is on the reference sequence, you have to combine the records start position with the CIGAR string, basically parsing the CIGAR string to add up tpos and return tpos</p><h2 id="appendix-c-align-fastq-directly-to-cram"><a href="#appendix-c-align-fastq-directly-to-cram" style="margin-right: 10px">#</a>Appendix C: Align <code>FASTQ</code> directly to <code>CRAM</code></h2><p>This example from the htslib documentation (<a href="http://www.htslib.org/workflow/fastq.html">http://www.htslib.org/workflow/fastq.html</a>) shows how you can stream directly from <code>FASTQ</code> to <code>CRAM</code> (and generate the index file .crai too)</p><p>If you want, you can make this a little shell script, easy_align_shortreads.sh</p><p>easy_align_shortreads.sh</p><pre><code class="language-sh"><a-c>#!/bin/bash</a-c>
+<a-f>minimap2</a-f> <a-co>-t</a-co> 8 <a-co>-a</a-co> <a-co>-x</a-co> sr <a-s>&quot;</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>&quot;</a-s> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>2</a-pr><a-s>&quot;</a-s> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>3</a-pr><a-s>&quot;</a-s>  <a-o>|</a-o> \
 <a-f>samtools</a-f> fixmate <a-co>-u</a-co> <a-co>-m</a-co> <a-co>-</a-co> <a-co>-</a-co> <a-o>|</a-o> \
 <a-f>samtools</a-f> sort <a-co>-u</a-co> <a-co>-@2</a-co> <a-co>-</a-co> <a-o>|</a-o> \
-<a-f>samtools</a-f> markdup <a-co>-@8</a-co> <a-co>--reference</a-co> <a-s>"</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>"</a-s> <a-co>-</a-co> <a-co>--write-index</a-co> <a-s>"</a-s><a-o>$</a-o><a-pr>4</a-pr><a-s>"</a-s>
-</code></pre>
-<p>Similar idea for long reads, except just a single fastq file is generally used
-for long reads, and the fixmate/markdup steps are skipped (there are no mates,
-and long read libraries are generally PCR-free so duplicates are not much of a
-concern)</p>
-<p>easy_align_longreads.sh</p>
-<pre><code class="language-sh"><a-c>#!/bin/bash</a-c>
+<a-f>samtools</a-f> markdup <a-co>-@8</a-co> <a-co>--reference</a-co> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>&quot;</a-s> <a-co>-</a-co> <a-co>--write-index</a-co> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>4</a-pr><a-s>&quot;</a-s></code></pre><p>Similar idea for long reads, except just a single fastq file is generally used for long reads, and the fixmate/markdup steps are skipped (there are no mates, and long read libraries are generally PCR-free so duplicates are not much of a concern)</p><p>easy_align_longreads.sh</p><pre><code class="language-sh"><a-c>#!/bin/bash</a-c>
 <a-c># change the preset for your platform, e.g. -x map-ont, -x map-hifi, or -x map-pb</a-c>
-<a-f>minimap2</a-f> <a-co>-t</a-co> 8 <a-co>-a</a-co> <a-co>-x</a-co> map-ont <a-s>"</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>"</a-s> <a-s>"</a-s><a-o>$</a-o><a-pr>2</a-pr><a-s>"</a-s>  <a-o>|</a-o> \
-<a-f>samtools</a-f> sort <a-co>-@2</a-co> <a-co>--reference</a-co> <a-s>"</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>"</a-s> <a-co>--write-index</a-co> <a-co>-o</a-co> <a-s>"</a-s><a-o>$</a-o><a-pr>3</a-pr><a-s>"</a-s> <a-co>-</a-co>
-</code></pre>
-<p>Then call</p>
-<pre><code class="language-sh"><a-f>bash</a-f> easy_align_shortreads.sh ref.fa reads1.fq reads2.fq out.cram
+<a-f>minimap2</a-f> <a-co>-t</a-co> 8 <a-co>-a</a-co> <a-co>-x</a-co> map-ont <a-s>&quot;</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>&quot;</a-s> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>2</a-pr><a-s>&quot;</a-s>  <a-o>|</a-o> \
+<a-f>samtools</a-f> sort <a-co>-@2</a-co> <a-co>--reference</a-co> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>&quot;</a-s> <a-co>--write-index</a-co> <a-co>-o</a-co> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>3</a-pr><a-s>&quot;</a-s> <a-co>-</a-co></code></pre><p>Then call</p><pre><code class="language-sh"><a-f>bash</a-f> easy_align_shortreads.sh ref.fa reads1.fq reads2.fq out.cram
 <a-f>bash</a-f> easy_align_longreads.sh ref.fa reads.fq out.cram
 
 <a-c>## output BAM instead</a-c>
 <a-f>bash</a-f> easy_align_shortreads.sh ref.fa reads1.fq reads2.fq out.bam
-<a-f>bash</a-f> easy_align_longreads.sh ref.fa reads.fq out.bam
-</code></pre>
-<p>This same concept works with other common aligners as well like bwa.</p>
-<p>Bonus: CRAM to bigwig, for looking at CNV/coverage</p>
-<pre><code class="language-sh"><a-c>#!/bin/bash</a-c>
+<a-f>bash</a-f> easy_align_longreads.sh ref.fa reads.fq out.bam</code></pre><p>This same concept works with other common aligners as well like bwa.</p><p>Bonus: CRAM to bigwig, for looking at CNV/coverage</p><pre><code class="language-sh"><a-c>#!/bin/bash</a-c>
 <a-c># quickalign.sh ref.fa 1.fq 2.fq out.cram</a-c>
 <a-c># produces out.cram, out.cram.crai, and out.cram.bw</a-c>
 <a-f>samtools</a-f> faidx <a-o>$</a-o><a-pr>1</a-pr>
-<a-f>minimap2</a-f> <a-co>-t</a-co> 8 <a-co>-a</a-co> <a-co>-x</a-co> sr <a-s>"</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>"</a-s> <a-s>"</a-s><a-o>$</a-o><a-pr>2</a-pr><a-s>"</a-s> <a-s>"</a-s><a-o>$</a-o><a-pr>3</a-pr><a-s>"</a-s>  <a-o>|</a-o> \
+<a-f>minimap2</a-f> <a-co>-t</a-co> 8 <a-co>-a</a-co> <a-co>-x</a-co> sr <a-s>&quot;</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>&quot;</a-s> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>2</a-pr><a-s>&quot;</a-s> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>3</a-pr><a-s>&quot;</a-s>  <a-o>|</a-o> \
 <a-f>samtools</a-f> fixmate <a-co>-u</a-co> <a-co>-m</a-co> <a-co>-</a-co> <a-co>-</a-co> <a-o>|</a-o> \
 <a-f>samtools</a-f> sort <a-co>-u</a-co> <a-co>-@2</a-co> <a-co>-</a-co> <a-o>|</a-o> \
-<a-f>samtools</a-f> markdup <a-co>-@8</a-co> <a-co>--reference</a-co> <a-s>"</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>"</a-s> <a-co>-</a-co> <a-co>--write-index</a-co> <a-s>"</a-s><a-o>$</a-o><a-pr>4</a-pr><a-s>"</a-s>
+<a-f>samtools</a-f> markdup <a-co>-@8</a-co> <a-co>--reference</a-co> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>1</a-pr><a-s>&quot;</a-s> <a-co>-</a-co> <a-co>--write-index</a-co> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>4</a-pr><a-s>&quot;</a-s>
 
 
 <a-f>mosdepth</a-f> <a-co>-f</a-co> <a-o>$</a-o><a-pr>1</a-pr> <a-o>$</a-o><a-pr>4</a-pr> <a-o>$</a-o><a-pr>4</a-pr>
 <a-f>gunzip</a-f> <a-o>$</a-o><a-pr>4</a-pr>.per-base.bed.gz
-<a-f>bedGraphToBigWig</a-f> <a-o>$</a-o><a-pr>4</a-pr>.per-base.bed <a-o>$</a-o><a-pr>1</a-pr>.fai <a-o>$</a-o><a-pr>4</a-pr>.bw
-</code></pre>
-<p>Call as “quickalign.sh ref.fa 1.fq 2.fq out.cram” gives you out.cram,
-out.cram.crai, and out.cram.bw (coverage)</p>
-<h2 id="appendix-d-the-md-tag-and-finding-snps-in-reads">Appendix D: The <code>MD</code> tag and finding SNPs in reads</h2>
-<p>The <code>MD</code> tag helps tell you where the mismatches are without looking at the
-reference genome. This is useful because as I mentioned, <code>CIGAR</code> can say <code>50M</code>
-(50 matches) but some letters inside those 50 matches can be mismatches, it only
-says there are no insertions/deletions in those 50 bases, but you have to
-determine where in those 50 bases where the mismatches are.</p>
-<p>The <code>MD</code> tag can help tell you where those are, but it is somewhat complicated
-to decode (<a href="https://vincebuffalo.com/notes/2014/01/17/md-tags-in-bam-files.html">https://vincebuffalo.com/notes/2014/01/17/md-tags-in-bam-files.html</a>).
-You have to combine it with the <code>CIGAR</code> to get the position of the mismatches on
-the reference genome. If you have a reference genome to look at, you might just
-compare all the bases within the 50M to the reference genome and look for
-mismatches yourself and forget about the <code>MD</code> tag</p>
-<p>The <code>MD</code> tag is also not required to exist, but the command
-<code>samtools calmd -b yourfile.bam reference.fa > yourfile.md.bam</code> can add <code>MD</code>
-tags to your <code>BAM</code> file. It is generally not useful for <code>CRAM</code> because <code>CRAM</code>
-actually does store mismatches with the reference genome in its compression
-format.</p>
-<p>Note that there are some oddities about <code>MD</code> tag representation leading to
-complaints (e.g. <a href="https://github.com/samtools/hts-specs/issues/505">https://github.com/samtools/hts-specs/issues/505</a>), which could
-lend credence to “doing it yourself” e.g. finding your own mismatches by
-comparing the read sequence with the reference, instead of relying on the <code>MD</code>
-tag. (see Appendix B)</p>
-<h2 id="appendix-e-converting-between-sambamcram">Appendix E: Converting between SAM/BAM/CRAM</h2>
-<p>You can convert <code>SAM</code> to <code>BAM</code> with samtools</p>
-<pre><code class="language-sh"><a-f>samtools</a-f> view file.sam <a-co>-o</a-co> file.bam
-</code></pre>
-<p>You can also convert a <code>BAM</code> back to <code>SAM</code> with samtools view</p>
-<pre><code class="language-sh"><a-f>samtools</a-f> view <a-co>-h</a-co> file.bam <a-co>-o</a-co> file.sam
-</code></pre>
-<p>The -h just makes sure to preserve the header.</p>
-<p>If you are converting <code>SAM</code> to <code>CRAM</code>, it may require the -T argument to specify
-your reference sequence (this is because the <code>CRAM</code> is “reference compressed”)</p>
-<pre><code class="language-sh"><a-f>samtools</a-f> view <a-co>-T</a-co> reference.fa file.sam <a-co>-o</a-co> file.cram
-</code></pre>
-<p>Note that in some cases you can pipe data directly from e.g. an aligner straight
-to CRAM. See Appendix C: piping FASTQ from <code>minimap2</code> directly to CRAM</p>
-<h2 id="appendix-f-why-is-my-read-alignment-coverage-uneven">Appendix F: Why is my read alignment coverage uneven?</h2>
-<p>When looking at coverage plots, you might notice that coverage is far from
-uniform. There are both biological and technical reasons for this.</p>
-<h3 id="biological-reasons">Biological reasons</h3>
-<ul>
-<li>
-<p><em>Repetitive regions</em>: Tandem repeats, transposable elements, segmental
-duplications, and other repetitive sequences can cause reads to multi-map,
-leading to apparent coverage drops if multi-mappers (or low <code>MAPQ</code> reads) are
-filtered out, or inflated coverage if they are randomly assigned. Centromeres
-and telomeres are particularly affected.</p>
-</li>
-<li>
-<p><em>Copy number variation</em>: True biological differences in copy number between
-your sample and the reference genome will show up as coverage differences.
-Duplicated regions will have higher coverage, and deleted regions will have
-lower or zero coverage.</p>
-</li>
-</ul>
-<h3 id="technical-reasons">Technical reasons</h3>
-<ul>
-<li>
-<p><em>GC content bias</em>: Regions with very high or very low GC content tend to have
-lower coverage. This affects both short and long read sequencing, though to
-different degrees. DNA with extreme GC content is harder to denature and
-amplify during library preparation.</p>
-</li>
-<li>
-<p><em>PCR amplification bias</em>: Library preparation protocols that involve PCR can
-introduce amplification bias. Some fragments amplify more efficiently than
-others, leading to uneven representation. PCR-free library prep protocols can
-reduce this.</p>
-</li>
-<li>
-<p><em>Fragmentation bias</em>: Enzymatic or mechanical fragmentation of DNA during
-library preparation is not perfectly uniform, which can lead to some regions
-being over- or under-represented.</p>
-</li>
-<li>
-<p><em>Mappability</em>: Some regions of the genome are inherently difficult to map
-reads to uniquely. Short reads in particular struggle with repetitive regions,
-leading to mapping quality zero reads or unmapped reads. Long reads improve
-this but don’t fully eliminate it.</p>
-</li>
-<li>
-<p><em>Sequencing errors in homopolymers</em>: Nanopore and older PacBio sequencing can
-have higher error rates in homopolymer runs (e.g. AAAAAAA), which can cause
-local alignment artifacts and apparent coverage fluctuations.</p>
-</li>
-<li>
-<p><em>Library complexity</em>: Low input DNA or over-amplified libraries result in many
-duplicate reads. After duplicate marking/removal, the effective coverage in
-some regions can drop significantly.</p>
-</li>
-<li>
-<p><em>Target capture bias</em>: For exome or targeted sequencing, probe hybridization
-efficiency varies across targets, leading to highly uneven coverage across the
-captured regions.</p>
-</li>
-<li>
-<p><em>Edge effects</em>: Coverage tends to drop at the edges of chromosomes (telomeres)
-and near gaps (Ns) in the reference assembly.</p>
-</li>
-<li>
-<p><em>Reference genome quality</em>: Errors or gaps in the reference genome itself can
-cause reads to fail to map in certain regions, or cause pileups of misaligned
-reads in others.</p>
-</li>
-</ul>
-<p>Understanding these sources of coverage variation is important when interpreting
-CNV calls, as not every coverage dip or peak represents a true biological copy
-number change.</p>
-<h3 id="divergent-strains-mapped-to-a-single-reference">Divergent strains mapped to a single reference</h3>
-<p>An extreme case of uneven coverage occurs when you map reads from a divergent
-strain or wild isolate to a reference genome. If the sample is highly divergent
-from the reference in certain genomic regions, reads from those regions will
-either fail to map entirely or map with very high mismatch rates, creating
-dramatic coverage drops and spikes at a fine scale.</p>
-<p>This is particularly well-studied in C. elegans, where wild isolates (e.g.
-DL238, JU2526, EG4725) have “hyper-divergent” regions compared to the standard
-N2 reference. These regions can be so different from N2 that they resemble a
-different species, and the coverage profile when mapping to N2 looks extremely
-jagged: sharp transitions between well-mapped conserved regions and
-poorly-mapped or unmapped divergent regions. The read pileup in these regions
-will also show an abundance of colored mismatches.</p>
-<p>These hyper-divergent haplotypes in C. elegans often overlap with genes involved
-in environmental response such as chemoreceptors and innate immunity genes, and
-are thought to be maintained by balancing selection. This phenomenon is not
-unique to C. elegans; any organism with high population diversity or where you
-are mapping a divergent strain to a single reference can show similar patterns.</p>
-<p>The solution is not to “fix” the library prep but rather to use a
-strain-specific assembly, a pangenome reference, or a graph genome approach that
-can represent the diversity in these regions. Alternatively, using a more
-lenient aligner setting may recover some reads, but at the cost of noisier
-alignments.</p>
-<h2 id="appendix-g-how-bamcram-index-files-work">Appendix G: How BAM/CRAM index files work</h2>
-<p>When you run <code>samtools index</code>, why does the resulting <code>.bai</code>/<code>.csi</code>/<code>.crai</code> let
-you jump straight to <code>chr10:1,000-2,000</code> without reading the whole file? Two
-ingredients:</p>
-<ul>
-<li>
-<p><em>BGZF block compression</em>: BAM is compressed with <code>BGZF</code>, a flavor of gzip made
-of independent ~64kb blocks. A reader can seek to the start of any block and
-decompress from there instead of from the top of the file. Positions are
-stored as “virtual offsets” that pack the compressed block offset and the
-offset-within-the-uncompressed-block into a single 64-bit number.</p>
-</li>
-<li>
-<p><em>A two-part index</em>: the <code>.bai</code> combines a <strong>binning index</strong> and a <strong>linear
-index</strong>.</p>
-<ul>
-<li>The binning index uses the UCSC hierarchical binning scheme: the genome is
-split into bins at several size levels (the smallest is 16kb), and each read
-is filed into the smallest bin that fully contains it. To answer a region
-query, you compute which bins overlap the region at each level and gather
-the file chunks filed under them.</li>
-<li>The linear index stores, for each 16kb window, the smallest virtual offset
-where reads overlapping that window begin, so the reader can skip chunks
-that end before the region of interest.</li>
-</ul>
-</li>
-</ul>
-<p>The <code>.csi</code> index generalizes this with a configurable bin size and depth (needed
-for chromosomes longer than ~512Mb). CRAM’s <code>.crai</code> is a bit different: it is a
-gzipped list of the file’s containers/slices with their reference id, start,
-span, and file offsets.</p>
-<p>If you want to actually see which bins and chunks a given query touches, I made
-an interactive BAM index visualizer that is kind of fun to play with:
-<a href="https://cmdcolin.github.io/bam_index_visualizer/">https://cmdcolin.github.io/bam_index_visualizer/</a></p>
-<section data-footnotes="" class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>
-<ol>
-<li id="user-content-fn-1">
-<p><code>SAM</code> can contain any type of sequence, not specifically reads. If you
-created a <em>de novo</em> assembly, you could align the contigs of the <em>de novo</em>
-assembly to a reference genome and store the results in <code>SAM</code>. <a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>
-</li>
-<li id="user-content-fn-2">
-<p>Does not always have to have information about mapping to a reference
-genome. You can also store unaligned data in <code>SAM</code>/<code>BAM</code>/<code>CRAM</code> (so-called
-<code>uBAM</code> for example) but most of the time, the reads in <code>SAM</code> format are
-aligned to a reference genome. <a href="#user-content-fnref-2" data-footnote-backref="" aria-label="Back to reference 2" class="data-footnote-backref">↩</a></p>
-</li>
-<li id="user-content-fn-3">
-<p>Examples of programs that do alignment include <code>bwa</code>, <code>bowtie</code>, and
-<code>minimap2</code> (there are many others). These programs can all produce <code>SAM</code>
-outputs. <a href="#user-content-fnref-3" data-footnote-backref="" aria-label="Back to reference 3" class="data-footnote-backref">↩</a></p>
-</li>
-<li id="user-content-fn-4">
-<p>Similar functionality also exists in GenomeRibbon <a href="https://genomeribbon.org">https://genomeribbon.org</a> <a href="#user-content-fnref-4" data-footnote-backref="" aria-label="Back to reference 4" class="data-footnote-backref">↩</a></p>
-</li>
-</ol>
-</section></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style" data-astro-cid-ddhozxeg><a class="footer-link" href="/" data-astro-cid-ddhozxeg>Home</a><a class="footer-link" href="/archive" data-astro-cid-ddhozxeg>Blog archive</a><a class="footer-link" href="https://github.com/cmdcolin/" data-astro-cid-ddhozxeg>Github</a><a class="footer-link" href="/projects" data-astro-cid-ddhozxeg>Projects</a><a class="footer-link" href="/about" data-astro-cid-ddhozxeg>About</a></footer></body></html>
+<a-f>bedGraphToBigWig</a-f> <a-o>$</a-o><a-pr>4</a-pr>.per-base.bed <a-o>$</a-o><a-pr>1</a-pr>.fai <a-o>$</a-o><a-pr>4</a-pr>.bw</code></pre><p>Call as "quickalign.sh ref.fa 1.fq 2.fq out.cram" gives you out.cram, out.cram.crai, and out.cram.bw (coverage)</p><h2 id="appendix-d-the-md-tag-and-finding-snps-in-reads"><a href="#appendix-d-the-md-tag-and-finding-snps-in-reads" style="margin-right: 10px">#</a>Appendix D: The <code>MD</code> tag and finding SNPs in reads</h2><p>The <code>MD</code> tag helps tell you where the mismatches are without looking at the reference genome. This is useful because as I mentioned, <code>CIGAR</code> can say <code>50M</code> (50 matches) but some letters inside those 50 matches can be mismatches, it only says there are no insertions/deletions in those 50 bases, but you have to determine where in those 50 bases where the mismatches are.</p><p>The <code>MD</code> tag can help tell you where those are, but it is somewhat complicated to decode (<a href="https://vincebuffalo.com/notes/2014/01/17/md-tags-in-bam-files.html">https://vincebuffalo.com/notes/2014/01/17/md-tags-in-bam-files.html</a>). You have to combine it with the <code>CIGAR</code> to get the position of the mismatches on the reference genome. If you have a reference genome to look at, you might just compare all the bases within the 50M to the reference genome and look for mismatches yourself and forget about the <code>MD</code> tag</p><p>The <code>MD</code> tag is also not required to exist, but the command <code>samtools calmd -b yourfile.bam reference.fa &gt; yourfile.md.bam</code> can add <code>MD</code> tags to your <code>BAM</code> file. It is generally not useful for <code>CRAM</code> because <code>CRAM</code> actually does store mismatches with the reference genome in its compression format.</p><p>Note that there are some oddities about <code>MD</code> tag representation leading to complaints (e.g. <a href="https://github.com/samtools/hts-specs/issues/505">https://github.com/samtools/hts-specs/issues/505</a>), which could lend credence to "doing it yourself" e.g. finding your own mismatches by comparing the read sequence with the reference, instead of relying on the <code>MD</code> tag. (see Appendix B)</p><h2 id="appendix-e-converting-between-sambamcram"><a href="#appendix-e-converting-between-sambamcram" style="margin-right: 10px">#</a>Appendix E: Converting between SAM/BAM/CRAM</h2><p>You can convert <code>SAM</code> to <code>BAM</code> with samtools</p><pre><code class="language-sh"><a-f>samtools</a-f> view file.sam <a-co>-o</a-co> file.bam</code></pre><p>You can also convert a <code>BAM</code> back to <code>SAM</code> with samtools view</p><pre><code class="language-sh"><a-f>samtools</a-f> view <a-co>-h</a-co> file.bam <a-co>-o</a-co> file.sam</code></pre><p>The -h just makes sure to preserve the header.</p><p>If you are converting <code>SAM</code> to <code>CRAM</code>, it may require the -T argument to specify your reference sequence (this is because the <code>CRAM</code> is "reference compressed")</p><pre><code class="language-sh"><a-f>samtools</a-f> view <a-co>-T</a-co> reference.fa file.sam <a-co>-o</a-co> file.cram</code></pre><p>Note that in some cases you can pipe data directly from e.g. an aligner straight to CRAM. See Appendix C: piping FASTQ from <code>minimap2</code> directly to CRAM</p><h2 id="appendix-f-why-is-my-read-alignment-coverage-uneven"><a href="#appendix-f-why-is-my-read-alignment-coverage-uneven" style="margin-right: 10px">#</a>Appendix F: Why is my read alignment coverage uneven?</h2><p>When looking at coverage plots, you might notice that coverage is far from uniform. There are both biological and technical reasons for this.</p><h3 id="biological-reasons"><a href="#biological-reasons" style="margin-right: 10px">#</a>Biological reasons</h3><ul><li><p><em>Repetitive regions</em>: Tandem repeats, transposable elements, segmental duplications, and other repetitive sequences can cause reads to multi-map, leading to apparent coverage drops if multi-mappers (or low <code>MAPQ</code> reads) are filtered out, or inflated coverage if they are randomly assigned. Centromeres and telomeres are particularly affected.</p></li><li><p><em>Copy number variation</em>: True biological differences in copy number between your sample and the reference genome will show up as coverage differences. Duplicated regions will have higher coverage, and deleted regions will have lower or zero coverage.</p></li></ul><h3 id="technical-reasons"><a href="#technical-reasons" style="margin-right: 10px">#</a>Technical reasons</h3><ul><li><p><em>GC content bias</em>: Regions with very high or very low GC content tend to have lower coverage. This affects both short and long read sequencing, though to different degrees. DNA with extreme GC content is harder to denature and amplify during library preparation.</p></li><li><p><em>PCR amplification bias</em>: Library preparation protocols that involve PCR can introduce amplification bias. Some fragments amplify more efficiently than others, leading to uneven representation. PCR-free library prep protocols can reduce this.</p></li><li><p><em>Fragmentation bias</em>: Enzymatic or mechanical fragmentation of DNA during library preparation is not perfectly uniform, which can lead to some regions being over- or under-represented.</p></li><li><p><em>Mappability</em>: Some regions of the genome are inherently difficult to map reads to uniquely. Short reads in particular struggle with repetitive regions, leading to mapping quality zero reads or unmapped reads. Long reads improve this but don't fully eliminate it.</p></li><li><p><em>Sequencing errors in homopolymers</em>: Nanopore and older PacBio sequencing can have higher error rates in homopolymer runs (e.g. AAAAAAA), which can cause local alignment artifacts and apparent coverage fluctuations.</p></li><li><p><em>Library complexity</em>: Low input DNA or over-amplified libraries result in many duplicate reads. After duplicate marking/removal, the effective coverage in some regions can drop significantly.</p></li><li><p><em>Target capture bias</em>: For exome or targeted sequencing, probe hybridization efficiency varies across targets, leading to highly uneven coverage across the captured regions.</p></li><li><p><em>Edge effects</em>: Coverage tends to drop at the edges of chromosomes (telomeres) and near gaps (Ns) in the reference assembly.</p></li><li><p><em>Reference genome quality</em>: Errors or gaps in the reference genome itself can cause reads to fail to map in certain regions, or cause pileups of misaligned reads in others.</p></li></ul><p>Understanding these sources of coverage variation is important when interpreting CNV calls, as not every coverage dip or peak represents a true biological copy number change.</p><h3 id="divergent-strains-mapped-to-a-single-reference"><a href="#divergent-strains-mapped-to-a-single-reference" style="margin-right: 10px">#</a>Divergent strains mapped to a single reference</h3><p>An extreme case of uneven coverage occurs when you map reads from a divergent strain or wild isolate to a reference genome. If the sample is highly divergent from the reference in certain genomic regions, reads from those regions will either fail to map entirely or map with very high mismatch rates, creating dramatic coverage drops and spikes at a fine scale.</p><p>This is particularly well-studied in C. elegans, where wild isolates (e.g. DL238, JU2526, EG4725) have "hyper-divergent" regions compared to the standard N2 reference. These regions can be so different from N2 that they resemble a different species, and the coverage profile when mapping to N2 looks extremely jagged: sharp transitions between well-mapped conserved regions and poorly-mapped or unmapped divergent regions. The read pileup in these regions will also show an abundance of colored mismatches.</p><p>These hyper-divergent haplotypes in C. elegans often overlap with genes involved in environmental response such as chemoreceptors and innate immunity genes, and are thought to be maintained by balancing selection. This phenomenon is not unique to C. elegans; any organism with high population diversity or where you are mapping a divergent strain to a single reference can show similar patterns.</p><p>The solution is not to "fix" the library prep but rather to use a strain-specific assembly, a pangenome reference, or a graph genome approach that can represent the diversity in these regions. Alternatively, using a more lenient aligner setting may recover some reads, but at the cost of noisier alignments.</p><h2 id="appendix-g-how-bamcram-index-files-work"><a href="#appendix-g-how-bamcram-index-files-work" style="margin-right: 10px">#</a>Appendix G: How BAM/CRAM index files work</h2><p>When you run <code>samtools index</code>, why does the resulting <code>.bai</code>/<code>.csi</code>/<code>.crai</code> let you jump straight to <code>chr10:1,000-2,000</code> without reading the whole file? Two ingredients:</p><ul><li><p><em>BGZF block compression</em>: BAM is compressed with <code>BGZF</code>, a flavor of gzip made of independent ~64kb blocks. A reader can seek to the start of any block and decompress from there instead of from the top of the file. Positions are stored as "virtual offsets" that pack the compressed block offset and the offset-within-the-uncompressed-block into a single 64-bit number.</p></li><li><p><em>A two-part index</em>: the <code>.bai</code> combines a <strong>binning index</strong> and a <strong>linear index</strong>.</p><ul><li>The binning index uses the UCSC hierarchical binning scheme: the genome is split into bins at several size levels (the smallest is 16kb), and each read is filed into the smallest bin that fully contains it. To answer a region query, you compute which bins overlap the region at each level and gather the file chunks filed under them. </li><li>The linear index stores, for each 16kb window, the smallest virtual offset where reads overlapping that window begin, so the reader can skip chunks that end before the region of interest. </li></ul></li></ul><p>The <code>.csi</code> index generalizes this with a configurable bin size and depth (needed for chromosomes longer than ~512Mb). CRAM's <code>.crai</code> is a bit different: it is a gzipped list of the file's containers/slices with their reference id, start, span, and file offsets.</p><p>If you want to actually see which bins and chunks a given query touches, I made an interactive BAM index visualizer that is kind of fun to play with: <a href="https://cmdcolin.github.io/bam_index_visualizer/">https://cmdcolin.github.io/bam_index_visualizer/</a></p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>

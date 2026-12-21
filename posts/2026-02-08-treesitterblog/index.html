@@ -1,33 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="description" content="Using tree sitter for syntax highlighting on the blog"><meta name="viewport" content="width=device-width"><link rel="icon" type="image/x-icon" href="/favicon.ico"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="/rss.xml"><meta name="generator" content="Astro v7.4.5"><title>Using tree sitter for syntax highlighting on the blog</title><style>.container[data-astro-cid-vobai22x]{max-width:800px;margin:0 auto;padding:0 1rem}article[data-astro-cid-p5wnqomb]{max-width:100%}.post-content[data-astro-cid-p5wnqomb]{margin:2rem 0;line-height:1.6}
-</style><link rel="stylesheet" href="/_astro/Layout.BSA--c2y.css"></head><body><div><a href="/">Misc scribbles</a></div><div class="container" data-astro-cid-vobai22x><article data-astro-cid-p5wnqomb><div data-astro-cid-p5wnqomb><h1 data-astro-cid-p5wnqomb>Using tree sitter for syntax highlighting on the blog</h1><h4 data-astro-cid-p5wnqomb>2026-02-08</h4></div><div class="post-content" data-astro-cid-p5wnqomb><p>Owners of programming blogs are obligated to make numerous frivolous tweaks and
-modifications to their blog infrastructure in order to avoid actually writing
-about things.</p>
-<p>However, in certain cases, the blog authors can actually make posts about how
-they modified their blog infrastructure in order to fulfill their blog posting
-quota.</p>
-<p>Here, I will describe an effort in this vein where I used arborium to achieve
-tree-sitter based syntax highlighting for posts on this blog</p>
-<h2 id="what-is-arborium">What is arborium</h2>
-<p>Arborium describes itself as “a tree-sitter distribution”. It is a Rust based
-effort to redistribute tree-sitter grammars for easy syntax highlighting and was
-described here, with a large effort to add highlighting to even non-rust code on
-docs.rs <a href="https://fasterthanli.me/articles/introducing-arborium">https://fasterthanli.me/articles/introducing-arborium</a></p>
-<h2 id="using-the-arborium-npm-packages">Using the arborium NPM packages?</h2>
-<p>There are a number of NPM packages that arborium distributes, which might seem
-like they make sense to use because I am using other js based infrastructure for
-this blog, however assume the use of a ‘window’ object and are made for running
-in the browser, while my goal was to statically generate the highlighted tags in
-order to achieve that minimal javascript and dependencies</p>
-<h2 id="statically-generating-the-tree-sitter-based-highlighting-from-markdown-with-the-arborium-cli">Statically generating the tree-sitter based highlighting from markdown with the arborium CLI</h2>
-<p>Instead of using the NPM packages, we can use the arborium CLI</p>
-<p>Note: I had claude code make a rehype (markdown pre-processor) plugin that runs
-<code>arborium --lang X --html</code> for each fenced code block at build time. The CLI
-reads source code from stdin and outputs HTML with custom elements.</p>
-<p>The plugin parses that into HAST nodes that Astro serializes into the final
-HTML.</p>
-<h2 id="language-showcase">Language showcase</h2>
-<h3 id="typescript">TypeScript</h3>
-<pre><code class="language-typescript"><a-k>interface</a-k> <a-t>User</a-t> <a-p>{</a-p>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/x-icon" href="/favicon.ico"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Using tree sitter for syntax highlighting on the blog</title><meta name="description" content="Owners of programming blogs are obligated to make numerous frivolous tweaks and modifications to their blog infrastructure in order to avoid actually writing about things."><meta name="author" content="Colin"><link rel="canonical" href="https://cmdcolin.github.io/posts/2026-02-08-treesitterblog"><meta property="og:type" content="article"><meta property="og:title" content="Using tree sitter for syntax highlighting on the blog"><meta property="og:description" content="Owners of programming blogs are obligated to make numerous frivolous tweaks and modifications to their blog infrastructure in order to avoid actually writing about things."><meta property="og:url" content="https://cmdcolin.github.io/posts/2026-02-08-treesitterblog"><meta property="og:site_name" content="Colin Diesh"><meta name="twitter:card" content="summary"><meta property="article:published_time" content="2026-02-08T00:00:00+00:00"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="https://cmdcolin.github.io/rss.xml"><style>:root{--arb-bg:#ffffff;--arb-fg:#1f2328;--arb-at:#0550ae;--arb-co:#0550ae;--arb-cb:#0550ae;--arb-fb:#8250df;--arb-f:#8250df;--arb-fm:#8250df;--arb-k:#cf222e;--arb-kc:#cf222e;--arb-ko:#cf222e;--arb-kd:#cf222e;--arb-ke:#cf222e;--arb-kf:#cf222e;--arb-ki:#cf222e;--arb-kp:#cf222e;--arb-kr:#cf222e;--arb-kt:#cf222e;--arb-ky:#cf222e;--arb-o:#cf222e;--arb-pr:#0550ae;--arb-p:#1f2328;--arb-pb:#1f2328;--arb-pd:#1f2328;--arb-ps:#0550ae;--arb-s:#0a3069;--arb-ss:#cf222e;--arb-tg:#116329;--arb-td:#116329;--arb-te:#116329;--arb-t:#953800;--arb-tb:#953800;--arb-tq:#953800;--arb-v:#1f2328;--arb-vb:#953800;--arb-vp:#953800;--arb-c:#6e7781;--arb-cd:#6e7781;--arb-m:#0550ae;--arb-l:#8250df;--arb-n:#0550ae;--arb-tl:#1f2328;--arb-tu:#0969da;--arb-tr:#8250df;--arb-se:#0550ae;--arb-tt:#8250df;--arb-sp:#1f2328;--arb-in:#cf222e;--arb-sc:#cf222e;--arb-rp:#cf222e;--arb-cn:#cf222e;--arb-ex:#cf222e;--arb-pp:#cf222e;--arb-ch:#0a3069;--arb-cs:#0a3069;--arb-vm:#1f2328;--arb-fd:#8250df;--arb-tf:#953800;--arb-fc:#8250df;--arb-km:#cf222e;--arb-dr:#cf222e;--arb-rx:#0a3069}@media (prefers-color-scheme:dark){:root{--arb-bg:#0d1117;--arb-fg:#e6edf3;--arb-at:#79c0ff;--arb-co:#79c0ff;--arb-cb:#79c0ff;--arb-fb:#d2a8ff;--arb-f:#d2a8ff;--arb-fm:#d2a8ff;--arb-k:#ff7b72;--arb-kc:#ff7b72;--arb-ko:#ff7b72;--arb-kd:#ff7b72;--arb-ke:#ff7b72;--arb-kf:#ff7b72;--arb-ki:#ff7b72;--arb-kp:#ff7b72;--arb-kr:#ff7b72;--arb-kt:#ff7b72;--arb-ky:#ff7b72;--arb-o:#ff7b72;--arb-pr:#79c0ff;--arb-p:#e6edf3;--arb-pb:#e6edf3;--arb-pd:#e6edf3;--arb-ps:#79c0ff;--arb-s:#a5d6ff;--arb-ss:#ff7b72;--arb-tg:#7ee787;--arb-td:#7ee787;--arb-te:#7ee787;--arb-t:#ffa657;--arb-tb:#ffa657;--arb-tq:#ffa657;--arb-v:#e6edf3;--arb-vb:#ffa657;--arb-vp:#ffa657;--arb-c:#8b949e;--arb-cd:#8b949e;--arb-m:#79c0ff;--arb-l:#d2a8ff;--arb-n:#79c0ff;--arb-tl:#e6edf3;--arb-tu:#58a6ff;--arb-tr:#d2a8ff;--arb-se:#79c0ff;--arb-tt:#d2a8ff;--arb-sp:#e6edf3;--arb-in:#ff7b72;--arb-sc:#ff7b72;--arb-rp:#ff7b72;--arb-cn:#ff7b72;--arb-ex:#ff7b72;--arb-pp:#ff7b72;--arb-ch:#a5d6ff;--arb-cs:#a5d6ff;--arb-vm:#e6edf3;--arb-fd:#d2a8ff;--arb-tf:#ffa657;--arb-fc:#d2a8ff;--arb-km:#ff7b72;--arb-dr:#ff7b72;--arb-rx:#a5d6ff}}pre:has(>code){background:var(--arb-bg);color:var(--arb-fg);padding:1em;border-radius:6px;overflow-x:auto}a-at{color:var(--arb-at)}a-co{color:var(--arb-co)}a-cb{color:var(--arb-cb)}a-fb{color:var(--arb-fb)}a-f{color:var(--arb-f)}a-fm{color:var(--arb-fm)}a-k{color:var(--arb-k)}a-kc{color:var(--arb-kc)}a-ko{color:var(--arb-ko)}a-kd{color:var(--arb-kd)}a-ke{color:var(--arb-ke)}a-kf{color:var(--arb-kf)}a-ki{color:var(--arb-ki)}a-kp{color:var(--arb-kp)}a-kr{color:var(--arb-kr)}a-kt{color:var(--arb-kt)}a-ky{color:var(--arb-ky)}a-o{color:var(--arb-o)}a-pr{color:var(--arb-pr)}a-p{color:var(--arb-p)}a-pb{color:var(--arb-pb)}a-pd{color:var(--arb-pd)}a-ps{color:var(--arb-ps)}a-s{color:var(--arb-s)}a-ss{color:var(--arb-ss)}a-tg{color:var(--arb-tg)}a-td{color:var(--arb-td)}a-te{color:var(--arb-te)}a-t{color:var(--arb-t)}a-tb{color:var(--arb-tb)}a-tq{color:var(--arb-tq)}a-v{color:var(--arb-v)}a-vb{color:var(--arb-vb)}a-vp{color:var(--arb-vp)}a-c{color:var(--arb-c)}a-cd{color:var(--arb-cd)}a-m{color:var(--arb-m)}a-l{color:var(--arb-l)}a-n{color:var(--arb-n)}a-tl{color:var(--arb-tl)}a-em{font-style:italic}a-st{font-weight:bold}a-tu{color:var(--arb-tu);text-decoration:underline}a-tr{color:var(--arb-tr)}a-se{color:var(--arb-se)}a-tt{color:var(--arb-tt);font-weight:bold}a-tx{text-decoration:line-through}a-sp{color:var(--arb-sp)}a-in{color:var(--arb-in)}a-sc{color:var(--arb-sc)}a-rp{color:var(--arb-rp)}a-cn{color:var(--arb-cn)}a-ex{color:var(--arb-ex)}a-pp{color:var(--arb-pp)}a-ch{color:var(--arb-ch)}a-cs{color:var(--arb-cs)}a-vm{color:var(--arb-vm)}a-fd{color:var(--arb-fd)}a-tf{color:var(--arb-tf)}a-fc{color:var(--arb-fc)}a-km{color:var(--arb-km)}a-dr{color:var(--arb-dr)}a-rx{color:var(--arb-rx)}body{font-family:'Helvetica','Arial',sans-serif;background-color:Canvas;color:CanvasText;color-scheme:light dark;overflow-wrap:break-word}img{max-width:100%}pre{max-width:100%;overflow:auto;padding:10px;border-radius:5px}li+li{margin-top:10px}.container{max-width:800px;margin:0 auto;padding:0 1rem}.footer-style{margin-top:4rem}.footer-link{margin:0.5rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:0.5rem}@media (prefers-color-scheme:dark){th,td{border-color:#555}}</style></head><body><div><a href="/">Misc scribbles</a></div><div class="container"><article><h1>Using tree sitter for syntax highlighting on the blog</h1><h4>2026-02-08</h4><div><p>Owners of programming blogs are obligated to make numerous frivolous tweaks and modifications to their blog infrastructure in order to avoid actually writing about things.</p><p>However, in certain cases, the blog authors can actually make posts about how they modified their blog infrastructure in order to fulfill their blog posting quota.</p><p>Here, I will describe an effort in this vein where I used arborium to achieve tree-sitter based syntax highlighting for posts on this blog</p><h2 id="what-is-arborium"><a href="#what-is-arborium" style="margin-right: 10px">#</a>What is arborium</h2><p>Arborium describes itself as "a tree-sitter distribution". It is a Rust based effort to redistribute tree-sitter grammars for easy syntax highlighting and was described here, with a large effort to add highlighting to even non-rust code on docs.rs <a href="https://fasterthanli.me/articles/introducing-arborium">https://fasterthanli.me/articles/introducing-arborium</a></p><h2 id="using-the-arborium-npm-packages"><a href="#using-the-arborium-npm-packages" style="margin-right: 10px">#</a>Using the arborium NPM packages?</h2><p>There are a number of NPM packages that arborium distributes, which might seem like they make sense to use because I am using other js based infrastructure for this blog, however assume the use of a 'window' object and are made for running in the browser, while my goal was to statically generate the highlighted tags in order to achieve that minimal javascript and dependencies</p><h2 id="statically-generating-the-tree-sitter-based-highlighting-from-markdown-with-the-arborium-cli"><a href="#statically-generating-the-tree-sitter-based-highlighting-from-markdown-with-the-arborium-cli" style="margin-right: 10px">#</a>Statically generating the tree-sitter based highlighting from markdown with the arborium CLI</h2><p>Instead of using the NPM packages, we can use the arborium CLI</p><p>Note: I had claude code make a rehype (markdown pre-processor) plugin that runs <code>arborium --lang X --html</code> for each fenced code block at build time. The CLI reads source code from stdin and outputs HTML with custom elements.</p><p>The plugin parses that into HAST nodes that Astro serializes into the final HTML.</p><h2 id="language-showcase"><a href="#language-showcase" style="margin-right: 10px">#</a>Language showcase</h2><h3 id="typescript"><a href="#typescript" style="margin-right: 10px">#</a>TypeScript</h3><pre><code class="language-typescript"><a-k>interface</a-k> <a-t>User</a-t> <a-p>{</a-p>
   <a-pr>name</a-pr>: <a-t>string</a-t>
   <a-pr>email</a-pr>: <a-t>string</a-t>
   <a-pr>roles</a-pr>: <a-k>readonly</a-k> <a-t>string</a-t><a-p>[]</a-p>
@@ -35,16 +6,13 @@ HTML.</p>
 
 <a-k>function</a-k> <a-f>greet</a-f><a-p>(</a-p><a-v>user</a-v>: <a-t>User</a-t><a-p>)</a-p>: <a-t>string</a-t> <a-p>{</a-p>
   <a-k>const</a-k> <a-p>{</a-p> name<a-p>,</a-p> roles <a-p>}</a-p> <a-o>=</a-o> <a-v>user</a-v>
-  <a-k>if</a-k> <a-p>(</a-p><a-v>roles</a-v><a-p>.</a-p><a-f>includes</a-f><a-p>(</a-p><a-s>'admin'</a-s><a-p>))</a-p> <a-p>{</a-p>
+  <a-k>if</a-k> <a-p>(</a-p><a-v>roles</a-v><a-p>.</a-p><a-f>includes</a-f><a-p>(</a-p><a-s>&#39;admin&#39;</a-s><a-p>))</a-p> <a-p>{</a-p>
     <a-k>return</a-k> <a-s>`Welcome back, </a-s><a-p>${</a-p><a-v>name</a-v><a-p>}</a-p><a-s>!`</a-s>
   <a-p>}</a-p>
   <a-k>return</a-k> <a-s>`Hello, </a-s><a-p>${</a-p><a-v>name</a-v><a-p>}</a-p><a-s>.`</a-s>
 <a-p>}</a-p>
 
-<a-k>const</a-k> <a-v>users</a-v>: <a-t>Map</a-t><a-p>&#x3C;</a-p><a-t>string</a-t><a-p>,</a-p> <a-t>User</a-t><a-p>></a-p> <a-o>=</a-o> <a-k>new</a-k> <a-t>Map</a-t><a-p>()</a-p>
-</code></pre>
-<h3 id="tsx-typescript-react">TSX (TypeScript React)</h3>
-<pre><code class="language-tsx"><a-k>import</a-k> <a-p>{</a-p> <a-v>useState</a-v><a-p>,</a-p> <a-v>useEffect</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>'react'</a-s>
+<a-k>const</a-k> <a-v>users</a-v>: <a-t>Map</a-t><a-p>&lt;</a-p><a-t>string</a-t><a-p>,</a-p> <a-t>User</a-t><a-p>&gt;</a-p> <a-o>=</a-o> <a-k>new</a-k> <a-t>Map</a-t><a-p>()</a-p></code></pre><h3 id="tsx-typescript-react"><a href="#tsx-typescript-react" style="margin-right: 10px">#</a>TSX (TypeScript React)</h3><pre><code class="language-tsx"><a-k>import</a-k> <a-p>{</a-p> <a-v>useState</a-v><a-p>,</a-p> <a-v>useEffect</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>&#39;react&#39;</a-s>
 
 <a-k>interface</a-k> <a-t>Todo</a-t> <a-p>{</a-p>
   <a-pr>id</a-pr>: <a-t>number</a-t>
@@ -53,68 +21,62 @@ HTML.</p>
 <a-p>}</a-p>
 
 <a-k>export</a-k> <a-k>default</a-k> <a-k>function</a-k> <a-t>TodoList</a-t><a-p>({</a-p> initialItems <a-p>}</a-p>: <a-p>{</a-p> <a-pr>initialItems</a-pr>: <a-t>Todo</a-t><a-p>[]</a-p> <a-p>})</a-p> <a-p>{</a-p>
-  <a-k>const</a-k> <a-p>[</a-p><a-v>todos</a-v><a-p>,</a-p> <a-v>setTodos</a-v><a-p>]</a-p> <a-o>=</a-o> <a-f>useState</a-f><a-p>&#x3C;</a-p><a-t>Todo</a-t><a-p>[]>(</a-p><a-v>initialItems</a-v><a-p>)</a-p>
-  <a-k>const</a-k> <a-p>[</a-p><a-v>input</a-v><a-p>,</a-p> <a-v>setInput</a-v><a-p>]</a-p> <a-o>=</a-o> <a-f>useState</a-f><a-p>(</a-p><a-s>''</a-s><a-p>)</a-p>
+  <a-k>const</a-k> <a-p>[</a-p><a-v>todos</a-v><a-p>,</a-p> <a-v>setTodos</a-v><a-p>]</a-p> <a-o>=</a-o> <a-f>useState</a-f><a-p>&lt;</a-p><a-t>Todo</a-t><a-p>[]&gt;(</a-p><a-v>initialItems</a-v><a-p>)</a-p>
+  <a-k>const</a-k> <a-p>[</a-p><a-v>input</a-v><a-p>,</a-p> <a-v>setInput</a-v><a-p>]</a-p> <a-o>=</a-o> <a-f>useState</a-f><a-p>(</a-p><a-s>&#39;&#39;</a-s><a-p>)</a-p>
 
-  <a-f>useEffect</a-f><a-p>(()</a-p> <a-o>=></a-o> <a-p>{</a-p>
-    <a-v>document</a-v><a-p>.</a-p><a-pr>title</a-pr> <a-o>=</a-o> <a-s>`</a-s><a-p>${</a-p><a-v>todos</a-v><a-p>.</a-p><a-f>filter</a-f><a-p>(</a-p><a-v>t</a-v><a-eb> </a-eb><a-o>=></a-o><a-eb> </a-eb><a-o>!</a-o><a-v>t</a-v><a-p>.</a-p><a-pr>done</a-pr><a-p>).</a-p><a-pr>length</a-pr><a-p>}</a-p><a-s> remaining`</a-s>
+  <a-f>useEffect</a-f><a-p>(()</a-p> <a-o>=&gt;</a-o> <a-p>{</a-p>
+    <a-v>document</a-v><a-p>.</a-p><a-pr>title</a-pr> <a-o>=</a-o> <a-s>`</a-s><a-p>${</a-p><a-v>todos</a-v><a-p>.</a-p><a-f>filter</a-f><a-p>(</a-p><a-v>t</a-v><a-eb> </a-eb><a-o>=&gt;</a-o><a-eb> </a-eb><a-o>!</a-o><a-v>t</a-v><a-p>.</a-p><a-pr>done</a-pr><a-p>).</a-p><a-pr>length</a-pr><a-p>}</a-p><a-s> remaining`</a-s>
   <a-p>},</a-p> <a-p>[</a-p><a-v>todos</a-v><a-p>])</a-p>
 
-  <a-k>const</a-k> <a-f>addTodo</a-f> <a-o>=</a-o> <a-p>()</a-p> <a-o>=></a-o> <a-p>{</a-p>
+  <a-k>const</a-k> <a-f>addTodo</a-f> <a-o>=</a-o> <a-p>()</a-p> <a-o>=&gt;</a-o> <a-p>{</a-p>
     <a-k>if</a-k> <a-p>(</a-p><a-v>input</a-v><a-p>.</a-p><a-f>trim</a-f><a-p>())</a-p> <a-p>{</a-p>
       <a-f>setTodos</a-f><a-p>([</a-p>...<a-v>todos</a-v><a-p>,</a-p> <a-p>{</a-p> <a-pr>id</a-pr>: <a-t>Date</a-t><a-p>.</a-p><a-f>now</a-f><a-p>(),</a-p> <a-pr>text</a-pr>: <a-v>input</a-v><a-p>,</a-p> <a-pr>done</a-pr>: <a-co>false</a-co> <a-p>}])</a-p>
-      <a-f>setInput</a-f><a-p>(</a-p><a-s>''</a-s><a-p>)</a-p>
+      <a-f>setInput</a-f><a-p>(</a-p><a-s>&#39;&#39;</a-s><a-p>)</a-p>
     <a-p>}</a-p>
   <a-p>}</a-p>
 
   <a-k>return</a-k> <a-p>(</a-p>
-    <a-p>&#x3C;</a-p><a-tg>div</a-tg> <a-at>className</a-at><a-o>=</a-o><a-s>"todo-app"</a-s><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>h1</a-tg><a-p>></a-p><a-s>Todos</a-s><a-p>&#x3C;/</a-p><a-tg>h1</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>input</a-tg> <a-at>value</a-at><a-o>=</a-o><a-p>{</a-p><a-v>input</a-v><a-p>}</a-p> <a-at>onChange</a-at><a-o>=</a-o><a-p>{</a-p><a-v>e</a-v> <a-o>=></a-o> <a-f>setInput</a-f><a-p>(</a-p><a-v>e</a-v><a-p>.</a-p><a-pr>target</a-pr><a-p>.</a-p><a-pr>value</a-pr><a-p>)}</a-p> <a-p>/></a-p>
-      <a-p>&#x3C;</a-p><a-tg>button</a-tg> <a-at>onClick</a-at><a-o>=</a-o><a-p>{</a-p><a-v>addTodo</a-v><a-p>}></a-p><a-s>Add</a-s><a-p>&#x3C;/</a-p><a-tg>button</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>ul</a-tg><a-p>></a-p>
-        <a-p>{</a-p><a-v>todos</a-v><a-p>.</a-p><a-f>map</a-f><a-p>(</a-p><a-v>todo</a-v> <a-o>=></a-o> <a-p>(</a-p>
-          <a-p>&#x3C;</a-p><a-tg>li</a-tg> <a-at>key</a-at><a-o>=</a-o><a-p>{</a-p><a-v>todo</a-v><a-p>.</a-p><a-pr>id</a-pr><a-p>}</a-p> <a-at>className</a-at><a-o>=</a-o><a-p>{</a-p><a-v>todo</a-v><a-p>.</a-p><a-pr>done</a-pr> ? <a-s>'done'</a-s> : <a-s>''</a-s><a-p>}></a-p>
+    <a-p>&lt;</a-p><a-tg>div</a-tg> <a-at>className</a-at><a-o>=</a-o><a-s>&quot;todo-app&quot;</a-s><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p><a-s>Todos</a-s><a-p>&lt;/</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>input</a-tg> <a-at>value</a-at><a-o>=</a-o><a-p>{</a-p><a-v>input</a-v><a-p>}</a-p> <a-at>onChange</a-at><a-o>=</a-o><a-p>{</a-p><a-v>e</a-v> <a-o>=&gt;</a-o> <a-f>setInput</a-f><a-p>(</a-p><a-v>e</a-v><a-p>.</a-p><a-pr>target</a-pr><a-p>.</a-p><a-pr>value</a-pr><a-p>)}</a-p> <a-p>/&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>button</a-tg> <a-at>onClick</a-at><a-o>=</a-o><a-p>{</a-p><a-v>addTodo</a-v><a-p>}&gt;</a-p><a-s>Add</a-s><a-p>&lt;/</a-p><a-tg>button</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>ul</a-tg><a-p>&gt;</a-p>
+        <a-p>{</a-p><a-v>todos</a-v><a-p>.</a-p><a-f>map</a-f><a-p>(</a-p><a-v>todo</a-v> <a-o>=&gt;</a-o> <a-p>(</a-p>
+          <a-p>&lt;</a-p><a-tg>li</a-tg> <a-at>key</a-at><a-o>=</a-o><a-p>{</a-p><a-v>todo</a-v><a-p>.</a-p><a-pr>id</a-pr><a-p>}</a-p> <a-at>className</a-at><a-o>=</a-o><a-p>{</a-p><a-v>todo</a-v><a-p>.</a-p><a-pr>done</a-pr> ? <a-s>&#39;done&#39;</a-s> : <a-s>&#39;&#39;</a-s><a-p>}&gt;</a-p>
             <a-p>{</a-p><a-v>todo</a-v><a-p>.</a-p><a-pr>text</a-pr><a-p>}</a-p>
-          <a-p>&#x3C;/</a-p><a-tg>li</a-tg><a-p>></a-p>
+          <a-p>&lt;/</a-p><a-tg>li</a-tg><a-p>&gt;</a-p>
         <a-p>))}</a-p>
-      <a-p>&#x3C;/</a-p><a-tg>ul</a-tg><a-p>></a-p>
-    <a-p>&#x3C;/</a-p><a-tg>div</a-tg><a-p>></a-p>
+      <a-p>&lt;/</a-p><a-tg>ul</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;/</a-p><a-tg>div</a-tg><a-p>&gt;</a-p>
   <a-p>)</a-p>
-<a-p>}</a-p>
-</code></pre>
-<h3 id="rust">Rust</h3>
-<pre><code class="language-rust"><a-k>use</a-k> std<a-p>::</a-p>collections<a-p>::</a-p><a-cr>HashMap</a-cr><a-p>;</a-p>
+<a-p>}</a-p></code></pre><h3 id="rust"><a href="#rust" style="margin-right: 10px">#</a>Rust</h3><pre><code class="language-rust"><a-k>use</a-k> std<a-p>::</a-p>collections<a-p>::</a-p><a-cr>HashMap</a-cr><a-p>;</a-p>
 
 <a-at>#</a-at><a-p>[</a-p><a-at>derive</a-at><a-p>(</a-p><a-cr>Debug</a-cr><a-p>)]</a-p>
 <a-k>struct</a-k> <a-t>Config</a-t> <a-p>{</a-p>
-    <a-pr>values</a-pr><a-p>:</a-p> <a-t>HashMap</a-t><a-p>&#x3C;</a-p><a-t>String</a-t><a-p>,</a-p> <a-t>String</a-t><a-p>>,</a-p>
+    <a-pr>values</a-pr><a-p>:</a-p> <a-t>HashMap</a-t><a-p>&lt;</a-p><a-t>String</a-t><a-p>,</a-p> <a-t>String</a-t><a-p>&gt;,</a-p>
 <a-p>}</a-p>
 
 <a-k>impl</a-k> <a-t>Config</a-t> <a-p>{</a-p>
-    <a-k>fn</a-k> <a-f>new</a-f><a-p>()</a-p> -> <a-t>Self</a-t> <a-p>{</a-p>
+    <a-k>fn</a-k> <a-f>new</a-f><a-p>()</a-p> -&gt; <a-t>Self</a-t> <a-p>{</a-p>
         <a-t>Config</a-t> <a-p>{</a-p>
             <a-pr>values</a-pr><a-p>:</a-p> <a-t>HashMap</a-t><a-p>::</a-p><a-f>new</a-f><a-p>(),</a-p>
         <a-p>}</a-p>
     <a-p>}</a-p>
 
-    <a-k>fn</a-k> <a-f>get</a-f><a-p>(</a-p><a-o>&#x26;</a-o><a-v>self</a-v><a-p>,</a-p> <a-v>key</a-v><a-p>:</a-p> <a-o>&#x26;</a-o><a-t>str</a-t><a-p>)</a-p> -> <a-t>Option</a-t><a-p>&#x3C;</a-p><a-o>&#x26;</a-o><a-t>str</a-t><a-p>></a-p> <a-p>{</a-p>
+    <a-k>fn</a-k> <a-f>get</a-f><a-p>(</a-p><a-o>&amp;</a-o><a-v>self</a-v><a-p>,</a-p> <a-v>key</a-v><a-p>:</a-p> <a-o>&amp;</a-o><a-t>str</a-t><a-p>)</a-p> -&gt; <a-t>Option</a-t><a-p>&lt;</a-p><a-o>&amp;</a-o><a-t>str</a-t><a-p>&gt;</a-p> <a-p>{</a-p>
         <a-v>self</a-v><a-p>.</a-p><a-pr>values</a-pr><a-p>.</a-p><a-f>get</a-f><a-p>(</a-p>key<a-p>).</a-p><a-f>map</a-f><a-p>(</a-p>|s| s<a-p>.</a-p><a-f>as_str</a-f><a-p>())</a-p>
     <a-p>}</a-p>
 <a-p>}</a-p>
 
 <a-k>fn</a-k> <a-f>main</a-f><a-p>()</a-p> <a-p>{</a-p>
     <a-k>let</a-k> <a-k>mut</a-k> config = <a-t>Config</a-t><a-p>::</a-p><a-f>new</a-f><a-p>();</a-p>
-    config<a-p>.</a-p><a-pr>values</a-pr><a-p>.</a-p><a-f>insert</a-f><a-p>(</a-p><a-s>"theme"</a-s><a-p>.</a-p><a-f>into</a-f><a-p>(),</a-p> <a-s>"dark"</a-s><a-p>.</a-p><a-f>into</a-f><a-p>());</a-p>
+    config<a-p>.</a-p><a-pr>values</a-pr><a-p>.</a-p><a-f>insert</a-f><a-p>(</a-p><a-s>&quot;theme&quot;</a-s><a-p>.</a-p><a-f>into</a-f><a-p>(),</a-p> <a-s>&quot;dark&quot;</a-s><a-p>.</a-p><a-f>into</a-f><a-p>());</a-p>
 
-    <a-k>match</a-k> config<a-p>.</a-p><a-f>get</a-f><a-p>(</a-p><a-s>"theme"</a-s><a-p>)</a-p> <a-p>{</a-p>
-        <a-cr>Some</a-cr><a-p>(</a-p>theme<a-p>)</a-p> => <a-m>println!</a-m><a-p>(</a-p><a-s>"Using theme: {theme}"</a-s><a-p>),</a-p>
-        <a-cr>None</a-cr> => <a-m>println!</a-m><a-p>(</a-p><a-s>"No theme set"</a-s><a-p>),</a-p>
+    <a-k>match</a-k> config<a-p>.</a-p><a-f>get</a-f><a-p>(</a-p><a-s>&quot;theme&quot;</a-s><a-p>)</a-p> <a-p>{</a-p>
+        <a-cr>Some</a-cr><a-p>(</a-p>theme<a-p>)</a-p> =&gt; <a-m>println!</a-m><a-p>(</a-p><a-s>&quot;Using theme: {theme}&quot;</a-s><a-p>),</a-p>
+        <a-cr>None</a-cr> =&gt; <a-m>println!</a-m><a-p>(</a-p><a-s>&quot;No theme set&quot;</a-s><a-p>),</a-p>
     <a-p>}</a-p>
-<a-p>}</a-p>
-</code></pre>
-<h3 id="python">Python</h3>
-<pre><code class="language-python"><a-k>from</a-k> <a-v>dataclasses</a-v> <a-k>import</a-k> <a-v>dataclass</a-v>
+<a-p>}</a-p></code></pre><h3 id="python"><a href="#python" style="margin-right: 10px">#</a>Python</h3><pre><code class="language-python"><a-k>from</a-k> <a-v>dataclasses</a-v> <a-k>import</a-k> <a-v>dataclass</a-v>
 <a-k>from</a-k> <a-v>typing</a-v> <a-k>import</a-k> <a-cr>Iterator</a-cr>
 
 <a-f>@dataclass</a-f>
@@ -122,10 +84,10 @@ HTML.</p>
     <a-v>x</a-v>: <a-t>float</a-t>
     <a-v>y</a-v>: <a-t>float</a-t>
 
-    <a-k>def</a-k> <a-f>distance_to</a-f>(<a-v>self</a-v>, <a-v>other</a-v>: <a-s>"Point"</a-s>) <a-o>-></a-o> <a-t>float</a-t>:
+    <a-k>def</a-k> <a-f>distance_to</a-f>(<a-v>self</a-v>, <a-v>other</a-v>: <a-s>&quot;Point&quot;</a-s>) <a-o>-&gt;</a-o> <a-t>float</a-t>:
         <a-k>return</a-k> ((<a-v>self</a-v>.<a-pr>x</a-pr> <a-o>-</a-o> <a-v>other</a-v>.<a-pr>x</a-pr>) <a-o>**</a-o> <a-n>2</a-n> <a-o>+</a-o> (<a-v>self</a-v>.<a-pr>y</a-pr> <a-o>-</a-o> <a-v>other</a-v>.<a-pr>y</a-pr>) <a-o>**</a-o> <a-n>2</a-n>) <a-o>**</a-o> <a-n>0.5</a-n>
 
-<a-k>def</a-k> <a-f>fibonacci</a-f>() <a-o>-></a-o> <a-cr>Iterator</a-cr>[<a-t>int</a-t>]:
+<a-k>def</a-k> <a-f>fibonacci</a-f>() <a-o>-&gt;</a-o> <a-cr>Iterator</a-cr>[<a-t>int</a-t>]:
     <a-v>a</a-v>, <a-v>b</a-v> <a-o>=</a-o> <a-n>0</a-n>, <a-n>1</a-n>
     <a-k>while</a-k> <a-co>True</a-co>:
         <a-k>yield</a-k> <a-v>a</a-v>
@@ -133,21 +95,18 @@ HTML.</p>
 
 <a-v>points</a-v> <a-o>=</a-o> [<a-f>Point</a-f>(<a-v>i</a-v>, <a-v>i</a-v> <a-o>*</a-o> <a-n>2.5</a-n>) <a-k>for</a-k> <a-v>i</a-v> <a-o>in</a-o> <a-f>range</a-f>(<a-n>5</a-n>)]
 <a-k>for</a-k> <a-v>p</a-v> <a-o>in</a-o> <a-v>points</a-v>:
-    <a-f>print</a-f>(<a-s>f"</a-s><a-p>{</a-p><a-v>p</a-v><a-p>}</a-p><a-s> -> distance to origin: </a-s><a-p>{</a-p><a-v>p</a-v><a-eb>.</a-eb><a-pr>distance_to</a-pr><a-eb>(</a-eb><a-f>Point</a-f><a-eb>(</a-eb><a-n>0</a-n><a-eb>, </a-eb><a-n>0</a-n><a-eb>)):.2f</a-eb><a-p>}</a-p><a-s>"</a-s>)
-</code></pre>
-<h3 id="go">Go</h3>
-<pre><code class="language-go"><a-k>package</a-k> main
+    <a-f>print</a-f>(<a-s>f&quot;</a-s><a-p>{</a-p><a-v>p</a-v><a-p>}</a-p><a-s> -&gt; distance to origin: </a-s><a-p>{</a-p><a-v>p</a-v><a-eb>.</a-eb><a-pr>distance_to</a-pr><a-eb>(</a-eb><a-f>Point</a-f><a-eb>(</a-eb><a-n>0</a-n><a-eb>, </a-eb><a-n>0</a-n><a-eb>)):.2f</a-eb><a-p>}</a-p><a-s>&quot;</a-s>)</code></pre><h3 id="go"><a href="#go" style="margin-right: 10px">#</a>Go</h3><pre><code class="language-go"><a-k>package</a-k> main
 
 <a-k>import</a-k> (
-	<a-s>"fmt"</a-s>
-	<a-s>"sync"</a-s>
+	<a-s>&quot;fmt&quot;</a-s>
+	<a-s>&quot;sync&quot;</a-s>
 )
 
-<a-k>func</a-k> <a-v>worker</a-v>(<a-v>id</a-v> <a-t>int</a-t>, <a-v>jobs</a-v> <a-o>&#x3C;-</a-o><a-k>chan</a-k> <a-t>int</a-t>, <a-v>results</a-v> <a-k>chan</a-k><a-o>&#x3C;-</a-o> <a-t>int</a-t>, <a-v>wg</a-v> <a-o>*</a-o>sync.<a-t>WaitGroup</a-t>) {
+<a-k>func</a-k> <a-v>worker</a-v>(<a-v>id</a-v> <a-t>int</a-t>, <a-v>jobs</a-v> <a-o>&lt;-</a-o><a-k>chan</a-k> <a-t>int</a-t>, <a-v>results</a-v> <a-k>chan</a-k><a-o>&lt;-</a-o> <a-t>int</a-t>, <a-v>wg</a-v> <a-o>*</a-o>sync.<a-t>WaitGroup</a-t>) {
 	<a-k>defer</a-k> <a-v>wg</a-v>.<a-pr>Done</a-pr>()
 	<a-k>for</a-k> <a-v>j</a-v> <a-o>:=</a-o> <a-k>range</a-k> <a-v>jobs</a-v> {
-		<a-v>fmt</a-v>.<a-pr>Printf</a-pr>(<a-s>"worker %d processing job %d\n"</a-s>, <a-v>id</a-v>, <a-v>j</a-v>)
-		<a-v>results</a-v> <a-o>&#x3C;-</a-o> <a-v>j</a-v> <a-o>*</a-o> <a-n>2</a-n>
+		<a-v>fmt</a-v>.<a-pr>Printf</a-pr>(<a-s>&quot;worker %d processing job %d\n&quot;</a-s>, <a-v>id</a-v>, <a-v>j</a-v>)
+		<a-v>results</a-v> <a-o>&lt;-</a-o> <a-v>j</a-v> <a-o>*</a-o> <a-n>2</a-n>
 	}
 }
 
@@ -156,46 +115,43 @@ HTML.</p>
 	<a-v>results</a-v> <a-o>:=</a-o> <a-v>make</a-v>(<a-k>chan</a-k> <a-t>int</a-t>, <a-n>100</a-n>)
 
 	<a-k>var</a-k> <a-v>wg</a-v> sync.<a-t>WaitGroup</a-t>
-	<a-k>for</a-k> <a-v>w</a-v> <a-o>:=</a-o> <a-n>1</a-n>; <a-v>w</a-v> <a-o>&#x3C;=</a-o> <a-n>3</a-n>; <a-v>w</a-v><a-o>++</a-o> {
+	<a-k>for</a-k> <a-v>w</a-v> <a-o>:=</a-o> <a-n>1</a-n>; <a-v>w</a-v> <a-o>&lt;=</a-o> <a-n>3</a-n>; <a-v>w</a-v><a-o>++</a-o> {
 		<a-v>wg</a-v>.<a-pr>Add</a-pr>(<a-n>1</a-n>)
-		<a-k>go</a-k> <a-v>worker</a-v>(<a-v>w</a-v>, <a-v>jobs</a-v>, <a-v>results</a-v>, <a-o>&#x26;</a-o><a-v>wg</a-v>)
+		<a-k>go</a-k> <a-v>worker</a-v>(<a-v>w</a-v>, <a-v>jobs</a-v>, <a-v>results</a-v>, <a-o>&amp;</a-o><a-v>wg</a-v>)
 	}
 
-	<a-k>for</a-k> <a-v>j</a-v> <a-o>:=</a-o> <a-n>1</a-n>; <a-v>j</a-v> <a-o>&#x3C;=</a-o> <a-n>5</a-n>; <a-v>j</a-v><a-o>++</a-o> {
-		<a-v>jobs</a-v> <a-o>&#x3C;-</a-o> <a-v>j</a-v>
+	<a-k>for</a-k> <a-v>j</a-v> <a-o>:=</a-o> <a-n>1</a-n>; <a-v>j</a-v> <a-o>&lt;=</a-o> <a-n>5</a-n>; <a-v>j</a-v><a-o>++</a-o> {
+		<a-v>jobs</a-v> <a-o>&lt;-</a-o> <a-v>j</a-v>
 	}
 	<a-v>close</a-v>(<a-v>jobs</a-v>)
 
 	<a-v>wg</a-v>.<a-pr>Wait</a-pr>()
 	<a-v>close</a-v>(<a-v>results</a-v>)
-}
-</code></pre>
-<h3 id="html">HTML</h3>
-<pre><code class="language-html"><a-co>&#x3C;!doctype html</a-co><a-p>></a-p>
-<a-p>&#x3C;</a-p><a-tg>html</a-tg> <a-at>lang</a-at>="<a-s>en</a-s>"<a-p>></a-p>
-  <a-p>&#x3C;</a-p><a-tg>head</a-tg><a-p>></a-p>
-    <a-p>&#x3C;</a-p><a-tg>meta</a-tg> <a-at>charset</a-at>="<a-s>UTF-8</a-s>" <a-p>/></a-p>
-    <a-p>&#x3C;</a-p><a-tg>title</a-tg><a-p>></a-p>Example<a-p>&#x3C;/</a-p><a-tg>title</a-tg><a-p>></a-p>
-    <a-p>&#x3C;</a-p><a-tg>style</a-tg><a-p>></a-p>
+}</code></pre><h3 id="html"><a href="#html" style="margin-right: 10px">#</a>HTML</h3><pre><code class="language-html"><a-co>&lt;!doctype html</a-co><a-p>&gt;</a-p>
+<a-p>&lt;</a-p><a-tg>html</a-tg> <a-at>lang</a-at>=&quot;<a-s>en</a-s>&quot;<a-p>&gt;</a-p>
+  <a-p>&lt;</a-p><a-tg>head</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;</a-p><a-tg>meta</a-tg> <a-at>charset</a-at>=&quot;<a-s>UTF-8</a-s>&quot; <a-p>/&gt;</a-p>
+    <a-p>&lt;</a-p><a-tg>title</a-tg><a-p>&gt;</a-p>Example<a-p>&lt;/</a-p><a-tg>title</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;</a-p><a-tg>style</a-tg><a-p>&gt;</a-p>
       <a-tg>body</a-tg> <a-p>{</a-p>
         <a-pr>font-family</a-pr><a-p>:</a-p> system-ui<a-p>,</a-p> sans-serif<a-p>;</a-p>
         <a-pr>color-scheme</a-pr><a-p>:</a-p> light dark<a-p>;</a-p>
       <a-p>}</a-p>
-    <a-p>&#x3C;/</a-p><a-tg>style</a-tg><a-p>></a-p>
-  <a-p>&#x3C;/</a-p><a-tg>head</a-tg><a-p>></a-p>
-  <a-p>&#x3C;</a-p><a-tg>body</a-tg><a-p>></a-p>
-    <a-p>&#x3C;</a-p><a-tg>h1</a-tg><a-p>></a-p>Hello<a-p>&#x3C;/</a-p><a-tg>h1</a-tg><a-p>></a-p>
-    <a-p>&#x3C;</a-p><a-tg>ul</a-tg> <a-at>id</a-at>="<a-s>list</a-s>"<a-p>>&#x3C;/</a-p><a-tg>ul</a-tg><a-p>></a-p>
-    <a-p>&#x3C;</a-p><a-tg>script</a-tg><a-p>></a-p>
-      <a-k>const</a-k> <a-v>items</a-v> <a-o>=</a-o> <a-p>[</a-p><a-s>'Apple'</a-s><a-p>,</a-p> <a-s>'Banana'</a-s><a-p>,</a-p> <a-s>'Cherry'</a-s><a-p>]</a-p>
-      <a-k>const</a-k> <a-v>list</a-v> <a-o>=</a-o> <a-v>document</a-v><a-p>.</a-p><a-f>getElementById</a-f><a-p>(</a-p><a-s>'list'</a-s><a-p>)</a-p>
+    <a-p>&lt;/</a-p><a-tg>style</a-tg><a-p>&gt;</a-p>
+  <a-p>&lt;/</a-p><a-tg>head</a-tg><a-p>&gt;</a-p>
+  <a-p>&lt;</a-p><a-tg>body</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p>Hello<a-p>&lt;/</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;</a-p><a-tg>ul</a-tg> <a-at>id</a-at>=&quot;<a-s>list</a-s>&quot;<a-p>&gt;&lt;/</a-p><a-tg>ul</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;</a-p><a-tg>script</a-tg><a-p>&gt;</a-p>
+      <a-k>const</a-k> <a-v>items</a-v> <a-o>=</a-o> <a-p>[</a-p><a-s>&#39;Apple&#39;</a-s><a-p>,</a-p> <a-s>&#39;Banana&#39;</a-s><a-p>,</a-p> <a-s>&#39;Cherry&#39;</a-s><a-p>]</a-p>
+      <a-k>const</a-k> <a-v>list</a-v> <a-o>=</a-o> <a-v>document</a-v><a-p>.</a-p><a-f>getElementById</a-f><a-p>(</a-p><a-s>&#39;list&#39;</a-s><a-p>)</a-p>
 
       <a-k>for</a-k> <a-p>(</a-p><a-k>const</a-k> <a-v>item</a-v> <a-k>of</a-k> <a-v>items</a-v><a-p>)</a-p> <a-p>{</a-p>
-        <a-k>const</a-k> <a-v>li</a-v> <a-o>=</a-o> <a-v>document</a-v><a-p>.</a-p><a-f>createElement</a-f><a-p>(</a-p><a-s>'li'</a-s><a-p>)</a-p>
+        <a-k>const</a-k> <a-v>li</a-v> <a-o>=</a-o> <a-v>document</a-v><a-p>.</a-p><a-f>createElement</a-f><a-p>(</a-p><a-s>&#39;li&#39;</a-s><a-p>)</a-p>
         <a-v>li</a-v><a-p>.</a-p><a-pr>textContent</a-pr> <a-o>=</a-o> <a-v>item</a-v>
-        <a-v>li</a-v><a-p>.</a-p><a-f>addEventListener</a-f><a-p>(</a-p><a-s>'click'</a-s><a-p>,</a-p> <a-p>()</a-p> <a-o>=></a-o> <a-p>{</a-p>
-          <a-v>li</a-v><a-p>.</a-p><a-pr>classList</a-pr><a-p>.</a-p><a-f>toggle</a-f><a-p>(</a-p><a-s>'selected'</a-s><a-p>)</a-p>
-          <a-k>const</a-k> <a-v>selected</a-v> <a-o>=</a-o> <a-v>document</a-v><a-p>.</a-p><a-f>querySelectorAll</a-f><a-p>(</a-p><a-s>'.selected'</a-s><a-p>)</a-p>
+        <a-v>li</a-v><a-p>.</a-p><a-f>addEventListener</a-f><a-p>(</a-p><a-s>&#39;click&#39;</a-s><a-p>,</a-p> <a-p>()</a-p> <a-o>=&gt;</a-o> <a-p>{</a-p>
+          <a-v>li</a-v><a-p>.</a-p><a-pr>classList</a-pr><a-p>.</a-p><a-f>toggle</a-f><a-p>(</a-p><a-s>&#39;selected&#39;</a-s><a-p>)</a-p>
+          <a-k>const</a-k> <a-v>selected</a-v> <a-o>=</a-o> <a-v>document</a-v><a-p>.</a-p><a-f>querySelectorAll</a-f><a-p>(</a-p><a-s>&#39;.selected&#39;</a-s><a-p>)</a-p>
           <a-v>console</a-v><a-p>.</a-p><a-f>log</a-f><a-p>(</a-p><a-s>`</a-s><a-p>${</a-p><a-v>selected</a-v><a-p>.</a-p><a-pr>length</a-pr><a-p>}</a-p><a-s> items selected`</a-s><a-p>)</a-p>
         <a-p>})</a-p>
         <a-v>list</a-v><a-p>.</a-p><a-f>appendChild</a-f><a-p>(</a-p><a-v>li</a-v><a-p>)</a-p>
@@ -208,31 +164,25 @@ HTML.</p>
         <a-p>}</a-p>
         <a-k>return</a-k> <a-v>response</a-v><a-p>.</a-p><a-f>json</a-f><a-p>()</a-p>
       <a-p>}</a-p>
-    <a-p>&#x3C;/</a-p><a-tg>script</a-tg><a-p>></a-p>
-  <a-p>&#x3C;/</a-p><a-tg>body</a-tg><a-p>></a-p>
-<a-p>&#x3C;/</a-p><a-tg>html</a-tg><a-p>></a-p>
-</code></pre>
-<h3 id="bash">Bash</h3>
-<pre><code class="language-bash"><a-c>#!/bin/bash</a-c>
+    <a-p>&lt;/</a-p><a-tg>script</a-tg><a-p>&gt;</a-p>
+  <a-p>&lt;/</a-p><a-tg>body</a-tg><a-p>&gt;</a-p>
+<a-p>&lt;/</a-p><a-tg>html</a-tg><a-p>&gt;</a-p></code></pre><h3 id="bash"><a href="#bash" style="margin-right: 10px">#</a>Bash</h3><pre><code class="language-bash"><a-c>#!/bin/bash</a-c>
 <a-f>set</a-f> <a-co>-euo</a-co> pipefail
 
-readonly <a-pr>LOG_DIR</a-pr>=<a-s>"/var/log/myapp"</a-s>
+readonly <a-pr>LOG_DIR</a-pr>=<a-s>&quot;/var/log/myapp&quot;</a-s>
 
 <a-f>rotate_logs</a-f>() {
   local <a-pr>max_size</a-pr>=$((10 * 1024 * 1024))
-  <a-k>for</a-k> <a-pr>log</a-pr> <a-k>in</a-k> <a-s>"</a-s><a-o>$</a-o><a-pr>LOG_DIR</a-pr><a-s>"</a-s>/*.log; <a-k>do</a-k>
-    <a-k>if</a-k> [[ <a-eb>$(</a-eb><a-f>stat</a-f><a-eb> </a-eb><a-co>-f%z</a-co><a-eb> </a-eb><a-s>"</a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>"</a-s><a-eb> </a-eb><a-n>2</a-n><a-o>></a-o><a-eb>/dev/null || </a-eb><a-f>stat</a-f><a-eb> </a-eb><a-co>-c%s</a-co><a-eb> </a-eb><a-s>"</a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>"</a-s><a-eb>)</a-eb> -gt <a-o>$</a-o><a-pr>max_size</a-pr> ]]; <a-k>then</a-k>
-      <a-f>mv</a-f> <a-s>"</a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>"</a-s> <a-s>"</a-s><a-eb>${</a-eb><a-pr>log</a-pr><a-eb>}</a-eb><a-s>.</a-s><a-eb>$(</a-eb><a-f>date</a-f><a-eb> +%Y%m%d%H%M%S)</a-eb><a-s>.bak"</a-s>
-      <a-f>echo</a-f> <a-s>"Rotated: </a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>"</a-s>
+  <a-k>for</a-k> <a-pr>log</a-pr> <a-k>in</a-k> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>LOG_DIR</a-pr><a-s>&quot;</a-s>/*.log; <a-k>do</a-k>
+    <a-k>if</a-k> [[ <a-eb>$(</a-eb><a-f>stat</a-f><a-eb> </a-eb><a-co>-f%z</a-co><a-eb> </a-eb><a-s>&quot;</a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>&quot;</a-s><a-eb> </a-eb><a-n>2</a-n><a-o>&gt;</a-o><a-eb>/dev/null || </a-eb><a-f>stat</a-f><a-eb> </a-eb><a-co>-c%s</a-co><a-eb> </a-eb><a-s>&quot;</a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>&quot;</a-s><a-eb>)</a-eb> -gt <a-o>$</a-o><a-pr>max_size</a-pr> ]]; <a-k>then</a-k>
+      <a-f>mv</a-f> <a-s>&quot;</a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>&quot;</a-s> <a-s>&quot;</a-s><a-eb>${</a-eb><a-pr>log</a-pr><a-eb>}</a-eb><a-s>.</a-s><a-eb>$(</a-eb><a-f>date</a-f><a-eb> +%Y%m%d%H%M%S)</a-eb><a-s>.bak&quot;</a-s>
+      <a-f>echo</a-f> <a-s>&quot;Rotated: </a-s><a-o>$</a-o><a-pr>log</a-pr><a-s>&quot;</a-s>
     <a-k>fi</a-k>
   <a-k>done</a-k>
 }
 
 <a-f>rotate_logs</a-f>
-<a-f>echo</a-f> <a-s>"Done at </a-s><a-eb>$(</a-eb><a-f>date</a-f><a-eb>)</a-eb><a-s>"</a-s>
-</code></pre>
-<h3 id="css">CSS</h3>
-<pre><code class="language-css"><a-p>:</a-p><a-at>root</a-at> <a-p>{</a-p>
+<a-f>echo</a-f> <a-s>&quot;Done at </a-s><a-eb>$(</a-eb><a-f>date</a-f><a-eb>)</a-eb><a-s>&quot;</a-s></code></pre><h3 id="css"><a href="#css" style="margin-right: 10px">#</a>CSS</h3><pre><code class="language-css"><a-p>:</a-p><a-at>root</a-at> <a-p>{</a-p>
   <a-pr>--bg</a-pr><a-p>:</a-p> <a-p>#</a-p><a-s>ffffff</a-s><a-p>;</a-p>
   <a-pr>--fg</a-pr><a-p>:</a-p> <a-p>#</a-p><a-s>1a1a1a</a-s><a-p>;</a-p>
   <a-pr>--accent</a-pr><a-p>:</a-p> <a-p>#</a-p><a-s>0055ff</a-s><a-p>;</a-p>
@@ -253,49 +203,43 @@ readonly <a-pr>LOG_DIR</a-pr>=<a-s>"/var/log/myapp"</a-s>
   <a-pr>border-radius</a-pr><a-p>:</a-p> <a-n>8</a-n><a-t>px</a-t><a-p>;</a-p>
   <a-pr>padding</a-pr><a-p>:</a-p> <a-n>1.5</a-n><a-t>rem</a-t><a-p>;</a-p>
 
-  <a-tg>&#x26;</a-tg> <a-tg>h2</a-tg> <a-p>{</a-p>
+  <a-tg>&amp;</a-tg> <a-tg>h2</a-tg> <a-p>{</a-p>
     <a-pr>color</a-pr><a-p>:</a-p> <a-f>var</a-f><a-p>(</a-p><a-v>--accent</a-v><a-p>);</a-p>
     <a-pr>margin</a-pr><a-p>:</a-p> <a-n>0</a-n> <a-n>0</a-n> <a-n>0.5</a-n><a-t>rem</a-t><a-p>;</a-p>
   <a-p>}</a-p>
 
-  <a-tg>&#x26;</a-tg><a-p>:</a-p><a-at>hover</a-at> <a-p>{</a-p>
+  <a-tg>&amp;</a-tg><a-p>:</a-p><a-at>hover</a-at> <a-p>{</a-p>
     <a-pr>box-shadow</a-pr><a-p>:</a-p> <a-n>0</a-n> <a-n>4</a-n><a-t>px</a-t> <a-n>12</a-n><a-t>px</a-t> <a-f>rgb</a-f><a-p>(</a-p><a-n>0</a-n> <a-n>0</a-n> <a-n>0</a-n> <a-o>/</a-o> <a-n>0.1</a-n><a-p>);</a-p>
   <a-p>}</a-p>
-<a-p>}</a-p>
-</code></pre>
-<h3 id="json">JSON</h3>
-<pre><code class="language-json">{
-  <a-s>"name"</a-s>: <a-s>"my-project"</a-s>,
-  <a-s>"version"</a-s>: <a-s>"1.0.0"</a-s>,
-  <a-s>"dependencies"</a-s>: {
-    <a-s>"astro"</a-s>: <a-s>"^6.0.0"</a-s>,
-    <a-s>"hast-util-to-string"</a-s>: <a-s>"^3.0.1"</a-s>,
-    <a-s>"unist-util-visit"</a-s>: <a-s>"^5.1.0"</a-s>
+<a-p>}</a-p></code></pre><h3 id="json"><a href="#json" style="margin-right: 10px">#</a>JSON</h3><pre><code class="language-json">{
+  <a-s>&quot;name&quot;</a-s>: <a-s>&quot;my-project&quot;</a-s>,
+  <a-s>&quot;version&quot;</a-s>: <a-s>&quot;1.0.0&quot;</a-s>,
+  <a-s>&quot;dependencies&quot;</a-s>: {
+    <a-s>&quot;astro&quot;</a-s>: <a-s>&quot;^6.0.0&quot;</a-s>,
+    <a-s>&quot;hast-util-to-string&quot;</a-s>: <a-s>&quot;^3.0.1&quot;</a-s>,
+    <a-s>&quot;unist-util-visit&quot;</a-s>: <a-s>&quot;^5.1.0&quot;</a-s>
   },
-  <a-s>"scripts"</a-s>: {
-    <a-s>"dev"</a-s>: <a-s>"astro dev"</a-s>,
-    <a-s>"build"</a-s>: <a-s>"astro build"</a-s>
+  <a-s>&quot;scripts&quot;</a-s>: {
+    <a-s>&quot;dev&quot;</a-s>: <a-s>&quot;astro dev&quot;</a-s>,
+    <a-s>&quot;build&quot;</a-s>: <a-s>&quot;astro build&quot;</a-s>
   }
-}
-</code></pre>
-<h3 id="r">R</h3>
-<pre><code class="language-r"><a-f>library</a-f><a-p>(</a-p><a-v>ggplot2</a-v><a-p>)</a-p>
+}</code></pre><h3 id="r"><a href="#r" style="margin-right: 10px">#</a>R</h3><pre><code class="language-r"><a-f>library</a-f><a-p>(</a-p><a-v>ggplot2</a-v><a-p>)</a-p>
 
-<a-f>fibonacci</a-f> <a-o>&#x3C;-</a-o> <a-k>function</a-k><a-p>(</a-p><a-v>n</a-v><a-p>)</a-p> <a-p>{</a-p>
-  <a-k>if</a-k> <a-p>(</a-p><a-v>n</a-v> <a-o>&#x3C;=</a-o> <a-n>1</a-n><a-p>)</a-p> <a-k>return</a-k><a-p>(</a-p><a-v>n</a-v><a-p>)</a-p>
-  <a-v>a</a-v> <a-o>&#x3C;-</a-o> <a-n>0</a-n>
-  <a-v>b</a-v> <a-o>&#x3C;-</a-o> <a-n>1</a-n>
+<a-f>fibonacci</a-f> <a-o>&lt;-</a-o> <a-k>function</a-k><a-p>(</a-p><a-v>n</a-v><a-p>)</a-p> <a-p>{</a-p>
+  <a-k>if</a-k> <a-p>(</a-p><a-v>n</a-v> <a-o>&lt;=</a-o> <a-n>1</a-n><a-p>)</a-p> <a-k>return</a-k><a-p>(</a-p><a-v>n</a-v><a-p>)</a-p>
+  <a-v>a</a-v> <a-o>&lt;-</a-o> <a-n>0</a-n>
+  <a-v>b</a-v> <a-o>&lt;-</a-o> <a-n>1</a-n>
   <a-k>for</a-k> <a-p>(</a-p><a-v>i</a-v> <a-k>in</a-k> <a-n>2</a-n><a-o>:</a-o><a-v>n</a-v><a-p>)</a-p> <a-p>{</a-p>
-    <a-v>temp</a-v> <a-o>&#x3C;-</a-o> <a-v>b</a-v>
-    <a-v>b</a-v> <a-o>&#x3C;-</a-o> <a-v>a</a-v> <a-o>+</a-o> <a-v>b</a-v>
-    <a-v>a</a-v> <a-o>&#x3C;-</a-o> <a-v>temp</a-v>
+    <a-v>temp</a-v> <a-o>&lt;-</a-o> <a-v>b</a-v>
+    <a-v>b</a-v> <a-o>&lt;-</a-o> <a-v>a</a-v> <a-o>+</a-o> <a-v>b</a-v>
+    <a-v>a</a-v> <a-o>&lt;-</a-o> <a-v>temp</a-v>
   <a-p>}</a-p>
   <a-v>b</a-v>
 <a-p>}</a-p>
 
-<a-v>fibs</a-v> <a-o>&#x3C;-</a-o> <a-f>sapply</a-f><a-p>(</a-p><a-n>1</a-n><a-o>:</a-o><a-n>20</a-n><a-p>,</a-p> <a-v>fibonacci</a-v><a-p>)</a-p>
+<a-v>fibs</a-v> <a-o>&lt;-</a-o> <a-f>sapply</a-f><a-p>(</a-p><a-n>1</a-n><a-o>:</a-o><a-n>20</a-n><a-p>,</a-p> <a-v>fibonacci</a-v><a-p>)</a-p>
 
-<a-v>df</a-v> <a-o>&#x3C;-</a-o> <a-f>data.frame</a-f><a-p>(</a-p>
+<a-v>df</a-v> <a-o>&lt;-</a-o> <a-f>data.frame</a-f><a-p>(</a-p>
   <a-v>n</a-v> <a-o>=</a-o> <a-n>1</a-n><a-o>:</a-o><a-n>20</a-n><a-p>,</a-p>
   <a-v>value</a-v> <a-o>=</a-o> <a-v>fibs</a-v><a-p>,</a-p>
   <a-v>is_even</a-v> <a-o>=</a-o> <a-v>fibs</a-v> <a-o>%%</a-o> <a-n>2</a-n> <a-o>==</a-o> <a-n>0</a-n>
@@ -305,37 +249,16 @@ readonly <a-pr>LOG_DIR</a-pr>=<a-s>"/var/log/myapp"</a-s>
   <a-f>geom_point</a-f><a-p>(</a-p><a-v>size</a-v> <a-o>=</a-o> <a-n>3</a-n><a-p>)</a-p> <a-o>+</a-o>
   <a-f>geom_line</a-f><a-p>(</a-p><a-v>alpha</a-v> <a-o>=</a-o> <a-n>0.5</a-n><a-p>)</a-p> <a-o>+</a-o>
   <a-f>scale_y_log10</a-f><a-p>()</a-p> <a-o>+</a-o>
-  <a-f>labs</a-f><a-p>(</a-p><a-v>title</a-v> <a-o>=</a-o> <a-s>"Fibonacci Sequence"</a-s><a-p>,</a-p> <a-v>x</a-v> <a-o>=</a-o> <a-s>"n"</a-s><a-p>,</a-p> <a-v>y</a-v> <a-o>=</a-o> <a-s>"F(n)"</a-s><a-p>)</a-p> <a-o>+</a-o>
-  <a-f>theme_minimal</a-f><a-p>()</a-p>
-</code></pre>
-<h3 id="toml">TOML</h3>
-<pre><code class="language-toml"><a-p>[</a-p><a-pr>package</a-pr><a-p>]</a-p>
-<a-pr>name</a-pr> <a-o>=</a-o> <a-s>"arborium-cli"</a-s>
-<a-pr>version</a-pr> <a-o>=</a-o> <a-s>"0.1.0"</a-s>
-<a-pr>edition</a-pr> <a-o>=</a-o> <a-s>"2021"</a-s>
+  <a-f>labs</a-f><a-p>(</a-p><a-v>title</a-v> <a-o>=</a-o> <a-s>&quot;Fibonacci Sequence&quot;</a-s><a-p>,</a-p> <a-v>x</a-v> <a-o>=</a-o> <a-s>&quot;n&quot;</a-s><a-p>,</a-p> <a-v>y</a-v> <a-o>=</a-o> <a-s>&quot;F(n)&quot;</a-s><a-p>)</a-p> <a-o>+</a-o>
+  <a-f>theme_minimal</a-f><a-p>()</a-p></code></pre><h3 id="toml"><a href="#toml" style="margin-right: 10px">#</a>TOML</h3><pre><code class="language-toml"><a-p>[</a-p><a-pr>package</a-pr><a-p>]</a-p>
+<a-pr>name</a-pr> <a-o>=</a-o> <a-s>&quot;arborium-cli&quot;</a-s>
+<a-pr>version</a-pr> <a-o>=</a-o> <a-s>&quot;0.1.0&quot;</a-s>
+<a-pr>edition</a-pr> <a-o>=</a-o> <a-s>&quot;2021&quot;</a-s>
 
 <a-p>[</a-p><a-pr>dependencies</a-pr><a-p>]</a-p>
-<a-pr>arborium</a-pr> <a-o>=</a-o> <a-p>{</a-p> <a-pr>version</a-pr> <a-o>=</a-o> <a-s>"2.12"</a-s><a-p>,</a-p> <a-pr>features</a-pr> <a-o>=</a-o> <a-p>[</a-p><a-s>"cli"</a-s><a-p>]</a-p> <a-p>}</a-p>
-<a-pr>clap</a-pr> <a-o>=</a-o> <a-p>{</a-p> <a-pr>version</a-pr> <a-o>=</a-o> <a-s>"4"</a-s><a-p>,</a-p> <a-pr>features</a-pr> <a-o>=</a-o> <a-p>[</a-p><a-s>"derive"</a-s><a-p>]</a-p> <a-p>}</a-p>
+<a-pr>arborium</a-pr> <a-o>=</a-o> <a-p>{</a-p> <a-pr>version</a-pr> <a-o>=</a-o> <a-s>&quot;2.12&quot;</a-s><a-p>,</a-p> <a-pr>features</a-pr> <a-o>=</a-o> <a-p>[</a-p><a-s>&quot;cli&quot;</a-s><a-p>]</a-p> <a-p>}</a-p>
+<a-pr>clap</a-pr> <a-o>=</a-o> <a-p>{</a-p> <a-pr>version</a-pr> <a-o>=</a-o> <a-s>&quot;4&quot;</a-s><a-p>,</a-p> <a-pr>features</a-pr> <a-o>=</a-o> <a-p>[</a-p><a-s>&quot;derive&quot;</a-s><a-p>]</a-p> <a-p>}</a-p>
 
 <a-p>[[</a-p><a-pr>bin</a-pr><a-p>]]</a-p>
-<a-pr>name</a-pr> <a-o>=</a-o> <a-s>"arborium"</a-s>
-<a-pr>path</a-pr> <a-o>=</a-o> <a-s>"src/main.rs"</a-s>
-</code></pre>
-<h2 id="conclusion">Conclusion</h2>
-<p>I thought this might help users who google “tree sitter blog syntax
-highlighting” and variations like this to have a potential solution</p>
-<h3 id="footnote-1">Footnote 1</h3>
-<p>Why does @arborium/arborium not work outside the browser? Or, why does
-@arborium/arborium require <code>window</code> and thus not work well in pure node.js
-environments?</p>
-<p>Claude code generated…reasoning…</p>
-<ul>
-<li>The npm package uses <code>window.arboriumHost</code> (in <code>loader.ts:278</code>) as a bridge
-for the Rust/WASM host to call back into JavaScript for grammar loading and
-parsing.</li>
-<li>The WASM host is compiled via <code>wasm-bindgen</code> expecting <code>window</code>, and grammars
-are fetched from a CDN at runtime, making it browser-only.</li>
-</ul>
-<h2 id="footnote-2">Footnote 2</h2>
-<p>See also <a href="https://en.wikipedia.org/wiki/Tree_sitting">https://en.wikipedia.org/wiki/Tree_sitting</a></p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style" data-astro-cid-ddhozxeg><a class="footer-link" href="/" data-astro-cid-ddhozxeg>Home</a><a class="footer-link" href="/archive" data-astro-cid-ddhozxeg>Blog archive</a><a class="footer-link" href="https://github.com/cmdcolin/" data-astro-cid-ddhozxeg>Github</a><a class="footer-link" href="/projects" data-astro-cid-ddhozxeg>Projects</a><a class="footer-link" href="/about" data-astro-cid-ddhozxeg>About</a></footer></body></html>
+<a-pr>name</a-pr> <a-o>=</a-o> <a-s>&quot;arborium&quot;</a-s>
+<a-pr>path</a-pr> <a-o>=</a-o> <a-s>&quot;src/main.rs&quot;</a-s></code></pre><h2 id="conclusion"><a href="#conclusion" style="margin-right: 10px">#</a>Conclusion</h2><p>I thought this might help users who google "tree sitter blog syntax highlighting" and variations like this to have a potential solution</p><h3 id="footnote-1"><a href="#footnote-1" style="margin-right: 10px">#</a>Footnote 1</h3><p>Why does @arborium/arborium not work outside the browser? Or, why does @arborium/arborium require <code>window</code> and thus not work well in pure node.js environments?</p><p>Claude code generated...reasoning...</p><ul><li>The npm package uses <code>window.arboriumHost</code> (in <code>loader.ts:278</code>) as a bridge for the Rust/WASM host to call back into JavaScript for grammar loading and parsing. </li><li>The WASM host is compiled via <code>wasm-bindgen</code> expecting <code>window</code>, and grammars are fetched from a CDN at runtime, making it browser-only. </li></ul><h2 id="footnote-2"><a href="#footnote-2" style="margin-right: 10px">#</a>Footnote 2</h2><p>See also <a href="https://en.wikipedia.org/wiki/Tree_sitting">https://en.wikipedia.org/wiki/Tree_sitting</a></p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>

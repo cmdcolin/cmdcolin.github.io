@@ -1,29 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="description" content="Making a static site blog with the Next.js 'app' directory"><meta name="viewport" content="width=device-width"><link rel="icon" type="image/x-icon" href="/favicon.ico"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="/rss.xml"><meta name="generator" content="Astro v7.4.5"><title>Making a static site blog with the Next.js &#39;app&#39; directory</title><style>.container[data-astro-cid-vobai22x]{max-width:800px;margin:0 auto;padding:0 1rem}article[data-astro-cid-p5wnqomb]{max-width:100%}.post-content[data-astro-cid-p5wnqomb]{margin:2rem 0;line-height:1.6}
-</style><link rel="stylesheet" href="/_astro/Layout.BSA--c2y.css"></head><body><div><a href="/">Misc scribbles</a></div><div class="container" data-astro-cid-vobai22x><article data-astro-cid-p5wnqomb><div data-astro-cid-p5wnqomb><h1 data-astro-cid-p5wnqomb>Making a static site blog with the Next.js &#39;app&#39; directory</h1><h4 data-astro-cid-p5wnqomb>2023-04-08</h4></div><div class="post-content" data-astro-cid-p5wnqomb><p>I just converted my blog to use the Next.js ‘app’ directory, and thought I’d
-show how you can make your own static site with it. Static export of the Next.js
-‘app’ directory was added in version 13.3
-<a href="https://nextjs.org/blog/next-13-3#static-export-for-app-router">https://nextjs.org/blog/next-13-3#static-export-for-app-router</a></p>
-<p>Update 2025: converted the blog to use astro. The next.js rollercoaster was fun
-while it lasted</p>
-<h2 id="tldr">TL;DR</h2>
-<p>See here</p>
-<p><a href="https://github.com/cmdcolin/nextjs-appdir-blog">https://github.com/cmdcolin/nextjs-appdir-blog</a></p>
-<p>If you take nothing else away from this article, let it be that</p>
-<ul>
-<li>
-<p>The ‘app’ dir, with react server components, can be used to create static
-websites</p>
-</li>
-<li>
-<p>That react server components (RSC) can be “async function components” whereas
-this does not exist on the client side. It’s quite interesting</p>
-</li>
-</ul>
-<p>The exact step-by-step here is probably unnecessary but just trying to show the
-raw basics</p>
-<h2 id="step-1-run-create-next-app">Step 1. Run create-next-app</h2>
-<p>I accepted all defaults but added “YES” to the use experimental app directory</p>
-<pre><code class="language-bash">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/x-icon" href="/favicon.ico"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Making a static site blog with the Next.js 'app' directory</title><meta name="description" content="I just converted my blog to use the Next.js 'app' directory, and thought I'd show how you can make your own static site with it. Static export of the Next.js 'app' directory was added in version 13.3..."><meta name="author" content="Colin"><link rel="canonical" href="https://cmdcolin.github.io/posts/2023-04-08-nextjs-appdir-blog"><meta property="og:type" content="article"><meta property="og:title" content="Making a static site blog with the Next.js 'app' directory"><meta property="og:description" content="I just converted my blog to use the Next.js 'app' directory, and thought I'd show how you can make your own static site with it. Static export of the Next.js 'app' directory was added in version 13.3..."><meta property="og:url" content="https://cmdcolin.github.io/posts/2023-04-08-nextjs-appdir-blog"><meta property="og:site_name" content="Colin Diesh"><meta name="twitter:card" content="summary"><meta property="article:published_time" content="2023-04-08T00:00:00+00:00"><link rel="alternate" type="application/rss+xml" title="Colin Diesh" href="https://cmdcolin.github.io/rss.xml"><style>:root{--arb-bg:#ffffff;--arb-fg:#1f2328;--arb-at:#0550ae;--arb-co:#0550ae;--arb-cb:#0550ae;--arb-fb:#8250df;--arb-f:#8250df;--arb-fm:#8250df;--arb-k:#cf222e;--arb-kc:#cf222e;--arb-ko:#cf222e;--arb-kd:#cf222e;--arb-ke:#cf222e;--arb-kf:#cf222e;--arb-ki:#cf222e;--arb-kp:#cf222e;--arb-kr:#cf222e;--arb-kt:#cf222e;--arb-ky:#cf222e;--arb-o:#cf222e;--arb-pr:#0550ae;--arb-p:#1f2328;--arb-pb:#1f2328;--arb-pd:#1f2328;--arb-ps:#0550ae;--arb-s:#0a3069;--arb-ss:#cf222e;--arb-tg:#116329;--arb-td:#116329;--arb-te:#116329;--arb-t:#953800;--arb-tb:#953800;--arb-tq:#953800;--arb-v:#1f2328;--arb-vb:#953800;--arb-vp:#953800;--arb-c:#6e7781;--arb-cd:#6e7781;--arb-m:#0550ae;--arb-l:#8250df;--arb-n:#0550ae;--arb-tl:#1f2328;--arb-tu:#0969da;--arb-tr:#8250df;--arb-se:#0550ae;--arb-tt:#8250df;--arb-sp:#1f2328;--arb-in:#cf222e;--arb-sc:#cf222e;--arb-rp:#cf222e;--arb-cn:#cf222e;--arb-ex:#cf222e;--arb-pp:#cf222e;--arb-ch:#0a3069;--arb-cs:#0a3069;--arb-vm:#1f2328;--arb-fd:#8250df;--arb-tf:#953800;--arb-fc:#8250df;--arb-km:#cf222e;--arb-dr:#cf222e;--arb-rx:#0a3069}@media (prefers-color-scheme:dark){:root{--arb-bg:#0d1117;--arb-fg:#e6edf3;--arb-at:#79c0ff;--arb-co:#79c0ff;--arb-cb:#79c0ff;--arb-fb:#d2a8ff;--arb-f:#d2a8ff;--arb-fm:#d2a8ff;--arb-k:#ff7b72;--arb-kc:#ff7b72;--arb-ko:#ff7b72;--arb-kd:#ff7b72;--arb-ke:#ff7b72;--arb-kf:#ff7b72;--arb-ki:#ff7b72;--arb-kp:#ff7b72;--arb-kr:#ff7b72;--arb-kt:#ff7b72;--arb-ky:#ff7b72;--arb-o:#ff7b72;--arb-pr:#79c0ff;--arb-p:#e6edf3;--arb-pb:#e6edf3;--arb-pd:#e6edf3;--arb-ps:#79c0ff;--arb-s:#a5d6ff;--arb-ss:#ff7b72;--arb-tg:#7ee787;--arb-td:#7ee787;--arb-te:#7ee787;--arb-t:#ffa657;--arb-tb:#ffa657;--arb-tq:#ffa657;--arb-v:#e6edf3;--arb-vb:#ffa657;--arb-vp:#ffa657;--arb-c:#8b949e;--arb-cd:#8b949e;--arb-m:#79c0ff;--arb-l:#d2a8ff;--arb-n:#79c0ff;--arb-tl:#e6edf3;--arb-tu:#58a6ff;--arb-tr:#d2a8ff;--arb-se:#79c0ff;--arb-tt:#d2a8ff;--arb-sp:#e6edf3;--arb-in:#ff7b72;--arb-sc:#ff7b72;--arb-rp:#ff7b72;--arb-cn:#ff7b72;--arb-ex:#ff7b72;--arb-pp:#ff7b72;--arb-ch:#a5d6ff;--arb-cs:#a5d6ff;--arb-vm:#e6edf3;--arb-fd:#d2a8ff;--arb-tf:#ffa657;--arb-fc:#d2a8ff;--arb-km:#ff7b72;--arb-dr:#ff7b72;--arb-rx:#a5d6ff}}pre:has(>code){background:var(--arb-bg);color:var(--arb-fg);padding:1em;border-radius:6px;overflow-x:auto}a-at{color:var(--arb-at)}a-co{color:var(--arb-co)}a-cb{color:var(--arb-cb)}a-fb{color:var(--arb-fb)}a-f{color:var(--arb-f)}a-fm{color:var(--arb-fm)}a-k{color:var(--arb-k)}a-kc{color:var(--arb-kc)}a-ko{color:var(--arb-ko)}a-kd{color:var(--arb-kd)}a-ke{color:var(--arb-ke)}a-kf{color:var(--arb-kf)}a-ki{color:var(--arb-ki)}a-kp{color:var(--arb-kp)}a-kr{color:var(--arb-kr)}a-kt{color:var(--arb-kt)}a-ky{color:var(--arb-ky)}a-o{color:var(--arb-o)}a-pr{color:var(--arb-pr)}a-p{color:var(--arb-p)}a-pb{color:var(--arb-pb)}a-pd{color:var(--arb-pd)}a-ps{color:var(--arb-ps)}a-s{color:var(--arb-s)}a-ss{color:var(--arb-ss)}a-tg{color:var(--arb-tg)}a-td{color:var(--arb-td)}a-te{color:var(--arb-te)}a-t{color:var(--arb-t)}a-tb{color:var(--arb-tb)}a-tq{color:var(--arb-tq)}a-v{color:var(--arb-v)}a-vb{color:var(--arb-vb)}a-vp{color:var(--arb-vp)}a-c{color:var(--arb-c)}a-cd{color:var(--arb-cd)}a-m{color:var(--arb-m)}a-l{color:var(--arb-l)}a-n{color:var(--arb-n)}a-tl{color:var(--arb-tl)}a-em{font-style:italic}a-st{font-weight:bold}a-tu{color:var(--arb-tu);text-decoration:underline}a-tr{color:var(--arb-tr)}a-se{color:var(--arb-se)}a-tt{color:var(--arb-tt);font-weight:bold}a-tx{text-decoration:line-through}a-sp{color:var(--arb-sp)}a-in{color:var(--arb-in)}a-sc{color:var(--arb-sc)}a-rp{color:var(--arb-rp)}a-cn{color:var(--arb-cn)}a-ex{color:var(--arb-ex)}a-pp{color:var(--arb-pp)}a-ch{color:var(--arb-ch)}a-cs{color:var(--arb-cs)}a-vm{color:var(--arb-vm)}a-fd{color:var(--arb-fd)}a-tf{color:var(--arb-tf)}a-fc{color:var(--arb-fc)}a-km{color:var(--arb-km)}a-dr{color:var(--arb-dr)}a-rx{color:var(--arb-rx)}body{font-family:'Helvetica','Arial',sans-serif;background-color:Canvas;color:CanvasText;color-scheme:light dark;overflow-wrap:break-word}img{max-width:100%}pre{max-width:100%;overflow:auto;padding:10px;border-radius:5px}li+li{margin-top:10px}.container{max-width:800px;margin:0 auto;padding:0 1rem}.footer-style{margin-top:4rem}.footer-link{margin:0.5rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:0.5rem}@media (prefers-color-scheme:dark){th,td{border-color:#555}}</style></head><body><div><a href="/">Misc scribbles</a></div><div class="container"><article><h1>Making a static site blog with the Next.js 'app' directory</h1><h4>2023-04-08</h4><div><p>I just converted my blog to use the Next.js 'app' directory, and thought I'd show how you can make your own static site with it. Static export of the Next.js 'app' directory was added in version 13.3 <a href="https://nextjs.org/blog/next-13-3#static-export-for-app-router">https://nextjs.org/blog/next-13-3#static-export-for-app-router</a></p><p>Update 2025: converted the blog to use astro. The next.js rollercoaster was fun while it lasted</p><h2 id="tldr"><a href="#tldr" style="margin-right: 10px">#</a>TL;DR</h2><p>See here</p><p><a href="https://github.com/cmdcolin/nextjs-appdir-blog">https://github.com/cmdcolin/nextjs-appdir-blog</a></p><p>If you take nothing else away from this article, let it be that</p><ul><li><p>The 'app' dir, with react server components, can be used to create static websites</p></li><li><p>That react server components (RSC) can be "async function components" whereas this does not exist on the client side. It's quite interesting</p></li></ul><p>The exact step-by-step here is probably unnecessary but just trying to show the raw basics</p><h2 id="step-1-run-create-next-app"><a href="#step-1-run-create-next-app" style="margin-right: 10px">#</a>Step 1. Run create-next-app</h2><p>I accepted all defaults but added "YES" to the use experimental app directory</p><pre><code class="language-bash">
 <a-o>$</a-o><a-f> </a-f><a-pr>npx</a-pr> create-next-app myblog
 <a-f>✔</a-f> Would you like to use TypeScript with this project? … No / YES
 <a-f>✔</a-f> Would you like to use ESLint with this project? … No / YES
@@ -46,27 +21,14 @@ raw basics</p>
 <a-co>-</a-co> @types/node
 <a-co>-</a-co> @types/react-dom
 <a-co>-</a-co> eslint
-<a-co>-</a-co> eslint-config-next
-</code></pre>
-<h2 id="step-2-edit-nextconfigjs">Step 2. Edit next.config.js</h2>
-<p>Add ‘output’: ‘export’ to the next.config.js file</p>
-<pre><code class="language-typescript"><a-c>/** @type {import('next').NextConfig} */</a-c>
+<a-co>-</a-co> eslint-config-next</code></pre><h2 id="step-2-edit-nextconfigjs"><a href="#step-2-edit-nextconfigjs" style="margin-right: 10px">#</a>Step 2. Edit next.config.js</h2><p>Add 'output': 'export' to the next.config.js file</p><pre><code class="language-typescript"><a-c>/** @type {import(&#39;next&#39;).NextConfig} */</a-c>
 <a-k>const</a-k> <a-v>nextConfig</a-v> <a-o>=</a-o> <a-p>{</a-p>
-  <a-pr>output</a-pr>: <a-s>'export'</a-s><a-p>,</a-p>
+  <a-pr>output</a-pr>: <a-s>&#39;export&#39;</a-s><a-p>,</a-p>
 <a-p>}</a-p>
 
-<a-v>module</a-v><a-p>.</a-p><a-pr>exports</a-pr> <a-o>=</a-o> <a-v>nextConfig</a-v>
-</code></pre>
-<h2 id="step-3-create-the-page-that-will-display-your-posts">Step 3. Create the page that will display your posts</h2>
-<p>Create a new directory like this on the command line, yes there are square
-brackets in the directory name</p>
-<pre><code class="language-bash"><a-f>mkdir</a-f> <a-co>-p</a-co> app/posts/\[id\]/
-</code></pre>
-<p>Then make a file page.tsx in there so it is ‘app/posts/[id]/page.tsx’</p>
-<p>Then on this page, fill in with this</p>
-<pre><code class="language-tsx"><a-k>import</a-k> <a-p>{</a-p> <a-v>getPostById</a-v><a-p>,</a-p> <a-v>getAllPosts</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>'@/lib/api'</a-s>
+<a-v>module</a-v><a-p>.</a-p><a-pr>exports</a-pr> <a-o>=</a-o> <a-v>nextConfig</a-v></code></pre><h2 id="step-3-create-the-page-that-will-display-your-posts"><a href="#step-3-create-the-page-that-will-display-your-posts" style="margin-right: 10px">#</a>Step 3. Create the page that will display your posts</h2><p>Create a new directory like this on the command line, yes there are square brackets in the directory name</p><pre><code class="language-bash"><a-f>mkdir</a-f> <a-co>-p</a-co> app/posts/\[id\]/</code></pre><p>Then make a file page.tsx in there so it is 'app/posts/[id]/page.tsx'</p><p>Then on this page, fill in with this</p><pre><code class="language-tsx"><a-k>import</a-k> <a-p>{</a-p> <a-v>getPostById</a-v><a-p>,</a-p> <a-v>getAllPosts</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>&#39;@/lib/api&#39;</a-s>
 
-<a-c>// Generate the post, note that this is a "react server component"! it is</a-c>
+<a-c>// Generate the post, note that this is a &quot;react server component&quot;! it is</a-c>
 <a-c>// allowed to be async</a-c>
 <a-k>export</a-k> <a-k>default</a-k> <a-k>async</a-k> <a-k>function</a-k> <a-t>Post</a-t><a-p>({</a-p>
   <a-pr>params</a-pr>: <a-p>{</a-p> id <a-p>},</a-p>
@@ -75,11 +37,11 @@ brackets in the directory name</p>
 <a-p>})</a-p> <a-p>{</a-p>
   <a-k>const</a-k> <a-p>{</a-p> html<a-p>,</a-p> title<a-p>,</a-p> date <a-p>}</a-p> <a-o>=</a-o> <a-k>await</a-k> <a-f>getPostById</a-f><a-p>(</a-p><a-v>id</a-v><a-p>)</a-p>
   <a-k>return</a-k> <a-p>(</a-p>
-    <a-p>&#x3C;</a-p><a-tg>article</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>h1</a-tg><a-p>>{</a-p><a-v>title</a-v><a-p>}&#x3C;/</a-p><a-tg>h1</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>h4</a-tg><a-p>>{</a-p><a-v>date</a-v><a-p>}&#x3C;/</a-p><a-tg>h4</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>div</a-tg> <a-at>dangerouslySetInnerHTML</a-at><a-o>=</a-o><a-p>{{</a-p> <a-pr>__html</a-pr>: <a-v>html</a-v> <a-p>}}</a-p> <a-p>/></a-p>
-    <a-p>&#x3C;/</a-p><a-tg>article</a-tg><a-p>></a-p>
+    <a-p>&lt;</a-p><a-tg>article</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>h1</a-tg><a-p>&gt;{</a-p><a-v>title</a-v><a-p>}&lt;/</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>h4</a-tg><a-p>&gt;{</a-p><a-v>date</a-v><a-p>}&lt;/</a-p><a-tg>h4</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>div</a-tg> <a-at>dangerouslySetInnerHTML</a-at><a-o>=</a-o><a-p>{{</a-p> <a-pr>__html</a-pr>: <a-v>html</a-v> <a-p>}}</a-p> <a-p>/&gt;</a-p>
+    <a-p>&lt;/</a-p><a-tg>article</a-tg><a-p>&gt;</a-p>
   <a-p>)</a-p>
 <a-p>}</a-p>
 
@@ -88,7 +50,7 @@ brackets in the directory name</p>
 <a-k>export</a-k> <a-k>async</a-k> <a-k>function</a-k> <a-f>generateStaticParams</a-f><a-p>()</a-p> <a-p>{</a-p>
   <a-k>const</a-k> <a-v>posts</a-v> <a-o>=</a-o> <a-k>await</a-k> <a-f>getAllPosts</a-f><a-p>()</a-p>
 
-  <a-k>return</a-k> <a-v>posts</a-v><a-p>.</a-p><a-f>map</a-f><a-p>(</a-p><a-v>post</a-v> <a-o>=></a-o> <a-p>({</a-p>
+  <a-k>return</a-k> <a-v>posts</a-v><a-p>.</a-p><a-f>map</a-f><a-p>(</a-p><a-v>post</a-v> <a-o>=&gt;</a-o> <a-p>({</a-p>
     <a-pr>id</a-pr>: <a-v>post</a-v><a-p>.</a-p><a-pr>id</a-pr><a-p>,</a-p>
   <a-p>}))</a-p>
 <a-p>}</a-p>
@@ -105,31 +67,20 @@ brackets in the directory name</p>
   <a-k>return</a-k> <a-p>{</a-p>
     title<a-p>,</a-p>
   <a-p>}</a-p>
-<a-p>}</a-p>
-</code></pre>
-<h2 id="step-4-fix-the-cart-being-ahead-of-the-horse-parse-the-markdown-blogposts">Step 4. Fix the cart being ahead of the horse: parse the markdown blogposts</h2>
-<p>In the last post, I use functions “getAllPosts” and “getPostById”, these are
-functions that I define that parse my markdown blog posts.</p>
-<p>So let’s make those functions. The code below performs markdown parsing manually
-using unified/remark/rehype and allows github flavored markdown. See Footnote 1
-for more info. So first install these</p>
-<pre><code class="language-bash"><a-f>npm</a-f> install gray-matter unified remark-gfm remark-parse remark-rehype rehype-stringify rehype-autolink-headings rehype-slug @leafac/rehype-shiki shiki
-</code></pre>
-<p>And then, add this code</p>
-<pre><code class="language-typescript"><a-c>// lib/api.ts</a-c>
-<a-k>import</a-k> <a-v>fs</a-v> <a-k>from</a-k> <a-s>'fs'</a-s>
-<a-k>import</a-k> <a-v>matter</a-v> <a-k>from</a-k> <a-s>'gray-matter'</a-s>
-<a-k>import</a-k> <a-v>path</a-v> <a-k>from</a-k> <a-s>'path'</a-s>
-<a-k>import</a-k> <a-p>{</a-p> <a-v>unified</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>'unified'</a-s>
-<a-k>import</a-k> <a-v>remarkGfm</a-v> <a-k>from</a-k> <a-s>'remark-gfm'</a-s>
-<a-k>import</a-k> <a-v>rehypeSlug</a-v> <a-k>from</a-k> <a-s>'rehype-slug'</a-s>
-<a-k>import</a-k> <a-v>rehypeAutolinkHeadings</a-v> <a-k>from</a-k> <a-s>'rehype-autolink-headings'</a-s>
-<a-k>import</a-k> <a-v>remarkParse</a-v> <a-k>from</a-k> <a-s>'remark-parse'</a-s>
-<a-k>import</a-k> <a-v>remarkRehype</a-v> <a-k>from</a-k> <a-s>'remark-rehype'</a-s>
-<a-k>import</a-k> <a-v>rehypeStringify</a-v> <a-k>from</a-k> <a-s>'rehype-stringify'</a-s>
-<a-k>import</a-k> <a-v>rehypePrettyCode</a-v> <a-k>from</a-k> <a-s>'rehype-pretty-code'</a-s>
+<a-p>}</a-p></code></pre><h2 id="step-4-fix-the-cart-being-ahead-of-the-horse-parse-the-markdown-blogposts"><a href="#step-4-fix-the-cart-being-ahead-of-the-horse-parse-the-markdown-blogposts" style="margin-right: 10px">#</a>Step 4. Fix the cart being ahead of the horse: parse the markdown blogposts</h2><p>In the last post, I use functions "getAllPosts" and "getPostById", these are functions that I define that parse my markdown blog posts.</p><p>So let's make those functions. The code below performs markdown parsing manually using unified/remark/rehype and allows github flavored markdown. See Footnote 1 for more info. So first install these</p><pre><code class="language-bash"><a-f>npm</a-f> install gray-matter unified remark-gfm remark-parse remark-rehype rehype-stringify rehype-autolink-headings rehype-slug @leafac/rehype-shiki shiki</code></pre><p>And then, add this code</p><pre><code class="language-typescript"><a-c>// lib/api.ts</a-c>
+<a-k>import</a-k> <a-v>fs</a-v> <a-k>from</a-k> <a-s>&#39;fs&#39;</a-s>
+<a-k>import</a-k> <a-v>matter</a-v> <a-k>from</a-k> <a-s>&#39;gray-matter&#39;</a-s>
+<a-k>import</a-k> <a-v>path</a-v> <a-k>from</a-k> <a-s>&#39;path&#39;</a-s>
+<a-k>import</a-k> <a-p>{</a-p> <a-v>unified</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>&#39;unified&#39;</a-s>
+<a-k>import</a-k> <a-v>remarkGfm</a-v> <a-k>from</a-k> <a-s>&#39;remark-gfm&#39;</a-s>
+<a-k>import</a-k> <a-v>rehypeSlug</a-v> <a-k>from</a-k> <a-s>&#39;rehype-slug&#39;</a-s>
+<a-k>import</a-k> <a-v>rehypeAutolinkHeadings</a-v> <a-k>from</a-k> <a-s>&#39;rehype-autolink-headings&#39;</a-s>
+<a-k>import</a-k> <a-v>remarkParse</a-v> <a-k>from</a-k> <a-s>&#39;remark-parse&#39;</a-s>
+<a-k>import</a-k> <a-v>remarkRehype</a-v> <a-k>from</a-k> <a-s>&#39;remark-rehype&#39;</a-s>
+<a-k>import</a-k> <a-v>rehypeStringify</a-v> <a-k>from</a-k> <a-s>&#39;rehype-stringify&#39;</a-s>
+<a-k>import</a-k> <a-v>rehypePrettyCode</a-v> <a-k>from</a-k> <a-s>&#39;rehype-pretty-code&#39;</a-s>
 
-<a-k>const</a-k> <a-v>postsDirectory</a-v> <a-o>=</a-o> <a-v>path</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-v>process</a-v><a-p>.</a-p><a-f>cwd</a-f><a-p>(),</a-p> <a-s>'_posts'</a-s><a-p>)</a-p>
+<a-k>const</a-k> <a-v>postsDirectory</a-v> <a-o>=</a-o> <a-v>path</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-v>process</a-v><a-p>.</a-p><a-f>cwd</a-f><a-p>(),</a-p> <a-s>&#39;_posts&#39;</a-s><a-p>)</a-p>
 
 <a-k>function</a-k> <a-f>getPostFiles</a-f><a-p>()</a-p> <a-p>{</a-p>
   <a-k>return</a-k> <a-v>fs</a-v><a-p>.</a-p><a-f>readdirSync</a-f><a-p>(</a-p><a-v>postsDirectory</a-v><a-p>)</a-p>
@@ -141,20 +92,20 @@ for more info. So first install these</p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>remarkRehype</a-v><a-p>)</a-p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>remarkGfm</a-v><a-p>)</a-p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>rehypePrettyCode</a-v><a-p>,</a-p> <a-p>{</a-p>
-      <a-pr>theme</a-pr>: <a-s>'one-dark-pro'</a-s><a-p>,</a-p>
+      <a-pr>theme</a-pr>: <a-s>&#39;one-dark-pro&#39;</a-s><a-p>,</a-p>
     <a-p>})</a-p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>rehypeStringify</a-v><a-p>)</a-p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>rehypeStringify</a-v><a-p>)</a-p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>rehypeSlug</a-v><a-p>)</a-p>
     <a-p>.</a-p><a-f>use</a-f><a-p>(</a-p><a-v>rehypeAutolinkHeadings</a-v><a-p>,</a-p> <a-p>{</a-p>
-      <a-f>content</a-f>: <a-v>arg</a-v> <a-o>=></a-o> <a-p>({</a-p>
-        <a-pr>type</a-pr>: <a-s>'element'</a-s><a-p>,</a-p>
-        <a-pr>tagName</a-pr>: <a-s>'a'</a-s><a-p>,</a-p>
+      <a-f>content</a-f>: <a-v>arg</a-v> <a-o>=&gt;</a-o> <a-p>({</a-p>
+        <a-pr>type</a-pr>: <a-s>&#39;element&#39;</a-s><a-p>,</a-p>
+        <a-pr>tagName</a-pr>: <a-s>&#39;a&#39;</a-s><a-p>,</a-p>
         <a-pr>properties</a-pr>: <a-p>{</a-p>
           <a-pr>href</a-pr>: <a-s>`#</a-s><a-p>${</a-p><a-t>String</a-t><a-p>(</a-p><a-v>arg</a-v><a-p>.</a-p><a-pr>properties</a-pr><a-p>?.</a-p><a-pr>id</a-pr><a-p>)}</a-p><a-s>`</a-s><a-p>,</a-p>
-          <a-pr>style</a-pr>: <a-s>'margin-right: 10px'</a-s><a-p>,</a-p>
+          <a-pr>style</a-pr>: <a-s>&#39;margin-right: 10px&#39;</a-s><a-p>,</a-p>
         <a-p>},</a-p>
-        <a-pr>children</a-pr>: <a-p>[{</a-p> <a-pr>type</a-pr>: <a-s>'text'</a-s><a-p>,</a-p> <a-pr>value</a-pr>: <a-s>'#'</a-s> <a-p>}],</a-p>
+        <a-pr>children</a-pr>: <a-p>[{</a-p> <a-pr>type</a-pr>: <a-s>&#39;text&#39;</a-s><a-p>,</a-p> <a-pr>value</a-pr>: <a-s>&#39;#&#39;</a-s> <a-p>}],</a-p>
       <a-p>}),</a-p>
     <a-p>})</a-p>
 <a-p>}</a-p>
@@ -163,9 +114,9 @@ for more info. So first install these</p>
 <a-k>const</a-k> <a-v>parser</a-v> <a-o>=</a-o> <a-f>getParser</a-f><a-p>()</a-p>
 
 <a-k>export</a-k> <a-k>async</a-k> <a-k>function</a-k> <a-f>getPostById</a-f><a-p>(</a-p><a-v>id</a-v>: <a-t>string</a-t><a-p>)</a-p> <a-p>{</a-p>
-  <a-k>const</a-k> <a-v>realId</a-v> <a-o>=</a-o> <a-v>id</a-v><a-p>.</a-p><a-f>replace</a-f><a-p>(</a-p><a-o>/</a-o><a-s>\.md$</a-s><a-o>/</a-o><a-p>,</a-p> <a-s>''</a-s><a-p>)</a-p>
+  <a-k>const</a-k> <a-v>realId</a-v> <a-o>=</a-o> <a-v>id</a-v><a-p>.</a-p><a-f>replace</a-f><a-p>(</a-p><a-o>/</a-o><a-s>\.md$</a-s><a-o>/</a-o><a-p>,</a-p> <a-s>&#39;&#39;</a-s><a-p>)</a-p>
   <a-k>const</a-k> <a-v>fullPath</a-v> <a-o>=</a-o> <a-v>path</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-v>postsDirectory</a-v><a-p>,</a-p> <a-s>`</a-s><a-p>${</a-p><a-v>realId</a-v><a-p>}</a-p><a-s>.md`</a-s><a-p>)</a-p>
-  <a-k>const</a-k> <a-p>{</a-p> data<a-p>,</a-p> content <a-p>}</a-p> <a-o>=</a-o> <a-f>matter</a-f><a-p>(</a-p><a-k>await</a-k> <a-v>fs</a-v><a-p>.</a-p><a-pr>promises</a-pr><a-p>.</a-p><a-f>readFile</a-f><a-p>(</a-p><a-v>fullPath</a-v><a-p>,</a-p> <a-s>'utf8'</a-s><a-p>))</a-p>
+  <a-k>const</a-k> <a-p>{</a-p> data<a-p>,</a-p> content <a-p>}</a-p> <a-o>=</a-o> <a-f>matter</a-f><a-p>(</a-p><a-k>await</a-k> <a-v>fs</a-v><a-p>.</a-p><a-pr>promises</a-pr><a-p>.</a-p><a-f>readFile</a-f><a-p>(</a-p><a-v>fullPath</a-v><a-p>,</a-p> <a-s>&#39;utf8&#39;</a-s><a-p>))</a-p>
 
   <a-k>const</a-k> <a-v>html</a-v> <a-o>=</a-o> <a-k>await</a-k> <a-v>parser</a-v><a-p>.</a-p><a-f>process</a-f><a-p>(</a-p><a-v>content</a-v><a-p>)</a-p>
   <a-k>const</a-k> <a-v>date</a-v> <a-o>=</a-o> <a-v>data</a-v><a-p>.</a-p><a-pr>date</a-pr> <a-k>as</a-k> <a-t>Date</a-t>
@@ -181,7 +132,7 @@ for more info. So first install these</p>
 
 <a-k>export</a-k> <a-k>async</a-k> <a-k>function</a-k> <a-f>getPageMarkdown</a-f><a-p>(</a-p><a-v>string_</a-v>: <a-t>string</a-t><a-p>)</a-p> <a-p>{</a-p>
   <a-k>const</a-k> <a-p>{</a-p> data<a-p>,</a-p> content <a-p>}</a-p> <a-o>=</a-o> <a-f>matter</a-f><a-p>(</a-p>
-    <a-v>fs</a-v><a-p>.</a-p><a-f>readFileSync</a-f><a-p>(</a-p><a-v>path</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-s>'_pages'</a-s><a-p>,</a-p> <a-v>string_</a-v><a-p>),</a-p> <a-s>'utf8'</a-s><a-p>),</a-p>
+    <a-v>fs</a-v><a-p>.</a-p><a-f>readFileSync</a-f><a-p>(</a-p><a-v>path</a-v><a-p>.</a-p><a-f>join</a-f><a-p>(</a-p><a-s>&#39;_pages&#39;</a-s><a-p>,</a-p> <a-v>string_</a-v><a-p>),</a-p> <a-s>&#39;utf8&#39;</a-s><a-p>),</a-p>
   <a-p>)</a-p>
   <a-k>const</a-k> <a-v>html</a-v> <a-o>=</a-o> <a-k>await</a-k> <a-v>parser</a-v><a-p>.</a-p><a-f>process</a-f><a-p>(</a-p><a-v>content</a-v><a-p>)</a-p>
 
@@ -192,89 +143,49 @@ for more info. So first install these</p>
 <a-p>}</a-p>
 
 <a-k>export</a-k> <a-k>async</a-k> <a-k>function</a-k> <a-f>getAllPosts</a-f><a-p>()</a-p> <a-p>{</a-p>
-  <a-k>const</a-k> <a-v>posts</a-v> <a-o>=</a-o> <a-k>await</a-k> <a-t>Promise</a-t><a-p>.</a-p><a-f>all</a-f><a-p>(</a-p><a-f>getPostFiles</a-f><a-p>().</a-p><a-f>map</a-f><a-p>(</a-p><a-v>id</a-v> <a-o>=></a-o> <a-f>getPostById</a-f><a-p>(</a-p><a-v>id</a-v><a-p>)))</a-p>
-  <a-k>return</a-k> <a-v>posts</a-v><a-p>.</a-p><a-f>sort</a-f><a-p>((</a-p><a-v>post1</a-v><a-p>,</a-p> <a-v>post2</a-v><a-p>)</a-p> <a-o>=></a-o> <a-p>(</a-p><a-v>post1</a-v><a-p>.</a-p><a-pr>date</a-pr> <a-o>></a-o> <a-v>post2</a-v><a-p>.</a-p><a-pr>date</a-pr> ? <a-o>-</a-o><a-n>1</a-n> : <a-n>1</a-n><a-p>))</a-p>
-<a-p>}</a-p>
-</code></pre>
-<h2 id="step-5-create-a-blog-index-showing-all-your-blogposts">Step 5. Create a ‘blog index’ showing all your blogposts</h2>
-<p>Edit the <code>app/page.tsx</code> file, and replace with the below: this is the root of
-your site</p>
-<pre><code class="language-tsx"><a-c>// app/page.tsx</a-c>
-<a-k>import</a-k> <a-t>Link</a-t> <a-k>from</a-k> <a-s>'next/link'</a-s>
-<a-k>import</a-k> <a-p>{</a-p> <a-v>getAllPosts</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>'@/lib/api'</a-s>
+  <a-k>const</a-k> <a-v>posts</a-v> <a-o>=</a-o> <a-k>await</a-k> <a-t>Promise</a-t><a-p>.</a-p><a-f>all</a-f><a-p>(</a-p><a-f>getPostFiles</a-f><a-p>().</a-p><a-f>map</a-f><a-p>(</a-p><a-v>id</a-v> <a-o>=&gt;</a-o> <a-f>getPostById</a-f><a-p>(</a-p><a-v>id</a-v><a-p>)))</a-p>
+  <a-k>return</a-k> <a-v>posts</a-v><a-p>.</a-p><a-f>sort</a-f><a-p>((</a-p><a-v>post1</a-v><a-p>,</a-p> <a-v>post2</a-v><a-p>)</a-p> <a-o>=&gt;</a-o> <a-p>(</a-p><a-v>post1</a-v><a-p>.</a-p><a-pr>date</a-pr> <a-o>&gt;</a-o> <a-v>post2</a-v><a-p>.</a-p><a-pr>date</a-pr> ? <a-o>-</a-o><a-n>1</a-n> : <a-n>1</a-n><a-p>))</a-p>
+<a-p>}</a-p></code></pre><h2 id="step-5-create-a-blog-index-showing-all-your-blogposts"><a href="#step-5-create-a-blog-index-showing-all-your-blogposts" style="margin-right: 10px">#</a>Step 5. Create a 'blog index' showing all your blogposts</h2><p>Edit the <code>app/page.tsx</code> file, and replace with the below: this is the root of your site</p><pre><code class="language-tsx"><a-c>// app/page.tsx</a-c>
+<a-k>import</a-k> <a-t>Link</a-t> <a-k>from</a-k> <a-s>&#39;next/link&#39;</a-s>
+<a-k>import</a-k> <a-p>{</a-p> <a-v>getAllPosts</a-v> <a-p>}</a-p> <a-k>from</a-k> <a-s>&#39;@/lib/api&#39;</a-s>
 
 <a-k>export</a-k> <a-k>default</a-k> <a-k>async</a-k> <a-k>function</a-k> <a-t>Page</a-t><a-p>()</a-p> <a-p>{</a-p>
   <a-k>const</a-k> <a-v>posts</a-v> <a-o>=</a-o> <a-k>await</a-k> <a-f>getAllPosts</a-f><a-p>()</a-p>
 
   <a-k>return</a-k> <a-p>(</a-p>
-    <a-p>&#x3C;</a-p><a-tg>div</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>h1</a-tg><a-p>></a-p><a-s>My blog</a-s><a-p>&#x3C;/</a-p><a-tg>h1</a-tg><a-p>></a-p>
+    <a-p>&lt;</a-p><a-tg>div</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p><a-s>My blog</a-s><a-p>&lt;/</a-p><a-tg>h1</a-tg><a-p>&gt;</a-p>
 
-      <a-p>&#x3C;</a-p><a-tg>h2</a-tg><a-p>></a-p><a-s>All posts:</a-s><a-p>&#x3C;/</a-p><a-tg>h2</a-tg><a-p>></a-p>
-      <a-p>&#x3C;</a-p><a-tg>ul</a-tg><a-p>></a-p>
-        <a-p>{</a-p><a-v>posts</a-v><a-p>.</a-p><a-f>map</a-f><a-p>(</a-p><a-v>post</a-v> <a-o>=></a-o> <a-p>{</a-p>
+      <a-p>&lt;</a-p><a-tg>h2</a-tg><a-p>&gt;</a-p><a-s>All posts:</a-s><a-p>&lt;/</a-p><a-tg>h2</a-tg><a-p>&gt;</a-p>
+      <a-p>&lt;</a-p><a-tg>ul</a-tg><a-p>&gt;</a-p>
+        <a-p>{</a-p><a-v>posts</a-v><a-p>.</a-p><a-f>map</a-f><a-p>(</a-p><a-v>post</a-v> <a-o>=&gt;</a-o> <a-p>{</a-p>
           <a-k>const</a-k> <a-p>{</a-p> id<a-p>,</a-p> date<a-p>,</a-p> title <a-p>}</a-p> <a-o>=</a-o> <a-v>post</a-v>
           <a-k>return</a-k> <a-p>(</a-p>
-            <a-p>&#x3C;</a-p><a-tg>li</a-tg> <a-at>key</a-at><a-o>=</a-o><a-p>{</a-p><a-v>id</a-v><a-p>}></a-p>
-              <a-p>&#x3C;</a-p><a-cr>Link</a-cr> <a-at>href</a-at><a-o>=</a-o><a-p>{</a-p><a-s>`/posts/</a-s><a-p>${</a-p><a-v>id</a-v><a-p>}</a-p><a-s>`</a-s><a-p>}></a-p>
+            <a-p>&lt;</a-p><a-tg>li</a-tg> <a-at>key</a-at><a-o>=</a-o><a-p>{</a-p><a-v>id</a-v><a-p>}&gt;</a-p>
+              <a-p>&lt;</a-p><a-cr>Link</a-cr> <a-at>href</a-at><a-o>=</a-o><a-p>{</a-p><a-s>`/posts/</a-s><a-p>${</a-p><a-v>id</a-v><a-p>}</a-p><a-s>`</a-s><a-p>}&gt;</a-p>
                 <a-p>{</a-p><a-v>date</a-v><a-p>}</a-p><a-s> - </a-s><a-p>{</a-p><a-v>title</a-v><a-p>}</a-p>
-              <a-p>&#x3C;/</a-p><a-cr>Link</a-cr><a-p>></a-p>
-            <a-p>&#x3C;/</a-p><a-tg>li</a-tg><a-p>></a-p>
+              <a-p>&lt;/</a-p><a-cr>Link</a-cr><a-p>&gt;</a-p>
+            <a-p>&lt;/</a-p><a-tg>li</a-tg><a-p>&gt;</a-p>
           <a-p>)</a-p>
         <a-p>})}</a-p>
-      <a-p>&#x3C;/</a-p><a-tg>ul</a-tg><a-p>></a-p>
-    <a-p>&#x3C;/</a-p><a-tg>div</a-tg><a-p>></a-p>
+      <a-p>&lt;/</a-p><a-tg>ul</a-tg><a-p>&gt;</a-p>
+    <a-p>&lt;/</a-p><a-tg>div</a-tg><a-p>&gt;</a-p>
   <a-p>)</a-p>
-<a-p>}</a-p>
-</code></pre>
-<h2 id="step-6-put-markdown-files-in-the-_posts-dir">Step 6. Put markdown files in the <code>_posts</code> dir</h2>
-<p>Example</p>
-<p>_posts/2023-04-08-first-post.md</p>
-<pre><code class="language-markdown"><a-p>---</a-p>
+<a-p>}</a-p></code></pre><h2 id="step-6-put-markdown-files-in-the-_posts-dir"><a href="#step-6-put-markdown-files-in-the-_posts-dir" style="margin-right: 10px">#</a>Step 6. Put markdown files in the <code>_posts</code> dir</h2><p>Example</p><p>_posts/2023-04-08-first-post.md</p><pre><code class="language-markdown"><a-p>---</a-p>
 <a-pr>title</a-pr><a-p>:</a-p> <a-s>First post</a-s>
 <a-pr>date</a-pr><a-p>:</a-p> <a-s>2023-04-08</a-s>
 <a-p>---</a-p>
 
-Hello world!
-</code></pre>
-<h2 id="step-7-deploy-to-github-pages">Step 7. Deploy to Github Pages</h2>
-<p>Create your repo named <code>yourname.github.io</code> under yourname account</p>
-<p>Then run</p>
-<pre><code>npm install gh-pages
-</code></pre>
-<p>Then add a “predeploy” and “deploy” script to package.json</p>
-<pre><code class="language-json">{
-  <a-s>"private"</a-s>: <a-co>true</a-co>,
-  <a-s>"scripts"</a-s>: {
-    <a-s>"dev"</a-s>: <a-s>"next"</a-s>,
-    <a-s>"build"</a-s>: <a-s>"next build"</a-s>,
-    <a-s>"start"</a-s>: <a-s>"next dev"</a-s>,
-    <a-s>"lint"</a-s>: <a-s>"next lint"</a-s>,
-    <a-s>"predeploy"</a-s>: <a-s>"npm run build &#x26;&#x26; touch out/.nojekyll"</a-s>,
-    <a-s>"deploy"</a-s>: <a-s>"gh-pages -d out -t true"</a-s>,
-    <a-s>"postdeploy"</a-s>: <a-s>"git push --follow-tags"</a-s>
+Hello world!</code></pre><h2 id="step-7-deploy-to-github-pages"><a href="#step-7-deploy-to-github-pages" style="margin-right: 10px">#</a>Step 7. Deploy to Github Pages</h2><p>Create your repo named <code>yourname.github.io</code> under yourname account</p><p>Then run</p><pre><code>npm install gh-pages</code></pre><p>Then add a "predeploy" and "deploy" script to package.json</p><pre><code class="language-json">{
+  <a-s>&quot;private&quot;</a-s>: <a-co>true</a-co>,
+  <a-s>&quot;scripts&quot;</a-s>: {
+    <a-s>&quot;dev&quot;</a-s>: <a-s>&quot;next&quot;</a-s>,
+    <a-s>&quot;build&quot;</a-s>: <a-s>&quot;next build&quot;</a-s>,
+    <a-s>&quot;start&quot;</a-s>: <a-s>&quot;next dev&quot;</a-s>,
+    <a-s>&quot;lint&quot;</a-s>: <a-s>&quot;next lint&quot;</a-s>,
+    <a-s>&quot;predeploy&quot;</a-s>: <a-s>&quot;npm run build &amp;&amp; touch out/.nojekyll&quot;</a-s>,
+    <a-s>&quot;deploy&quot;</a-s>: <a-s>&quot;gh-pages -d out -t true&quot;</a-s>,
+    <a-s>&quot;postdeploy&quot;</a-s>: <a-s>&quot;git push --follow-tags&quot;</a-s>
   },
 ...
-}
-</code></pre>
-<p>Then when you use <code>npm run deploy</code> it will build, push to github pages, and push
-to the regular content to the main branch too</p>
-<h2 id="result">Result</h2>
-<p>Source <a href="https://github.com/cmdcolin/nextjs-appdir-blog">https://github.com/cmdcolin/nextjs-appdir-blog</a></p>
-<p>Deployed <a href="https://cmdcolin.github.io/nextjs-appdir-blog">https://cmdcolin.github.io/nextjs-appdir-blog</a></p>
-<p>I manually added <code>basePath: "/nextjs-appdir-blog",</code> to <code>next.config.js</code> to
-deploy it to that sub-URI, if you deploy without a sub-URI, you won’t need this</p>
-<h2 id="footnote-1-the-unifiedremarkrehype-stack">Footnote 1. The unified/remark/rehype stack</h2>
-<p>I use the ‘unified/remark/rehype’ stack for parsing my blogpost markdown. My
-unified/remark/rehype setup allows github flavored markdown (so e.g. links are
-automatically converted to <code>&#x3C;a href></code>s) and code will be highlighted by
-<a href="https://github.com/shikijs/shiki">https://github.com/shikijs/shiki</a> which I found did a pretty good job with e.g.
-typescript (I look forward to maybe a treesitter powered coloring, if you find
-this let me know)</p>
-<h2 id="footnote-2-why-not-mdx">Footnote 2. Why not MDX?</h2>
-<p>There may be some temptation to use things like MDX for your blog, and indeed, I
-used MDX with my original blog setup with the <code>pages</code> directory
-(<a href="https://cmdcolin.github.io/posts/2021-12-26-nextjs#using-mdx-for-blogposts-in-nextjs">https://cmdcolin.github.io/posts/2021-12-26-nextjs#using-mdx-for-blogposts-in-nextjs</a>)
-but to me it is overkill and harder to understand. If it is desirable or needed
-to use it for your setup, see
-<a href="https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support">https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc—nextjs-app-directory-support</a></p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style" data-astro-cid-ddhozxeg><a class="footer-link" href="/" data-astro-cid-ddhozxeg>Home</a><a class="footer-link" href="/archive" data-astro-cid-ddhozxeg>Blog archive</a><a class="footer-link" href="https://github.com/cmdcolin/" data-astro-cid-ddhozxeg>Github</a><a class="footer-link" href="/projects" data-astro-cid-ddhozxeg>Projects</a><a class="footer-link" href="/about" data-astro-cid-ddhozxeg>About</a></footer></body></html>
+}</code></pre><p>Then when you use <code>npm run deploy</code> it will build, push to github pages, and push to the regular content to the main branch too</p><h2 id="result"><a href="#result" style="margin-right: 10px">#</a>Result</h2><p>Source <a href="https://github.com/cmdcolin/nextjs-appdir-blog">https://github.com/cmdcolin/nextjs-appdir-blog</a></p><p>Deployed <a href="https://cmdcolin.github.io/nextjs-appdir-blog">https://cmdcolin.github.io/nextjs-appdir-blog</a></p><p>I manually added <code>basePath: "/nextjs-appdir-blog",</code> to <code>next.config.js</code> to deploy it to that sub-URI, if you deploy without a sub-URI, you won't need this</p><h2 id="footnote-1-the-unifiedremarkrehype-stack"><a href="#footnote-1-the-unifiedremarkrehype-stack" style="margin-right: 10px">#</a>Footnote 1. The unified/remark/rehype stack</h2><p>I use the 'unified/remark/rehype' stack for parsing my blogpost markdown. My unified/remark/rehype setup allows github flavored markdown (so e.g. links are automatically converted to <code>&lt;a href&gt;</code>s) and code will be highlighted by <a href="https://github.com/shikijs/shiki">https://github.com/shikijs/shiki</a> which I found did a pretty good job with e.g. typescript (I look forward to maybe a treesitter powered coloring, if you find this let me know)</p><h2 id="footnote-2-why-not-mdx"><a href="#footnote-2-why-not-mdx" style="margin-right: 10px">#</a>Footnote 2. Why not MDX?</h2><p>There may be some temptation to use things like MDX for your blog, and indeed, I used MDX with my original blog setup with the <code>pages</code> directory (<a href="https://cmdcolin.github.io/posts/2021-12-26-nextjs#using-mdx-for-blogposts-in-nextjs">https://cmdcolin.github.io/posts/2021-12-26-nextjs#using-mdx-for-blogposts-in-nextjs</a>) but to me it is overkill and harder to understand. If it is desirable or needed to use it for your setup, see <a href="https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support">https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support</a></p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>
