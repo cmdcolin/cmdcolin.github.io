@@ -5,7 +5,7 @@ use Exporter 'import';
 
 our @EXPORT = qw(
   esc_html esc_attr esc_xml trim rtrim indent_width strip_indent slugify
-  word_set fence_open fence_closes read_file write_file
+  word_set frontmatter fence_open fence_closes read_file write_file
 );
 
 sub esc_html {
@@ -69,6 +69,39 @@ sub slugify {
 
 sub word_set {
   return { map { $_ => 1 } split ' ', $_[0] };
+}
+
+# Parse "---" delimited frontmatter. Returns ([[key, value], ...], $body), with
+# indented continuation lines folded into the previous value.
+sub frontmatter {
+  my ($path) = @_;
+  my (@pairs, $body);
+  open my $fh, '<:raw', $path or return ([], '');
+  my $state = 'start';
+  while (my $line = <$fh>) {
+    chomp $line;
+    $line =~ s/\r\z//;
+    if ($state eq 'start') {
+      $state = $line =~ /^---[ \t]*\z/ ? 'meta' : 'body';
+      next if $state eq 'meta';
+    }
+    if ($state eq 'meta') {
+      if ($line =~ /^(?:---|\.\.\.)[ \t]*\z/) {
+        $state = 'body';
+      } elsif ($line =~ /^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:(.*)\z/s) {
+        my ($key, $value) = ($1, trim($2));
+        $value = substr $value, 1, -1 if $value =~ /^(?:".*"|'.*')\z/s;
+        $value =~ tr/\t/ /;
+        push @pairs, [$key, $value];
+      } elsif (@pairs && $line =~ /^[ \t]+[^ \t]/) {
+        $pairs[-1][1] .= ' ' . trim($line);
+      }
+      next;
+    }
+    next if !defined $body && $line =~ /^[ \t]*\z/;
+    $body = defined $body ? "$body\n$line" : $line;
+  }
+  return (\@pairs, $body // '');
 }
 
 sub fence_open {

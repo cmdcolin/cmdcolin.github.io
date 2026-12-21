@@ -466,31 +466,8 @@ sub component_path {
 }
 
 sub parse_component {
-  my ($path) = @_;
-  my (@meta, @body);
-  open my $fh, '<:raw', $path or return { meta => [], body => '' };
-  my $state = 'start';
-  while (my $line = <$fh>) {
-    chomp $line;
-    $line =~ s/\r\z//;
-    if ($state eq 'start') {
-      $state = $line =~ /^---[ \t]*\z/ ? 'meta' : 'body';
-      next if $state eq 'meta';
-    }
-    if ($state eq 'meta') {
-      if ($line =~ /^---[ \t]*\z/) {
-        $state = 'body';
-      } elsif ((my $colon = index $line, ':') >= 0) {
-        my $value = trim(substr $line, $colon + 1);
-        $value = substr $value, 1, -1 if $value =~ /^(["']).*\1\z/s;
-        push @meta, [trim(substr $line, 0, $colon), $value];
-      }
-      next;
-    }
-    push @body, $line;
-  }
-  close $fh;
-  return { meta => \@meta, body => join "\n", @body };
+  my ($pairs, $body) = frontmatter($_[0]);
+  return { meta => $pairs, body => $body };
 }
 
 sub read_component {

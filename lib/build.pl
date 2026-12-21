@@ -23,28 +23,9 @@ my %layouts;
 sub layout {
   my ($name) = @_;
   return $layouts{$name} //= do {
-    my ($body, $parent) = (undef, '');
-    if (open my $fh, '<:raw', "_layouts/$name.astro") {
-      my $state = 'start';
-      while (my $line = <$fh>) {
-        chomp $line;
-        $line =~ s/\r\z//;
-        if ($state eq 'start') {
-          $state = $line =~ /^---[ \t]*\z/ ? 'meta' : 'body';
-          next if $state eq 'meta';
-        }
-        if ($state eq 'meta') {
-          if ($line =~ /^---[ \t]*\z/) {
-            $state = 'body';
-          } elsif ($line =~ /^([^:]*):(.*)\z/s && trim($1) eq 'layout') {
-            $parent = trim($2);
-          }
-          next;
-        }
-        $body = defined $body ? "$body\n$line" : $line;
-      }
-    }
-    $body //= '';
+    my ($pairs, $body) = frontmatter("_layouts/$name.astro");
+    my ($parent) = map { $_->[1] } grep { $_->[0] eq 'layout' } @$pairs;
+    $parent //= '';
     { body => $body, parent => $parent, exists => $body ne '' || $parent ne '' };
   };
 }

@@ -63,39 +63,16 @@ sub scan_file {
   );
   my $meta = $doc{meta};
 
-  open my $fh, '<:raw', $path or die "cannot read $path: $!\n";
-  my ($state, $body, $key) = ('start', undef);
-  while (my $line = <$fh>) {
-    chomp $line;
-    $line =~ s/\r\z//;
-    if ($state eq 'start') {
-      $state = $line =~ /^---[ \t]*\z/ ? 'meta' : 'body';
-      next if $state eq 'meta';
-    }
-    if ($state eq 'meta') {
-      if ($line =~ /^(?:---|\.\.\.)[ \t]*\z/) {
-        $state = 'body';
-      } elsif ($line =~ /^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:(.*)\z/s) {
-        $key = $1;
-        my $value = trim($2);
-        $value = substr $value, 1, -1 if $value =~ /^(?:".*"|'.*')\z/s;
-        $value =~ tr/\t/ /;
-        $meta->{$key} = $value;
-        push @{ $doc{keys} }, $key;
-      } elsif (defined $key && $line =~ /^[ \t]+[^ \t]/) {
-        $meta->{$key} .= ' ' . trim($line);
-      }
-      next;
-    }
-    next if !defined $body && $line =~ /^[ \t]*\z/;
-    $body = defined $body ? "$body\n$line" : $line;
+  my ($pairs, $body) = frontmatter($path);
+  for (@$pairs) {
+    $meta->{ $_->[0] } = $_->[1];
+    push @{ $doc{keys} }, $_->[0];
   }
-  close $fh;
 
   apply_defaults(\%doc);
   return undef if $opt{drafts} ne '1' && ($meta->{draft} // '') eq 'true';
   $doc{id} = $id;
-  write_file("$work/doc/$id.src", $body // '');
+  write_file("$work/doc/$id.src", $body);
 
   my $date = $meta->{date} // '';
   $date = $1 if $date eq '' && $doc{name} =~ /^([0-9]{4}-[0-9]{2}-[0-9]{2})/;
