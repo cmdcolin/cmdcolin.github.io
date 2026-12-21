@@ -5,7 +5,7 @@ use Exporter 'import';
 
 our @EXPORT = qw(
   esc_html esc_attr esc_xml trim rtrim indent_width strip_indent slugify
-  word_set frontmatter fence_open fence_closes read_file write_file
+  word_set read_conf frontmatter fence_open fence_closes read_file write_file
 );
 
 sub esc_html {
@@ -69,6 +69,12 @@ sub slugify {
 
 sub word_set {
   return { map { $_ => 1 } split ' ', $_[0] };
+}
+
+# Read key="value" lines from a shell-style conf file as a list of [key, value].
+sub read_conf {
+  open my $fh, '<', $_[0] or die "cannot read $_[0]: $!\n";
+  return map { /^\s*([A-Za-z_]\w*)\s*=\s*"?(.*?)"?\s*$/ ? [$1, $2] : () } <$fh>;
 }
 
 # Parse "---" delimited frontmatter. Returns ([[key, value], ...], $body), with

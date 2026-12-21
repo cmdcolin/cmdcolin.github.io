@@ -1,6 +1,5 @@
 node_modules
 _site/
-.build/
 .deploy/
 .DS_Store
 .vscode

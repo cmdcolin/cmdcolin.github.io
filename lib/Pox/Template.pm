@@ -2,7 +2,7 @@ package Pox::Template;
 use strict;
 use warnings;
 use Exporter 'import';
-use POSIX ();
+use Time::Local qw(timegm);
 use Pox::Util;
 use Pox::Markdown qw(md_find_run md_strip_tags);
 
@@ -21,7 +21,7 @@ my %component_cache;
 my @MONTHS = qw(January February March April May June July August September
   October November December);
 my @MONTH_ABBRS = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
-my @DAYS = qw(Sat Sun Mon Tue Wed Thu Fri);
+my @DAYS = qw(Sun Mon Tue Wed Thu Fri Sat);
 
 sub tpl_load {
   my ($file) = @_;
@@ -44,43 +44,24 @@ sub sstr {
   return substr $s, $i, $len;
 }
 
-sub awk_num {
-  my ($s) = @_;
-  return $1 + 0
-    if $s =~ /^[ \t\n\r\f\x0b]*([-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)/;
-  return ($1 eq '-' ? -1 : 1) * 9**9**9 if $s =~ /^[ \t\n\r\f\x0b]*([-+])inf/i;
-  return 0;
-}
-
-sub awk_str {
-  my ($n) = @_;
-  return $n > 0 ? '+inf' : '-inf' if $n == 9**9**9 || $n == -9**9**9;
-  return '0' if $n == 0;
-  return sprintf '%.0f', $n if $n == int $n;
-  return sprintf '%.6g', $n;
+sub num {
+  return $_[0] =~ /^\s*(-?[0-9]*\.?[0-9]+)/ ? $1 + 0 : 0;
 }
 
 sub nth {
   my ($list, $n) = @_;
-  return '' unless $n >= 1 && $n <= @$list && $n == int $n;
-  return $list->[$n - 1];
-}
-
-sub day_abbr {
-  my ($y, $m, $d) = map { awk_num($_) } date_parts($_[0]);
-  if ($m < 3) {
-    $m += 12;
-    $y -= 1;
-  }
-  my $k = POSIX::fmod($y, 100);
-  my $j = int($y / 100);
-  my $t = POSIX::fmod($d + int(13 * ($m + 1) / 5) + $k + int($k / 4) + int($j / 4) + 5 * $j, 7);
-  return nth(\@DAYS, $t + 1);
+  return $n >= 1 && $n <= @$list && $n == int $n ? $list->[$n - 1] : '';
 }
 
 sub date_parts {
   my @p = split /-/, $_[0], -1;
   return map { $_ // '' } @p[0 .. 2];
+}
+
+sub day_abbr {
+  my ($y, $m, $d) = date_parts($_[0]);
+  return '' unless $_[0] =~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}\z/;
+  return $DAYS[(gmtime timegm(0, 0, 0, $d, $m - 1, $y))[6]];
 }
 
 my %CALLS = (
@@ -99,11 +80,11 @@ my %CALLS = (
   stripHtml => sub { md_strip_tags($_[0]) },
   dateLong => sub {
     my ($y, $m, $d) = date_parts($_[0]);
-    return nth(\@MONTHS, awk_num($m)) . ' ' . awk_str(awk_num($d)) . ", $y";
+    return nth(\@MONTHS, num($m)) . ' ' . num($d) . ", $y";
   },
   dateRfc822 => sub {
     my ($y, $m, $d) = date_parts($_[0]);
-    return day_abbr($_[0]) . ", $d " . nth(\@MONTH_ABBRS, awk_num($m)) . " $y 00:00:00 +0000";
+    return day_abbr($_[0]) . ", $d " . nth(\@MONTH_ABBRS, num($m)) . " $y 00:00:00 +0000";
   },
   dateIso => sub { "$_[0]T00:00:00+00:00" },
   xml => sub { esc_xml($_[0]) },
@@ -343,7 +324,7 @@ sub branch_value {
 
 sub map_list {
   my ($list, $ident, $body, $markup) = @_;
-  my $count = awk_num(tpl_get("$list.length"));
+  my $count = num(tpl_get("$list.length"));
   my $out = '';
   if ($count > 0) {
     local $ALIAS{$ident};
@@ -424,7 +405,7 @@ sub compare {
   my $v = concat();
   return concat() eq $v ? 'true' : '' if take('==');
   return concat() ne $v ? 'true' : '' if take('!=');
-  return awk_num($v) < awk_num(concat()) ? q(true) : q() if take(q(<));
+  return num($v) < num(concat()) ? q(true) : q() if take(q(<));
   return $v;
 }
 

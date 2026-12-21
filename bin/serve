@@ -7,6 +7,9 @@ use IO::Socket::INET;
 use POSIX qw(:sys_wait_h);
 use Cwd qw(abs_path);
 use File::Basename qw(dirname);
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use Pox::Util;
 
 my $root = dirname(dirname(abs_path($0)));
 chdir $root or die "cannot chdir to $root: $!\n";
@@ -24,13 +27,7 @@ for my $arg (@ARGV) {
   }
 }
 
-my %conf;
-open my $cf, '<', 'site.conf' or die "cannot read site.conf: $!\n";
-while (my $line = <$cf>) {
-  next unless $line =~ /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"?(.*?)"?\s*$/;
-  $conf{$1} = $2;
-}
-close $cf;
+my %conf = map { @$_ } read_conf('site.conf');
 
 my $out = $conf{output_dir} || '_site';
 my $baseurl = $conf{site_baseurl} || '';

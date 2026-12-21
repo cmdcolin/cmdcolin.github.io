@@ -1,83 +1,266 @@
-#!/bin/sh
-# Build the static site into $output_dir.
-set -eu
+#!/usr/bin/env perl
+# Build the static site into output_dir (see site.conf).
+use strict;
+use warnings;
+use Cwd qw(abs_path);
+use File::Basename qw(dirname);
+use File::Copy qw(copy);
+use File::Find qw(find);
+use File::Path qw(make_path remove_tree);
+use POSIX qw(strftime);
 
-LC_ALL=C
-export LC_ALL
+BEGIN {
+  my $root = dirname(dirname(abs_path($0)));
+  chdir $root or die "cannot chdir to $root: $!\n";
+}
+use lib 'lib';
+use Pox::Util;
+use Pox::Markdown;
+use Pox::Template;
+use Pox::Minify;
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-cd "$root"
+our %DATA;
+*DATA = \%Pox::Template::DATA;
 
-LIB=lib
+my %conf = map { @$_ } read_conf('site.conf');
+my $content = 'content';
+my $out = $conf{output_dir} || '_site';
+my $drafts = $ENV{DRAFTS} // 0;
 
-. ./site.conf
-
-content=content
-out=${output_dir:-_site}
-work=.build
-
-rm -rf "$out" "$work"
-mkdir -p "$out/assets/css" "$work/doc"
-
-# ----------------------------------------------------------- directory defaults
-#
-# Any _defaults.conf provides frontmatter defaults for its directory and
-# everything below it. Nothing has to be declared for a directory to exist.
-
-: > "$work/dirconf.tsv"
-find "$content" -name _defaults.conf | LC_ALL=C sort | while read -r f; do
-  dir=$(printf '%s' "$f" | sed -e "s|^$content/*||" -e 's|_defaults.conf$||' \
-    -e 's|/$||')
-  keys=$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$f")
-  # shellcheck disable=SC1090
-  (
-    . "$f"
-    for key in $keys; do
-      eval "value=\${$key}"
-      printf '%s\t%s\t%s\n' "$dir" "$key" "$value"
-    done
-  ) >> "$work/dirconf.tsv"
-done
+remove_tree($out);
+make_path("$out/assets/css");
 
 # ------------------------------------------------------------------ site data
 
-{
-  printf 'site.title\t%s\n' "$site_title"
-  printf 'site.description\t%s\n' "$site_description"
-  printf 'site.url\t%s\n' "$site_url"
-  printf 'site.baseurl\t%s\n' "$site_baseurl"
-  printf 'site.author\t%s\n' "$site_author"
-  printf 'site.lang\t%s\n' "$site_lang"
-  printf 'site.inlineCss\t%s\n' "${inline_css:-}"
-  printf 'site.buildDate\t%s\n' "$(date -u +%Y-%m-%d)"
-  printf 'site.buildDateRfc822\t%s\n' \
-    "$(date -u '+%a, %d %b %Y %H:%M:%S +0000')"
-} > "$work/site.data"
+my @now = gmtime;
+$DATA{"site.$_"} = $conf{"site_$_"} // '' for qw(title description url baseurl author lang);
+$DATA{'site.inlineCss'} = $conf{inline_css} // '';
+$DATA{'site.buildDate'} = strftime('%Y-%m-%d', @now);
+$DATA{'site.buildDateRfc822'} = strftime('%a, %d %b %Y %H:%M:%S +0000', @now);
+
+my $css = min_css(join '', map { read_file($_) . "\n" } sort glob 'assets/css/*.css');
+$DATA{'site.css'} = $css;
+write_file("$out/assets/css/main.css", "$css\n");
 
 # ------------------------------------------------------------------- scan
+#
+# A _defaults.conf gives frontmatter defaults to its directory and below.
 
-find "$content" -type f ! -name _defaults.conf | LC_ALL=C sort \
-  > "$work/files.txt"
+my (%dirconf, @files);
+find({ no_chdir => 1, wanted => sub {
+  return unless -f;
+  if (/\/_defaults\.conf\z/) {
+    my $dir = dirname($_) =~ s{^\Q$content\E/?}{}r;
+    $dirconf{$dir} = [ read_conf($_) ];
+  } else {
+    push @files, $_;
+  }
+} }, $content);
+@files = sort @files;
 
-perl "$LIB/scan.pl" content "$content" work "$work" out "$out" \
-  dirconf "$work/dirconf.tsv" files "$work/files.txt" \
-  feed_limit "${feed_limit:-20}" drafts "${DRAFTS:-0}"
+sub parent { $_[0] =~ m{/} ? $_[0] =~ s{/[^/]*\z}{}r : '' }
 
-cat "$work/content.data" >> "$work/site.data"
+sub scan_file {
+  my ($path) = @_;
+  my $rel = $path =~ s{^\Q$content\E/}{}r;
+  my ($file) = $rel =~ m{([^/]*)\z};
+  my ($ext) = $file =~ /\.([A-Za-z0-9]+)\z/;
+  my ($pairs, $body) = frontmatter($path);
+  my %meta = map { @$_ } @$pairs;
+  my @keys = map { $_->[0] } @$pairs;
+  my %doc = (
+    path => $path, dir => parent($rel), ext => $ext // '', body => $body,
+    name => $file =~ s/\.[A-Za-z0-9]+\z//r, meta => \%meta, keys => \@keys,
+  );
 
-# ------------------------------------------------------------------- render
+  my @levels = ('');
+  my $cur = '';
+  for my $part (split m{/}, $doc{dir}) {
+    $cur = $cur eq '' ? $part : "$cur/$part";
+    push @levels, $cur;
+  }
+  for my $level (reverse @levels) {
+    for my $pair (@{ $dirconf{$level} // [] }) {
+      my ($key, $value) = @$pair;
+      next if $key eq 'group_title' || ($meta{$key} // '') ne '';
+      $meta{$key} = $value;
+      push @keys, $key;
+    }
+  }
+  return undef if !$drafts && ($meta{draft} // '') eq 'true';
 
-count=$(perl "$LIB/build.pl" data "$work/site.data" manifest "$work/manifest.tsv" \
-  groups "$work/groups.tsv" feed "$work/feed.tsv" work "$work" out "$out")
+  my $date = $meta{date} // '';
+  $date = $1 if $date eq '' && $doc{name} =~ /^([0-9]{4}-[0-9]{2}-[0-9]{2})/;
+  my $base = $doc{name} =~ s/^[0-9]+-[0-9]+-[0-9]+-//r;
 
-# -------------------------------------------------------------------- assets
+  my $url = $meta{permalink} // '';
+  if ($url ne '') {
+    my ($year, $month, $day) = split /-/, $date;
+    my %vars = (name => $doc{name}, slug => $base, year => $year // '',
+      month => $month // '', day => $day // '');
+    $url =~ s/:$_/$vars{$_}/g for keys %vars;
+  } elsif ($doc{name} eq 'index') {
+    $url = $doc{dir} eq '' ? '/' : "/$doc{dir}/";
+  } else {
+    $url = $doc{dir} eq '' ? "/$doc{name}" : "/$doc{dir}/$doc{name}";
+  }
+  $doc{date} = $date;
+  $doc{url} = $url;
+  $doc{layout} = ($meta{layout} // '') eq '' ? 'page' : $meta{layout};
+  @meta{qw(url date name)} = ($url, $date, $base);
+  push @keys, qw(url date name);
 
-if [ -d public ]; then
-  (cd public && find . -type f | sed 's|^\./||') | while read -r f; do
-    mkdir -p "$out/$(dirname "$f")"
-    cp "public/$f" "$out/$f"
-  done
-fi
-: > "$out/.nojekyll"
+  if ($url =~ m{/\z}) {
+    $doc{out} = "$out${url}index.html";
+  } elsif ($url =~ /\.[A-Za-z0-9]+\z/) {
+    $doc{out} = "$out$url";
+  } else {
+    $doc{out} = "$out$url.html";
+    $doc{alias} = "$out$url/index.html";
+  }
+  return \%doc;
+}
 
-printf 'built %s documents into %s\n' "$count" "$out"
+# Dated documents first (newest first), undated last, ties by name.
+sub sorts_after {
+  my ($x, $y) = @_;
+  return $x->{name} lt $y->{name} if $x->{date} eq $y->{date};
+  return 1 if $x->{date} eq '';
+  return 0 if $y->{date} eq '';
+  return $x->{date} lt $y->{date};
+}
+
+my @docs = grep { defined } map { scan_file($_) } @files;
+my %rank = map { $docs[$_] => $_ } 0 .. $#docs;
+@docs = sort {
+  sorts_after($a, $b) ? 1 : sorts_after($b, $a) ? -1 : $rank{$a} <=> $rank{$b}
+} @docs;
+
+# ------------------------------------------------------------ lists and feed
+#
+# Every directory gets a list of its documents (and its subdirectories'),
+# exposed to templates as content.<dir>.<n>.<field>.
+
+sub emit_doc {
+  my ($prefix, $doc) = @_;
+  $DATA{"$prefix.$_"} = $doc->{meta}{$_} // '' for @{ $doc->{keys} };
+}
+
+sub group_key { $_[0] eq '' ? 'content' : 'content.' . ($_[0] =~ tr{/}{.}r) }
+
+my %group_size;
+my @listed;    # [group key, index, doc]
+for my $doc (@docs) {
+  next if ($doc->{meta}{list} // '') eq 'false';
+  my $dir = $doc->{dir};
+  while (1) {
+    my $key = group_key($dir);
+    my $idx = $group_size{$key}++;
+    emit_doc("$key.$idx", $doc);
+    push @listed, [$key, $idx, $doc];
+    last if $dir eq '';
+    $dir = parent($dir);
+  }
+}
+$DATA{"$_.length"} = $group_size{$_} for keys %group_size;
+for my $dir (keys %dirconf) {
+  my ($title) = map { $_->[1] } grep { $_->[0] eq 'group_title' } @{ $dirconf{$dir} };
+  $DATA{ group_key($dir) . '.title' } = $title if defined $title;
+}
+
+my @feed;
+for my $doc (@docs) {
+  my $rss = $doc->{meta}{rss} // '';
+  next if $rss eq '' || $rss eq '0' || $rss eq 'false';
+  last if @feed >= ($conf{feed_limit} || 20);
+  emit_doc('feed.' . @feed, $doc);
+  push @feed, $doc;
+}
+$DATA{'feed.length'} = @feed;
+
+my $n = 0;
+for my $doc (@docs) {
+  next if ($doc->{meta}{sitemap} // '') eq 'false';
+  my $priority = $doc->{meta}{priority} // '';
+  $priority = $doc->{date} ne '' ? '0.7' : '0.5' if $priority eq '';
+  $DATA{"sitemap.$n.$_->[0]"} = $_->[1]
+    for [url => $doc->{url}], [date => $doc->{date}], [priority => $priority];
+  $n++;
+}
+$DATA{'sitemap.length'} = $n;
+
+# ------------------------------------------------------------------ render
+
+my %layouts;
+sub layout {
+  my ($name) = @_;
+  return $layouts{$name} //= do {
+    my ($pairs, $body) = frontmatter("_layouts/$name.astro");
+    my ($parent) = map { $_->[1] } grep { $_->[0] eq 'layout' } @$pairs;
+    { body => $body, parent => $parent // '' };
+  };
+}
+
+my %html;
+for my $doc (@docs) {
+  next unless $doc->{ext} eq 'md' || $doc->{ext} eq 'markdown';
+  $html{$doc} = markdown(tpl_render_document($doc->{body}));
+}
+$DATA{ "$_->[0].$_->[1].excerpt" } = md_excerpt($html{ $_->[2] }, 200)
+  for grep { exists $html{ $_->[2] } } @listed;
+for my $i (0 .. $#feed) {
+  $DATA{"feed.$i.content"} = $html{ $feed[$i] } if exists $html{ $feed[$i] };
+}
+
+my @page_keys;
+for my $doc (@docs) {
+  delete @DATA{@page_keys};
+  @page_keys = ();
+  my $set = sub {
+    $DATA{"page.$_[0]"} = $_[1];
+    push @page_keys, "page.$_[0]";
+  };
+  $set->($_, $doc->{meta}{$_} // '') for @{ $doc->{keys} };
+  $set->(url => $doc->{url});
+  $set->(date => $doc->{date});
+  $set->(ogType => $doc->{date} ne '' ? 'article' : 'website');
+
+  my $site_title = $DATA{'site.title'};
+  my $title = $doc->{meta}{title} // '';
+  $set->(seoTitle => $title ne '' ? $title : $site_title);
+  my $description = $doc->{meta}{description} // '';
+  $description = md_excerpt($html{$doc}, 200) if $description eq '' && exists $html{$doc};
+  $set->(seoDescription => $description eq '' ? $DATA{'site.description'} : $description);
+
+  my $body = $html{$doc} // tpl_render($doc->{body});
+  my $name = $doc->{layout};
+  for (1 .. 16) {
+    last if $name eq '' || $name eq 'none';
+    my $layout = layout($name);
+    last if $layout->{body} eq '' && $layout->{parent} eq '';
+    $DATA{__slot} = $body;
+    $body = tpl_render($layout->{body});
+    $name = $layout->{parent};
+  }
+  delete $DATA{__slot};
+
+  $body = min_html($body) if $doc->{out} =~ /\.html\z/;
+  make_path(dirname($doc->{out}));
+  write_file($doc->{out}, $body);
+  if ($doc->{alias}) {
+    make_path(dirname($doc->{alias}));
+    write_file($doc->{alias}, $body);
+  }
+}
+
+# ------------------------------------------------------------------ assets
+
+find({ no_chdir => 1, wanted => sub {
+  return unless -f;
+  my $dest = s{^public/}{$out/}r;
+  make_path(dirname($dest));
+  copy($_, $dest);
+} }, 'public') if -d 'public';
+write_file("$out/.nojekyll", '');
+
+print scalar(@docs), " documents built into $out\n";
