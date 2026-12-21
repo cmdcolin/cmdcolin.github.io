@@ -34,3 +34,8 @@ Many posts are weird 'information gathering' posts from AI or companies.
 
 And many are just plain normal posts from normal people that you should still
 have a healthy skepticism of
+
+## Small habits
+
+- Use rituals like making lunch, making tea as an opportunity to do extra chores
+  (take care of dishes, cats, etc)
