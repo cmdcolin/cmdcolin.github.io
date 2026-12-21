@@ -12,8 +12,9 @@ our @EXPORT = qw(render);
 #   page.title -> $V{page}->{title}   list.map(x => ...) -> list->$map(sub ...)
 #   (<b>{x}</b>) -> markup, compiled the same way as the template around it
 # {} values are escaped; html(x) passes markup through. <Head /> includes
-# _components/Head.html, <slot /> is the wrapped page. Avoid apostrophes in
-# markup inside an expression, they read as string quotes.
+# _components/Head.html, <slot /> is the wrapped page.
+# <style> and <script> bodies are left alone unless the whole body is one {}.
+# Avoid apostrophes in markup inside an expression, they read as string quotes.
 
 our %V;
 my $STR = qr/"[^"]*"|'[^']*'/;
@@ -64,7 +65,7 @@ sub js {
 
 # A template as Perl source for its markup.
 sub compile {
-  (my $t = shift) =~ s{(=?)$BRACE|<slot\s*/>|<([A-Z]\w*)\s*/>|([^\{<=]+|.)}{
+  (my $t = shift) =~ s{(=?)$BRACE|<slot\s*/>|<([A-Z]\w*)\s*/>|(<(?:style|script)\b[^>]*>(?!\{).*?</(?:style|script)>|[^\{<=]+|.)}{
     defined $4 ? "'" . $4 =~ s/([\\'])/\\$1/gr . "',"
     : defined $3 ? compile(read_file("_components/$3.html")) . ','
     : defined $2 ? ($1 ? "'=', A(" : 'E(') . js(substr $2, 1, -1) . '),'
