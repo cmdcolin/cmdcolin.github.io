@@ -12,14 +12,20 @@ https://cmdcolin.github.io/
     ./bin/pox new "Title" # new post
 
 `serve` opens your browser and rebuilds on every page request. `--no-open` and
-`--no-watch` turn those off, `PORT=8080 ./bin/pox serve` picks another port,
-and `DRAFTS=1 ./bin/pox serve` includes drafts.
+`--no-watch` turn those off, `PORT=8080 ./bin/pox serve` picks another port, and
+`DRAFTS=1 ./bin/pox serve` includes drafts.
 
 Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`.
 Drafts are in `_drafts/`. Syntax highlighting shells out to the `arborium` CLI,
 which must be on your PATH:
 
     cargo install arborium-cli --version 2.18.1 --locked
+
+## format
+
+Formatting uses [oxfmt](https://oxc.rs) if it is installed (config in
+`.oxfmtrc.json`). `oxfmt` formats in place, `oxfmt --check` is what the pre-push
+hook runs.
 
 ## deploy
 

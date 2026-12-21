@@ -1,4 +1,8 @@
 #!/bin/sh
 set -e
-pnpm format --check
+if command -v oxfmt >/dev/null 2>&1; then
+  oxfmt --check
+else
+  echo "oxfmt not found, skipping format check" >&2
+fi
 typos

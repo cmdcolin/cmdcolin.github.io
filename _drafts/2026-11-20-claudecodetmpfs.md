@@ -88,9 +88,9 @@ Why wasn't it? My best guess is swap. Files in a tmpfs are ordinary pageable
 memory, so when RAM gets tight the kernel can push cold /tmp pages out to swap
 like any other idle memory. A scratchpad that nobody has touched in days is the
 easiest thing to evict. I have a 64GB swap file, so I'd guess a lot of my 12GB
-of old /tmp files was parked there, while the running agents, node processes
-and type checkers were what the RAM was actually needed for. If so, moving /tmp
-to disk just moved cold data from one place on disk to another
+of old /tmp files was parked there, while the running agents, node processes and
+type checkers were what the RAM was actually needed for. If so, moving /tmp to
+disk just moved cold data from one place on disk to another
 
 It is still a bit odd to me, because I would expect cold data in RAM to cost
 something. Some things I'd check if you want to confirm this on your own
