@@ -14,11 +14,12 @@ commands:
   new       create a document under content/
   deploy    push the built site to the gh-pages branch
 
+with no command, pox runs serve.
 run "pox <command> --help" where a command takes options.
 USAGE
 }
 
-command=${1:-help}
+command=${1:-serve}
 [ $# -eq 0 ] || shift
 
 case "$command" in
