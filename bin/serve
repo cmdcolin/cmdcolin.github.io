@@ -12,12 +12,13 @@ my $root = dirname(dirname(abs_path($0)));
 chdir $root or die "cannot chdir to $root: $!\n";
 
 my $port = $ENV{PORT} || 4000;
-my $rebuild = $ENV{SSG_REBUILD} || 0;
+my $rebuild = $ENV{SSG_REBUILD} // 1;
 for my $arg (@ARGV) {
   if ($arg =~ /^--port=(\d+)$/) { $port = $1 }
   elsif ($arg =~ /^--watch$/) { $rebuild = 1 }
+  elsif ($arg =~ /^--no-watch$/) { $rebuild = 0 }
   elsif ($arg =~ /^(-h|--help)$/) {
-    print "usage: pox serve [--port=N] [--watch]\n";
+    print "usage: pox serve [--port=N] [--no-watch]\n";
     exit 0;
   }
 }

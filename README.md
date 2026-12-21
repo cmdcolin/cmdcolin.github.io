@@ -8,8 +8,11 @@ https://cmdcolin.github.io/
 ## dev
 
     ./bin/pox build       # build into _site
-    ./bin/pox serve       # local server
+    ./bin/pox serve       # http://127.0.0.1:4000/, rebuilds on each page request
     ./bin/pox new "Title" # new post
+
+`PORT=8080 ./bin/pox serve` picks another port, `./bin/pox serve --no-watch`
+turns off the rebuilds, and `DRAFTS=1 ./bin/pox serve` includes drafts.
 
 Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`.
 Drafts are in `_drafts/`. Syntax highlighting shells out to the `arborium` CLI,
