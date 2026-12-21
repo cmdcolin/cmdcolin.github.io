@@ -17,8 +17,8 @@ https://cmdcolin.github.io/
 
 Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`,
 partials in `_components/`. Markdown (`.md`) is rendered as is; `.pox` files are
-JSX-style templates, compiled to Perl. A page's output name comes from its
-name or its `permalink`, so `rss.pox` can write `/rss.xml`:
+JSX-style templates, compiled to Perl. A page's output name comes from its name
+or its `permalink`, so `rss.pox` can write `/rss.xml`:
 
     {page.title}   {url("/about")}   <slot />   <Head />
     {page.date && (<time>{page.date}</time>)}
