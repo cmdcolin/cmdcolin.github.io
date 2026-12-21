@@ -10,13 +10,11 @@ const posts = getAllPosts().slice(0, limit)
 ---
 
 <ul>
-  {
-    posts.map(({ id, date, title }) => (
-      <li>
-        <a href={`/posts/${id}/`}>
-          {date.slice(0, 10)} - {title}
-        </a>
-      </li>
-    ))
-  }
+  {posts.map(({ id, date, title }) => (
+    <li>
+      <a href={`/posts/${id}/`}>
+        {date.slice(0, 10)} - {title}
+      </a>
+    </li>
+  ))}
 </ul>

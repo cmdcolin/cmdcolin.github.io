@@ -263,15 +263,13 @@ const returnValue = [
       </tr>
     </thead>
     <tbody>
-      {
-        returnValue.map(line => (
-          <tr>
-            <td class={styles.cell}>{line.year}</td>
-            <td class={styles.cell}>{line.author}</td>
-            <td class={styles.cell}>{line.title}</td>
-          </tr>
-        ))
-      }
+      {returnValue.map(line => (
+        <tr>
+          <td class={styles.cell}>{line.year}</td>
+          <td class={styles.cell}>{line.author}</td>
+          <td class={styles.cell}>{line.title}</td>
+        </tr>
+      ))}
     </tbody>
   </table>
   <a href="https://github.com/cmdcolin/cmdcolin.github.io/discussions/15">

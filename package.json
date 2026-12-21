@@ -12,20 +12,20 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "^7.3.5",
-    "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.4",
-    "astro": "^7.4.5",
-    "hast-util-from-html": "^2.0.3",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.2",
+    "hast-util-from-html": "^2.1.0",
     "hast-util-to-string": "^3.0.1",
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
     "@types/hast": "^3.0.5",
-    "@types/node": "^26.6.6",
-    "oxfmt": "^0.76.0",
-    "oxlint": "^1.92.0",
-    "tsrs": "0.23.0-ts7.1.0-beta",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "tsrs": "7.1.0",
+    "typescript": "^7.1.2"
   }
 }
