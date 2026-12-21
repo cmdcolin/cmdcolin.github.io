@@ -152,7 +152,7 @@ my %layouts;
 sub layout {
   my ($name) = @_;
   return $layouts{$name} //= do {
-    my ($pairs, $body) = frontmatter("_layouts/$name.html");
+    my ($pairs, $body) = frontmatter("_layouts/$name.pox");
     my ($parent) = map { $_->[1] } grep { $_->[0] eq 'layout' } @$pairs;
     { body => $body, parent => $parent // '' };
   };
