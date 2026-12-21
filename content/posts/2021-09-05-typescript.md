@@ -2,7 +2,7 @@
 title: >-
   Decrease your idle CPU usage when developing typescript apps with this one
   weird environment variable
-date: 2021-09-05T00:00:00.000Z
+date: 2021-09-05
 ---
 
 TL;DR:

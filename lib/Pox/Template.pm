@@ -424,6 +424,7 @@ sub compare {
   my $v = concat();
   return concat() eq $v ? 'true' : '' if take('==');
   return concat() ne $v ? 'true' : '' if take('!=');
+  return awk_num($v) < awk_num(concat()) ? q(true) : q() if take(q(<));
   return $v;
 }
 

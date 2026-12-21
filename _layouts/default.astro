@@ -4,14 +4,16 @@
 <Head />
 </head>
 <body>
-<div><a href={url("/")}>Misc scribbles</a></div>
+<div>
+<a href={url("/")}>Misc scribbles</a>
+</div>
 <slot />
-<footer style="margin-top:4rem">
-<a href={url("/")}>Home</a> ·
-<a href={url("/archive")}>Blog archive</a> ·
-<a href="https://github.com/cmdcolin/">Github</a> ·
-<a href={url("/projects")}>Projects</a> ·
-<a href={url("/about")}>About</a>
+<footer class="footer-style">
+<a class="footer-link" href={url("/")}>Home</a>
+<a class="footer-link" href={url("/archive")}>Blog archive</a>
+<a class="footer-link" href="https://github.com/cmdcolin/">Github</a>
+<a class="footer-link" href={url("/projects")}>Projects</a>
+<a class="footer-link" href={url("/about")}>About</a>
 </footer>
 </body>
 </html>

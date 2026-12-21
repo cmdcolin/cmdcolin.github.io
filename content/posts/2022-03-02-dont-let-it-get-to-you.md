@@ -1,6 +1,6 @@
 ---
 title: Cognitive reframing
-date: 2022-03-03T00:00:00.000Z
+date: 2022-03-03
 ---
 
 A big part of my recent career has not been technical but emotional learning

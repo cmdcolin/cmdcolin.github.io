@@ -1,6 +1,6 @@
 ---
 title: Do you understand your NPM dependencies?
-date: 2021-07-27T00:00:00.000Z
+date: 2021-07-27
 ---
 
 You are writing a library...or you are writing an app and you want to publish
