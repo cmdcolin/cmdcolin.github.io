@@ -178,13 +178,13 @@ for my $doc (@docs) {
   my %ctx = (site => \%site, content => \%content, feed => \@feed,
     sitemap => \@sitemap, page => \%page);
 
-  my $body = $html{$doc} // render($doc->{body}, \%ctx);
+  my $body = $html{$doc} // render($doc->{body}, \%ctx, $doc->{path});
   my $name = $doc->{layout};
   for (1 .. 16) {
     last if $name eq '' || $name eq 'none';
     my $layout = layout($name);
     last if $layout->{body} eq '' && $layout->{parent} eq '';
-    $body = render($layout->{body}, { %ctx, slot => $body });
+    $body = render($layout->{body}, { %ctx, slot => $body }, "layouts/$name.pox");
     $name = $layout->{parent};
   }
 

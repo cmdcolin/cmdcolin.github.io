@@ -73,10 +73,11 @@ sub compile {
 
 my %compiled;
 sub render {
-  my ($text, $ctx) = @_;
-  my $f = $compiled{$text} //= eval('sub { ' . compile($text) . ' }') || die $@;
+  my ($text, $ctx, $file) = @_;
+  my $f = $compiled{$text} //= eval('sub { ' . compile($text) . ' }') || die "$file: $@";
   local %V = %$ctx;
-  return ${ $f->() };
+  my $out = eval { $f->() } || die "$file: $@";
+  return $$out;
 }
 
 1;
