@@ -1,7 +1,10 @@
 ---
 title: Too many Claude Codes, not enough /tmp
-date: 2026-11-20
+date: 2026-12-21
 ---
+
+**TL;DR:** run `sudo systemctl mask tmp.mount` and reboot, so /tmp lives on disk
+instead of in a small RAM-backed tmpfs
 
 Does your terminal keep throwing weird errors, ending in 'No space left on
 device', even though your disk has plenty of room? It's probably all the Claude
