@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="{{ site.lang }}">
+<html lang={site.lang}>
 <head>
-{{> Head }}
+<Head />
 </head>
 <body>
 <div>
-<a href="{{ '/' | url }}">Misc scribbles</a>
+<a href={url("/")}>Misc scribbles</a>
 </div>
-{{{ slot }}}
+<slot />
 <footer class="footer-style">
-<a class="footer-link" href="{{ '/' | url }}">Home</a>
-<a class="footer-link" href="{{ '/archive' | url }}">Blog archive</a>
+<a class="footer-link" href={url("/")}>Home</a>
+<a class="footer-link" href={url("/archive")}>Blog archive</a>
 <a class="footer-link" href="https://github.com/cmdcolin/">Github</a>
-<a class="footer-link" href="{{ '/projects' | url }}">Projects</a>
-<a class="footer-link" href="{{ '/about' | url }}">About</a>
+<a class="footer-link" href={url("/projects")}>Projects</a>
+<a class="footer-link" href={url("/about")}>About</a>
 </footer>
 </body>
 </html>

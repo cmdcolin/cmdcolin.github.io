@@ -19,10 +19,9 @@ Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`,
 partials in `_components/`. Markdown is rendered as is; other files (`.html`,
 `.xml`, `.txt`) are templates:
 
-    {{ page.title }}  {{{ slot }}}  {{ '/about' | url }}  {{ page.url | abs }}
-    {{#if page.date}}..{{else}}..{{/if}}
-    {{#each content.posts as post limit=8}}{{ post.title }}{{/each}}
-    {{> Head }}
+    {page.title}   {url("/about")}   <slot />   <Head />
+    {page.date && (<time>{page.date}</time>)}
+    {content.posts.slice(0, 8).map(post => (<li>{post.title}</li>))}
 Drafts are in `_drafts/`. Syntax highlighting shells out to the `arborium` CLI,
 which must be on your PATH:
 

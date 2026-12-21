@@ -3,12 +3,12 @@ layout: default
 ---
 <div>
 <h1>Colin Diesh</h1>
-{{{ slot }}}
+<slot />
 </div>
 <section>
 <h1>Posts</h1>
 <ul>
-{{#each content.posts as post limit=8}}<li><a href="{{ post.url | url }}">{{ post.date }} - {{ post.title }}</a></li>{{/each}}
+{content.posts.slice(0, 8).map(post => (<li><a href={url(post.url)}>{post.date} - {post.title}</a></li>))}
 </ul>
 </section>
-<a href="{{ '/archive' | url }}">More posts...</a>
+<a href={url("/archive")}>More posts...</a>
