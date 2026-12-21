@@ -1,0 +1,44 @@
+#!/bin/sh
+# Create a post: bin/new "My title" [directory under content/]
+set -eu
+
+# Treat text as bytes so utf-8 passes through untouched.
+LC_ALL=C
+export LC_ALL
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+. ./site.conf
+content=${content_dir:-content}
+
+title=${1:-}
+dir=${2:-$content/posts}
+if [ -z "$title" ]; then
+  printf 'usage: pox new "Post title" [directory]\n' >&2
+  exit 2
+fi
+if [ ! -d "$dir" ]; then
+  printf 'no such directory: %s\n' "$dir" >&2
+  exit 1
+fi
+
+today=$(date +%Y-%m-%d)
+slug=$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]' \
+  | sed -e 's|[^a-z0-9]\{1,\}|-|g' -e 's|^-||' -e 's|-$||')
+file="$dir/$today-$slug.md"
+
+if [ -e "$file" ]; then
+  printf '%s already exists\n' "$file" >&2
+  exit 1
+fi
+
+cat > "$file" <<EOF
+---
+title: $title
+date: $today
+---
+
+EOF
+
+printf '%s\n' "$file"

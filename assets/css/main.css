@@ -1,0 +1,201 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1a1a1a;
+  --bg: #ffffff;
+  --muted: #5c6370;
+  --link: #0b5fff;
+  --rule: #e3e3e3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #d7dae0;
+    --bg: #1b1d23;
+    --muted: #9aa1ad;
+    --link: #7aa2ff;
+    --rule: #33373f;
+  }
+}
+
+html {
+  font-size: 17px;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 2rem 1.25rem 4rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--link);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  line-height: 1.25;
+  margin: 2rem 0 0.75rem;
+}
+
+h1 {
+  font-size: 1.9rem;
+}
+
+h4 {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+ul,
+ol {
+  padding-left: 1.4rem;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2rem 0;
+}
+
+blockquote {
+  border-left: 3px solid var(--rule);
+  color: var(--muted);
+  margin: 1rem 0;
+  padding: 0 1rem;
+}
+
+table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+}
+
+th,
+td {
+  border: 1px solid var(--rule);
+  padding: 0.4rem 0.6rem;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+:not(pre) > code {
+  background: var(--rule);
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+}
+
+pre {
+  border-radius: 6px;
+  overflow-x: auto;
+  padding: 1rem;
+}
+
+img {
+  max-width: 100%;
+}
+
+h1 > a,
+h2 > a,
+h3 > a,
+h4 > a,
+h5 > a,
+h6 > a {
+  color: var(--rule);
+  text-decoration: none;
+}
+
+h1:hover > a,
+h2:hover > a,
+h3:hover > a,
+h4:hover > a,
+h5:hover > a,
+h6:hover > a {
+  color: var(--link);
+}
+
+.callout {
+  border-left: 3px solid var(--link);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--link) 8%, transparent);
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+}
+
+.callout > strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.callout > :last-child {
+  margin-bottom: 0;
+}
+
+.callout-warning {
+  border-left-color: #d19a66;
+  background: color-mix(in srgb, #d19a66 12%, transparent);
+}
+
+.swatch {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.4rem;
+  margin: 0.15rem 0.6rem 0.15rem 0;
+}
+
+.swatch > i {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  display: inline-block;
+  height: 0.9rem;
+  width: 0.9rem;
+}
+
+.post-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+img {
+  max-width: 100%;
+}
+
+pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 5px;
+}
+
+li + li {
+  margin-top: 10px;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border: 1px solid #aaa;
+  padding: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  th,
+  td {
+    border-color: #555;
+  }
+}

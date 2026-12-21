@@ -1,0 +1,37 @@
+#!/bin/sh
+# pox - a static site generator made of sh and Perl.
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+usage() {
+  cat <<'USAGE'
+usage: pox <command> [arguments]
+
+commands:
+  build     build the site into the output directory
+  serve     run the development server
+  new       create a document under content/
+  render    run a single pipeline stage on stdin or a file
+  deploy    push the built site to the gh-pages branch
+
+run "pox <command> --help" where a command takes options.
+USAGE
+}
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+
+case "$command" in
+  build|serve|new|render|deploy)
+    exec "$root/bin/$command" "$@"
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    printf 'pox: unknown command "%s"\n\n' "$command" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

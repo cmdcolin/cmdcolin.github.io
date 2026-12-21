@@ -1,7 +1,5 @@
-node_modules
-pnpm-lock.yaml
-dist
-.astro
-tsconfig.tsbuildinfo
-.vscode
+_site/
+.build/
+.deploy/
 .DS_Store
+.vscode

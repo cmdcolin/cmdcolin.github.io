@@ -1,0 +1,63 @@
+#!/bin/sh
+# Run a single stage of the pipeline. Reads stdin unless a file is given.
+set -eu
+
+LC_ALL=C
+export LC_ALL
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+LIB=lib
+
+usage() {
+  cat >&2 <<'USAGE'
+usage: pox render <stage> [options] [file]
+
+stages:
+  markdown              markdown to html
+  highlight --lang=L    source code to highlighted html
+  template --data=F     expand a template
+                        (--components=DIR, --protect-fences)
+  minify [--css]        minify html (or css)
+  frontmatter [--body]  print frontmatter fields (or the body)
+USAGE
+  exit 2
+}
+
+stage=${1:-}
+[ -n "$stage" ] || usage
+shift
+
+lang=""
+data=""
+comp=_components
+protect=0
+kind=html
+mode=meta
+file=/dev/stdin
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --lang=*) lang=${1#--lang=} ;;
+    --data=*) data=${1#--data=} ;;
+    --protect-fences) protect=1 ;;
+    --components=*) comp=${1#--components=} ;;
+    --css) kind=css ;;
+    --body) mode=body ;;
+    -) file=/dev/stdin ;;
+    -*) usage ;;
+    *) file=$1 ;;
+  esac
+  shift
+done
+
+case "$stage" in
+  markdown|highlight|template|minify|frontmatter)
+    exec perl "$LIB/render.pl" "$stage" lang "$lang" data "$data" \
+      components "$comp" protect "$protect" kind "$kind" mode "$mode" \
+      file "$file"
+    ;;
+  *)
+    usage
+    ;;
+esac

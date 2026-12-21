@@ -1,0 +1,157 @@
+#!/usr/bin/env perl
+# Development web server. Forks per connection because browsers open
+# speculative connections and hold them open, which stalls a netcat loop.
+use strict;
+use warnings;
+use IO::Socket::INET;
+use POSIX qw(:sys_wait_h);
+use Cwd qw(abs_path);
+use File::Basename qw(dirname);
+
+my $root = dirname(dirname(abs_path($0)));
+chdir $root or die "cannot chdir to $root: $!\n";
+
+my $port = $ENV{PORT} || 4000;
+my $rebuild = $ENV{SSG_REBUILD} || 0;
+for my $arg (@ARGV) {
+  if ($arg =~ /^--port=(\d+)$/) { $port = $1 }
+  elsif ($arg =~ /^--watch$/) { $rebuild = 1 }
+  elsif ($arg =~ /^(-h|--help)$/) {
+    print "usage: pox serve [--port=N] [--watch]\n";
+    exit 0;
+  }
+}
+
+my %conf;
+open my $cf, '<', 'site.conf' or die "cannot read site.conf: $!\n";
+while (my $line = <$cf>) {
+  next unless $line =~ /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"?(.*?)"?\s*$/;
+  $conf{$1} = $2;
+}
+close $cf;
+
+my $out = $conf{output_dir} || '_site';
+my $baseurl = $conf{site_baseurl} || '';
+
+sub build {
+  my $status = system('./bin/build');
+  warn "build failed\n" if $status != 0;
+  return $status == 0;
+}
+
+build() unless -d $out;
+
+my %types = (
+  html => 'text/html; charset=utf-8',
+  css  => 'text/css; charset=utf-8',
+  js   => 'text/javascript; charset=utf-8',
+  json => 'application/json',
+  xml  => 'application/xml',
+  txt  => 'text/plain; charset=utf-8',
+  svg  => 'image/svg+xml',
+  png  => 'image/png',
+  jpg  => 'image/jpeg',
+  jpeg => 'image/jpeg',
+  gif  => 'image/gif',
+  webp => 'image/webp',
+  avif => 'image/avif',
+  ico  => 'image/x-icon',
+  woff => 'font/woff',
+  woff2 => 'font/woff2',
+  ttf  => 'font/ttf',
+  pdf  => 'application/pdf',
+);
+
+sub content_type {
+  my ($path) = @_;
+  my ($ext) = $path =~ /\.([A-Za-z0-9]+)$/;
+  return 'application/octet-stream' unless defined $ext;
+  return $types{lc $ext} || 'application/octet-stream';
+}
+
+sub resolve {
+  my ($path) = @_;
+  $path =~ s/\?.*$//;
+  $path =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/ge;
+  return undef if $path =~ /\.\./;
+  if ($baseurl ne '' && index($path, $baseurl) == 0) {
+    $path = substr($path, length $baseurl);
+  }
+  $path = '/' if $path eq '';
+  my @tries = $path =~ m{/$}
+    ? ("$out$path" . 'index.html')
+    : ("$out$path", "$out$path.html", "$out$path/index.html");
+  for my $try (@tries) {
+    return $try if -f $try;
+  }
+  return undef;
+}
+
+sub send_response {
+  my ($client, $status, $type, $body) = @_;
+  print $client "HTTP/1.1 $status\r\n";
+  print $client "Content-Type: $type\r\n";
+  print $client 'Content-Length: ' . length($body) . "\r\n";
+  print $client "Cache-Control: no-store\r\n";
+  print $client "Connection: close\r\n\r\n";
+  print $client $body;
+}
+
+sub handle {
+  my ($client) = @_;
+  my $request = <$client>;
+  return unless defined $request;
+  while (my $header = <$client>) {
+    last if $header =~ /^\r?\n$/;
+  }
+  my ($method, $target) = $request =~ /^(\S+)\s+(\S+)/;
+  return unless defined $method;
+  if ($method ne 'GET' && $method ne 'HEAD') {
+    send_response($client, '405 Method Not Allowed', 'text/plain', "method not allowed\n");
+    return;
+  }
+  build() if $rebuild && $target !~ /\.[A-Za-z0-9]+$/;
+  my $file = resolve($target);
+  if (!defined $file) {
+    my $body = "<!DOCTYPE html><title>404</title><h1>404 Not Found</h1><p>$target</p>";
+    send_response($client, '404 Not Found', 'text/html; charset=utf-8', $body);
+    return;
+  }
+  open my $fh, '<:raw', $file or do {
+    send_response($client, '500 Internal Server Error', 'text/plain', "cannot read file\n");
+    return;
+  };
+  my $body = do { local $/; <$fh> };
+  close $fh;
+  send_response($client, '200 OK', content_type($file), $method eq 'HEAD' ? '' : $body);
+}
+
+$SIG{CHLD} = sub { 1 while waitpid(-1, WNOHANG) > 0 };
+
+my $server = IO::Socket::INET->new(
+  LocalAddr => '127.0.0.1',
+  LocalPort => $port,
+  Proto     => 'tcp',
+  Listen    => 128,
+  ReuseAddr => 1,
+) or die "cannot listen on port $port: $!\n";
+
+my $prefix = $baseurl eq '' ? '/' : "$baseurl/";
+print "serving $out at http://127.0.0.1:$port$prefix\n";
+print "rebuilding on every page request\n" if $rebuild;
+
+while (1) {
+  my $client = $server->accept or next;
+  my $pid = fork;
+  if (!defined $pid) {
+    close $client;
+    next;
+  }
+  if ($pid == 0) {
+    close $server;
+    handle($client);
+    close $client;
+    exit 0;
+  }
+  close $client;
+}

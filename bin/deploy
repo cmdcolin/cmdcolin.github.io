@@ -1,0 +1,56 @@
+#!/bin/sh
+# Publish the built site to the gh-pages branch of origin.
+set -eu
+
+# Treat text as bytes so utf-8 passes through untouched.
+LC_ALL=C
+export LC_ALL
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+branch=${DEPLOY_BRANCH:-gh-pages}
+remote=${DEPLOY_REMOTE:-origin}
+
+. ./site.conf
+out=${output_dir:-_site}
+
+./bin/build
+
+if [ ! -d "$out" ]; then
+  printf 'nothing to deploy: %s is missing\n' "$out" >&2
+  exit 1
+fi
+
+worktree=".deploy"
+rm -rf "$worktree"
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git worktree add -q "$worktree" "$branch"
+else
+  git worktree add -q --detach "$worktree"
+  (cd "$worktree" && git checkout -q --orphan "$branch" && git rm -rq --cached . 2>/dev/null || true)
+fi
+
+find "$worktree" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+(cd "$out" && find . -mindepth 1) | sed 's|^\./||' | while read -r f; do
+  if [ -d "$out/$f" ]; then
+    mkdir -p "$worktree/$f"
+  else
+    mkdir -p "$worktree/$(dirname "$f")"
+    cp "$out/$f" "$worktree/$f"
+  fi
+done
+
+(
+  cd "$worktree"
+  git add -A .
+  if git diff --cached --quiet; then
+    printf 'no changes to deploy\n'
+  else
+    git commit -q -m "Deploy site $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    git push -q "$remote" "$branch"
+    printf 'deployed to %s/%s\n' "$remote" "$branch"
+  fi
+)
+
+git worktree remove --force "$worktree"

@@ -18,21 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm format --check
-
       - uses: crate-ci/typos@v1.48.0
 
       - name: Cache arborium CLI
@@ -47,11 +32,11 @@ jobs:
         run: |
           cargo install arborium-cli --version "$ARBORIUM_VERSION" --locked
 
-      - run: pnpm build
+      - run: ./bin/pox build
 
       - uses: peaceiris/actions-gh-pages@v4
         if: github.event_name != 'pull_request'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
+          publish_dir: ./_site
           publish_branch: gh-pages
