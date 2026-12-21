@@ -7,7 +7,7 @@ if command -v oxfmt >/dev/null 2>&1; then
   git diff --cached --name-only --diff-filter=ACMR |
     while IFS= read -r f; do
       printf '%s\n' "$partial" | grep -qxF -- "$f" && continue
-      oxfmt --no-error-on-unmatched-pattern -- "$f" >/dev/null
+      oxfmt --no-error-on-unmatched-pattern -- "$f" >/dev/null 2>&1
       git add -- "$f"
     done
 fi
