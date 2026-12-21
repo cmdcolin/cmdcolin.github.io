@@ -20,7 +20,6 @@ use Pox::Template;
 use Pox::Minify;
 
 my %conf = map { @$_ } read_conf('site.conf');
-my $content = 'content';
 my $out = $conf{output_dir} || '_site';
 my $drafts = $ENV{DRAFTS} // 0;
 
@@ -37,25 +36,29 @@ write_file("$out/assets/css/main.css", "$site{css}\n");
 
 # ------------------------------------------------------------------- scan
 #
-# A _defaults.conf gives frontmatter defaults to its directory and below.
+# Pages come from pages/, posts from posts/ (and drafts/ with DRAFTS=1, as if
+# they were in posts/). A _defaults.conf gives frontmatter defaults to its
+# directory and below.
+
+sub site_path { $_[0] =~ s{^pages/?}{}r =~ s{^drafts\b}{posts}r }
 
 my (%dirconf, @files);
 find({ no_chdir => 1, wanted => sub {
   return unless -f;
   if (/\/_defaults\.conf\z/) {
-    my $dir = dirname($_) =~ s{^\Q$content\E/?}{}r;
+    my $dir = site_path(dirname($_));
     $dirconf{$dir} = [ read_conf($_) ];
   } else {
     push @files, $_;
   }
-} }, $content);
+} }, grep { -d } 'pages', 'posts', $drafts ? 'drafts' : ());
 @files = sort @files;
 
 sub parent { $_[0] =~ m{/} ? $_[0] =~ s{/[^/]*\z}{}r : '' }
 
 sub scan_file {
   my ($path) = @_;
-  my $rel = $path =~ s{^\Q$content\E/}{}r;
+  my $rel = site_path($path);
   my ($file) = $rel =~ m{([^/]*)\z};
   my ($ext) = $file =~ /\.([A-Za-z0-9]+)\z/;
   my ($pairs, $body) = frontmatter($path);
@@ -152,7 +155,7 @@ my %layouts;
 sub layout {
   my ($name) = @_;
   return $layouts{$name} //= do {
-    my ($pairs, $body) = frontmatter("_layouts/$name.pox");
+    my ($pairs, $body) = frontmatter("layouts/$name.pox");
     my ($parent) = map { $_->[1] } grep { $_->[0] eq 'layout' } @$pairs;
     { body => $body, parent => $parent // '' };
   };

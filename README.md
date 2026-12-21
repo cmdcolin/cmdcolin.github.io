@@ -15,17 +15,17 @@ https://cmdcolin.github.io/
 `--no-watch` turn those off, `PORT=8080 ./bin/pox serve` picks another port, and
 `DRAFTS=1 ./bin/pox serve` includes drafts.
 
-Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`,
-partials in `_components/`. Markdown (`.md`) is rendered as is; `.pox` files are
-JSX-style templates, compiled to Perl. A page's output name comes from its name
-or its `permalink`, so `rss.pox` can write `/rss.xml`:
+Posts live in `posts/`, drafts in `drafts/`, pages in `pages/`, layouts in
+`layouts/`, partials in `components/`. Markdown (`.md`) is rendered as is;
+`.pox` files are JSX-style templates, compiled to Perl. A page's output name
+comes from its name or its `permalink`, so `rss.pox` can write `/rss.xml`:
 
     {page.title}   {url("/about")}   <slot />   <Head />
     {page.date && (<time>{page.date}</time>)}
     {content.posts.slice(0, 8).map(post => (<li>{post.title}</li>))}
 
-Drafts are in `_drafts/`. Syntax highlighting shells out to the `arborium` CLI,
-which must be on your PATH:
+Syntax highlighting shells out to the `arborium` CLI, which must be on your
+PATH:
 
     cargo install arborium-cli --version 2.18.1 --locked
 

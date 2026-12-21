@@ -1,5 +1,5 @@
 #!/bin/sh
-# Create a post: bin/new "My title" [directory under content/]
+# Create a post: bin/new "My title" [directory, default posts]
 set -eu
 
 # Treat text as bytes so utf-8 passes through untouched.
@@ -9,11 +9,8 @@ export LC_ALL
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
-. ./site.conf
-content=${content_dir:-content}
-
 title=${1:-}
-dir=${2:-$content/posts}
+dir=${2:-posts}
 if [ -z "$title" ]; then
   printf 'usage: pox new "Post title" [directory]\n' >&2
   exit 2
