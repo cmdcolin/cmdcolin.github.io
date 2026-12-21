@@ -1,3 +1,14 @@
 #!/bin/sh
 set -e
+# Format the staged files with oxfmt and stage the result. A file that also
+# has unstaged changes is left alone, so they don't get committed with it.
+if command -v oxfmt >/dev/null 2>&1; then
+  partial=$(git diff --name-only)
+  git diff --cached --name-only --diff-filter=ACMR |
+    while IFS= read -r f; do
+      printf '%s\n' "$partial" | grep -qxF -- "$f" && continue
+      oxfmt --no-error-on-unmatched-pattern -- "$f" >/dev/null
+      git add -- "$f"
+    done
+fi
 typos

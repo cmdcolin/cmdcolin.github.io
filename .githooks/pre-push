@@ -1,7 +1,12 @@
 #!/bin/sh
 set -e
+# A push can't pick up a new commit, so fix the files and stop the push.
 if command -v oxfmt >/dev/null 2>&1; then
-  oxfmt --check
+  if files=$(oxfmt --list-different); [ -n "$files" ]; then
+    oxfmt >/dev/null
+    printf 'oxfmt reformatted these files; commit them and push again:\n%s\n' "$files" >&2
+    exit 1
+  fi
 else
   echo "oxfmt not found, skipping format check" >&2
 fi
