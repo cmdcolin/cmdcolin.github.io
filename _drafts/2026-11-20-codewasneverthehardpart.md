@@ -56,6 +56,23 @@ The phrase gets used from every side:
   never worked on anything remotely complex"
   ([reddit](https://reddit.com/comments/1xnk3av/_/19s4gz51bn8f8))
 
+## My take
+
+I don't have a strong prior here, but my guess before looking was that people
+mean understanding people and the domain: what the user needs, what the
+requirements really are, and the social side of building software. The tally
+points that way. "Requirements / knowing what to build" and "People, product,
+leadership" are among the most common answers on both sites, at roughly a fifth
+of Hacker News comments each, followed by design. No single answer dominates,
+and a quarter of the Hacker News comments don't name a hard part at all
+
+That also matches what I found when I looked back through my own prompts to
+Claude Code. The prompts that changed the outcome were mostly about what the
+person at the screen needs to see and what the data really looks like, and
+hardly ever about how to write the code. I'm not sure that means the code was
+never the hard part, since an agent now writes most of mine. It might mean the
+hard part was always something else and typing was just where the time went
+
 ## Data
 
 - reddit: Arctic Shift archive, 5 programming subreddits, 2024 to Nov 2026. A
