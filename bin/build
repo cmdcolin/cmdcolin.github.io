@@ -19,9 +19,6 @@ use Pox::Markdown;
 use Pox::Template;
 use Pox::Minify;
 
-our %DATA;
-*DATA = \%Pox::Template::DATA;
-
 my %conf = map { @$_ } read_conf('site.conf');
 my $content = 'content';
 my $out = $conf{output_dir} || '_site';
@@ -32,15 +29,11 @@ make_path("$out/assets/css");
 
 # ------------------------------------------------------------------ site data
 
-my @now = gmtime;
-$DATA{"site.$_"} = $conf{"site_$_"} // '' for qw(title description url baseurl author lang);
-$DATA{'site.inlineCss'} = $conf{inline_css} // '';
-$DATA{'site.buildDate'} = strftime('%Y-%m-%d', @now);
-$DATA{'site.buildDateRfc822'} = strftime('%a, %d %b %Y %H:%M:%S +0000', @now);
-
-my $css = min_css(join '', map { read_file($_) . "\n" } sort glob 'assets/css/*.css');
-$DATA{'site.css'} = $css;
-write_file("$out/assets/css/main.css", "$css\n");
+my %site = map { $_ => $conf{"site_$_"} // '' } qw(title description url baseurl author lang);
+$site{inlineCss} = $conf{inline_css} // '';
+$site{buildDateRfc822} = strftime('%a, %d %b %Y %H:%M:%S +0000', gmtime);
+$site{css} = min_css(join '', map { read_file($_) . "\n" } sort glob 'assets/css/*.css');
+write_file("$out/assets/css/main.css", "$site{css}\n");
 
 # ------------------------------------------------------------------- scan
 #
@@ -67,10 +60,9 @@ sub scan_file {
   my ($ext) = $file =~ /\.([A-Za-z0-9]+)\z/;
   my ($pairs, $body) = frontmatter($path);
   my %meta = map { @$_ } @$pairs;
-  my @keys = map { $_->[0] } @$pairs;
   my %doc = (
     path => $path, dir => parent($rel), ext => $ext // '', body => $body,
-    name => $file =~ s/\.[A-Za-z0-9]+\z//r, meta => \%meta, keys => \@keys,
+    name => $file =~ s/\.[A-Za-z0-9]+\z//r, meta => \%meta,
   );
 
   my @levels = ('');
@@ -82,9 +74,7 @@ sub scan_file {
   for my $level (reverse @levels) {
     for my $pair (@{ $dirconf{$level} // [] }) {
       my ($key, $value) = @$pair;
-      next if $key eq 'group_title' || ($meta{$key} // '') ne '';
-      $meta{$key} = $value;
-      push @keys, $key;
+      $meta{$key} = $value if ($meta{$key} // '') eq '';
     }
   }
   return undef if !$drafts && ($meta{draft} // '') eq 'true';
@@ -108,7 +98,6 @@ sub scan_file {
   $doc{url} = $url;
   $doc{layout} = ($meta{layout} // '') eq '' ? 'page' : $meta{layout};
   @meta{qw(url date name)} = ($url, $date, $base);
-  push @keys, qw(url date name);
 
   if ($url =~ m{/\z}) {
     $doc{out} = "$out${url}index.html";
@@ -138,56 +127,24 @@ my %rank = map { $docs[$_] => $_ } 0 .. $#docs;
 
 # ------------------------------------------------------------ lists and feed
 #
-# Every directory gets a list of its documents (and its subdirectories'),
-# exposed to templates as content.<dir>.<n>.<field>.
+# Templates see content.<dir> (a directory's documents, subdirectories
+# included), feed and sitemap, each a list of frontmatter hashes.
 
-sub emit_doc {
-  my ($prefix, $doc) = @_;
-  $DATA{"$prefix.$_"} = $doc->{meta}{$_} // '' for @{ $doc->{keys} };
-}
-
-sub group_key { $_[0] eq '' ? 'content' : 'content.' . ($_[0] =~ tr{/}{.}r) }
-
-my %group_size;
-my @listed;    # [group key, index, doc]
+my (%content, @feed, @sitemap);
 for my $doc (@docs) {
-  next if ($doc->{meta}{list} // '') eq 'false';
-  my $dir = $doc->{dir};
-  while (1) {
-    my $key = group_key($dir);
-    my $idx = $group_size{$key}++;
-    emit_doc("$key.$idx", $doc);
-    push @listed, [$key, $idx, $doc];
-    last if $dir eq '';
-    $dir = parent($dir);
+  my $meta = $doc->{meta};
+  if (($meta->{list} // '') ne 'false') {
+    for (my $dir = $doc->{dir}; ; $dir = parent($dir)) {
+      push @{ $content{$dir} }, $meta;
+      last if $dir eq '';
+    }
   }
+  my $rss = $meta->{rss} // '';
+  push @feed, $meta if $rss ne '' && $rss ne '0' && $rss ne 'false' && @feed < ($conf{feed_limit} || 20);
+  next if ($meta->{sitemap} // '') eq 'false';
+  $meta->{priority} ||= $doc->{date} ne '' ? '0.7' : '0.5';
+  push @sitemap, $meta;
 }
-$DATA{"$_.length"} = $group_size{$_} for keys %group_size;
-for my $dir (keys %dirconf) {
-  my ($title) = map { $_->[1] } grep { $_->[0] eq 'group_title' } @{ $dirconf{$dir} };
-  $DATA{ group_key($dir) . '.title' } = $title if defined $title;
-}
-
-my @feed;
-for my $doc (@docs) {
-  my $rss = $doc->{meta}{rss} // '';
-  next if $rss eq '' || $rss eq '0' || $rss eq 'false';
-  last if @feed >= ($conf{feed_limit} || 20);
-  emit_doc('feed.' . @feed, $doc);
-  push @feed, $doc;
-}
-$DATA{'feed.length'} = @feed;
-
-my $n = 0;
-for my $doc (@docs) {
-  next if ($doc->{meta}{sitemap} // '') eq 'false';
-  my $priority = $doc->{meta}{priority} // '';
-  $priority = $doc->{date} ne '' ? '0.7' : '0.5' if $priority eq '';
-  $DATA{"sitemap.$n.$_->[0]"} = $_->[1]
-    for [url => $doc->{url}], [date => $doc->{date}], [priority => $priority];
-  $n++;
-}
-$DATA{'sitemap.length'} = $n;
 
 # ------------------------------------------------------------------ render
 
@@ -195,7 +152,7 @@ my %layouts;
 sub layout {
   my ($name) = @_;
   return $layouts{$name} //= do {
-    my ($pairs, $body) = frontmatter("_layouts/$name.astro");
+    my ($pairs, $body) = frontmatter("_layouts/$name.html");
     my ($parent) = map { $_->[1] } grep { $_->[0] eq 'layout' } @$pairs;
     { body => $body, parent => $parent // '' };
   };
@@ -204,45 +161,29 @@ sub layout {
 my %html;
 for my $doc (@docs) {
   next unless $doc->{ext} eq 'md' || $doc->{ext} eq 'markdown';
-  $html{$doc} = markdown(tpl_render_document($doc->{body}));
-}
-$DATA{ "$_->[0].$_->[1].excerpt" } = md_excerpt($html{ $_->[2] }, 200)
-  for grep { exists $html{ $_->[2] } } @listed;
-for my $i (0 .. $#feed) {
-  $DATA{"feed.$i.content"} = $html{ $feed[$i] } if exists $html{ $feed[$i] };
+  $html{$doc} = $doc->{meta}{content} = markdown($doc->{body});
 }
 
-my @page_keys;
 for my $doc (@docs) {
-  delete @DATA{@page_keys};
-  @page_keys = ();
-  my $set = sub {
-    $DATA{"page.$_[0]"} = $_[1];
-    push @page_keys, "page.$_[0]";
-  };
-  $set->($_, $doc->{meta}{$_} // '') for @{ $doc->{keys} };
-  $set->(url => $doc->{url});
-  $set->(date => $doc->{date});
-  $set->(ogType => $doc->{date} ne '' ? 'article' : 'website');
-
-  my $site_title = $DATA{'site.title'};
-  my $title = $doc->{meta}{title} // '';
-  $set->(seoTitle => $title ne '' ? $title : $site_title);
-  my $description = $doc->{meta}{description} // '';
+  my $meta = $doc->{meta};
+  my $description = $meta->{description} // '';
   $description = md_excerpt($html{$doc}, 200) if $description eq '' && exists $html{$doc};
-  $set->(seoDescription => $description eq '' ? $DATA{'site.description'} : $description);
+  my %page = (%$meta,
+    ogType => $doc->{date} ne '' ? 'article' : 'website',
+    seoTitle => ($meta->{title} // '') ne '' ? $meta->{title} : $site{title},
+    seoDescription => $description eq '' ? $site{description} : $description);
+  my %ctx = (site => \%site, content => \%content, feed => \@feed,
+    sitemap => \@sitemap, page => \%page);
 
-  my $body = $html{$doc} // tpl_render($doc->{body});
+  my $body = $html{$doc} // render($doc->{body}, \%ctx);
   my $name = $doc->{layout};
   for (1 .. 16) {
     last if $name eq '' || $name eq 'none';
     my $layout = layout($name);
     last if $layout->{body} eq '' && $layout->{parent} eq '';
-    $DATA{__slot} = $body;
-    $body = tpl_render($layout->{body});
+    $body = render($layout->{body}, { %ctx, slot => $body });
     $name = $layout->{parent};
   }
-  delete $DATA{__slot};
 
   $body = min_html($body) if $doc->{out} =~ /\.html\z/;
   make_path(dirname($doc->{out}));

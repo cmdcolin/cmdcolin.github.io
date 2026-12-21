@@ -5,7 +5,7 @@ use Exporter 'import';
 use Pox::Util;
 use Pox::Highlight;
 
-our @EXPORT = qw(markdown md_excerpt md_find_run md_strip_tags);
+our @EXPORT = qw(markdown md_excerpt);
 
 my %BLOCK_TAGS = %{ word_set(
   'address article aside blockquote center details dialog dir div dl dd dt'
@@ -44,11 +44,6 @@ sub md_excerpt {
     $text = trim($text) . '...';
   }
   return $text;
-}
-
-sub md_find_run {
-  my ($s, $from, $len) = @_;
-  return find_run($s, $from - 1, $len) + 1;
 }
 
 sub md_strip_tags {

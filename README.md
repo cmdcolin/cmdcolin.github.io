@@ -1,7 +1,7 @@
 # My blog
 
 Deployed on github pages, built with [pox](bin/pox), a small static site
-generator made of POSIX shell and Perl. No `node_modules`.
+generator made of Perl. No `node_modules`.
 
 https://cmdcolin.github.io/
 
@@ -15,7 +15,14 @@ https://cmdcolin.github.io/
 `--no-watch` turn those off, `PORT=8080 ./bin/pox serve` picks another port, and
 `DRAFTS=1 ./bin/pox serve` includes drafts.
 
-Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`.
+Posts live in `content/posts/`, pages in `content/`, layouts in `_layouts/`,
+partials in `_components/`. Markdown is rendered as is; other files (`.html`,
+`.xml`, `.txt`) are templates:
+
+    {{ page.title }}  {{{ slot }}}  {{ '/about' | url }}  {{ page.url | abs }}
+    {{#if page.date}}..{{else}}..{{/if}}
+    {{#each content.posts as post limit=8}}{{ post.title }}{{/each}}
+    {{> Head }}
 Drafts are in `_drafts/`. Syntax highlighting shells out to the `arborium` CLI,
 which must be on your PATH:
 

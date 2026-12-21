@@ -1,0 +1,14 @@
+---
+layout: default
+---
+<div>
+<h1>Colin Diesh</h1>
+{{{ slot }}}
+</div>
+<section>
+<h1>Posts</h1>
+<ul>
+{{#each content.posts as post limit=8}}<li><a href="{{ post.url | url }}">{{ post.date }} - {{ post.title }}</a></li>{{/each}}
+</ul>
+</section>
+<a href="{{ '/archive' | url }}">More posts...</a>

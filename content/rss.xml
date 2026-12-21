@@ -7,19 +7,19 @@ list: false
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-<title>{site.title}</title>
-<description>{site.description}</description>
-<link>{absUrl("/")}</link>
-<atom:link href={absUrl("/rss.xml")} rel="self" type="application/rss+xml" />
-<language>{site.lang}</language>
-<lastBuildDate>{site.buildDateRfc822}</lastBuildDate>
+<title>{{ site.title }}</title>
+<description>{{ site.description }}</description>
+<link>{{ '/' | abs }}</link>
+<atom:link href="{{ '/rss.xml' | abs }}" rel="self" type="application/rss+xml" />
+<language>{{ site.lang }}</language>
+<lastBuildDate>{{ site.buildDateRfc822 }}</lastBuildDate>
 <generator>pox</generator>
-{feed.map(item => (<item>
-<title>{item.title}</title>
-<link>{absUrl(item.url)}</link>
-<guid isPermaLink="true">{absUrl(item.url)}</guid>
-<pubDate>{dateRfc822(item.date)}</pubDate>
-<description>{item.content}</description>
-</item>))}
+{{#each feed as item}}<item>
+<title>{{ item.title }}</title>
+<link>{{ item.url | abs }}</link>
+<guid isPermaLink="true">{{ item.url | abs }}</guid>
+<pubDate>{{ item.date | rfc822 }}</pubDate>
+<description>{{ item.content }}</description>
+</item>{{/each}}
 </channel>
 </rss>

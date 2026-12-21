@@ -1,0 +1,16 @@
+<meta charset="utf-8">
+<link rel="icon" type="image/x-icon" href="{{ '/favicon.ico' | url }}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.seoTitle }}</title>
+<meta name="description" content="{{ page.seoDescription }}">
+<meta name="author" content="{{ site.author }}">
+<link rel="canonical" href="{{ page.url | abs }}">
+<meta property="og:type" content="{{ page.ogType }}">
+<meta property="og:title" content="{{ page.seoTitle }}">
+<meta property="og:description" content="{{ page.seoDescription }}">
+<meta property="og:url" content="{{ page.url | abs }}">
+<meta property="og:site_name" content="{{ site.title }}">
+<meta name="twitter:card" content="summary">
+{{#if page.date}}<meta property="article:published_time" content="{{ page.date | iso }}">{{/if}}
+<link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ '/rss.xml' | abs }}">
+{{#if site.inlineCss}}<style>{{{ site.css }}}</style>{{else}}<link rel="stylesheet" href="{{ '/assets/css/main.css' | url }}">{{/if}}
