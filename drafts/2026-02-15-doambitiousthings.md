@@ -7,7 +7,7 @@ Things I have done lately
 
 ## Quit caffeinated coffee
 
-This was a hard one for me. I think I have spent ears on a terrible
+This was a hard one for me. I think I have spent years on a terrible
 rollercoaster, where I would drink coffee in the morning, it would give me an
 upset stomach, and I would crave food to try to quell the pain but it was never
 very sufficient and I would spend the day in a half daze.

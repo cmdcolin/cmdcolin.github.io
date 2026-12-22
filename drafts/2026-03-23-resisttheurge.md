@@ -4,12 +4,12 @@ date: 2026-03-23
 ---
 
 Preface: I have many opinions that are pretty inconsistent (read: I am a
-hypocrite), so take post with a nice salty snack
+hypocrite), so take this post with a nice salty snack
 
 ## Intro
 
 Most everyone is now aware that the internet is being flooded with LLM generated
-text. The average quality of such text is quite low, and it tends to be evoke an
+text. The average quality of such text is quite low, and it tends to evoke an
 uncanny valley experience.
 
 However, there are legitimate qualities of LLMs. They are extremely powerful,
@@ -33,7 +33,7 @@ can be really silly. They often sound so full of themselves.
 
 But, the thing is, it gets results.
 
-- They text is less wishy washy
+- The text is less wishy washy
 - The LLM doesn't ask too many questions
 - The text is often very readable
 
@@ -41,7 +41,7 @@ But, the thing is, it gets results.
 
 Humans are often not comprehensive enough
 
-The text that AI posts are also very comprehensive, summarizing all the changes
+The text that AI posts is also very comprehensive, summarizing all the changes
 made for a PR
 
 But there is, I guarantee it, a distinctly non-human aspect to the way they

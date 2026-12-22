@@ -60,7 +60,7 @@ virtualization layer that breaks browser-native stuff like find-in-page
 
 ## Tension where in the system is best to cache
 
-If you cache at too low of a level, how do you know how big the cache can be. If
+If you cache at too low of a level, how do you know how big the cache can be? If
 you cache at a very high level, you have to wire that through every part of your
 app's code? I don't use redis, I am thinking about caching client side JS things
 

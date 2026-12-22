@@ -6,7 +6,7 @@ date: 2026-02-05
 ## Your life and work
 
 - More people might be paying attention to you than you think
-- Less people might be paying attention to you than you think
+- Fewer people might be paying attention to you than you think
 
 ## Be ambitious
 
@@ -14,7 +14,7 @@ At this stage, in the AI world, you can solve a lot of technical problems. Do
 hard things. Think also about real problems, but think about future problems
 also.
 
-Use AI to code. but don't post a thing that you 100% vibe coded and expect
+Use AI to code. But don't post a thing that you 100% vibe coded and expect
 anyone to care
 
 ## Be careful what information you let into your brain
