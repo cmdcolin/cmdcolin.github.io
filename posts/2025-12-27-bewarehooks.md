@@ -131,6 +131,6 @@ recommends to just not do this
 ## Footnote 2
 
 Part of this issue is really the use of complex objects in useEffect hooks. I
-have half the mind to make a type-aware eslint rule that type checks all
-arguments to be primitives, and require an eslint-disable-next-line for any
-non-primitive object
+have half a mind to make a type-aware eslint rule that type checks all arguments
+to be primitives, and require an eslint-disable-next-line for any non-primitive
+object

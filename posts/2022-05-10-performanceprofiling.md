@@ -116,7 +116,7 @@ mature, though some earlier results were available), but it let me compare the
 current release vs experimental branches, and over time, the experimental
 branches were merged and things got faster. [2]
 
-## Note that memory usage can be very important to your programs performance.
+## Note that memory usage can be very important to your program's performance.
 
 Excessive allocations will increase "GC pressure" (the garbage collector will
 invoke more Minor and Major GC, which you will see in your performance profiling

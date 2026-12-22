@@ -8,8 +8,8 @@ There are two hard problems in computer science:
 In this post we'll show how to memoize an async function, and how to invalidate
 the memoization when the promise throws an error.
 
-This helps us with being able to re-try because since the error is not cached,
-calling it again after an error retries automatically.
+This helps us with being able to re-try since the error is not cached, calling
+it again after an error retries automatically.
 
 Example async function:
 
@@ -159,9 +159,9 @@ async function getDataMemoized(signal) {
 }
 ```
 
-My team created,
+My team created
 [abortable-promise-cache](https://github.com/GMOD/abortable-promise-cache),
-tries to help with this scenario with a cleaner abstraction.
+which tries to help with this scenario with a cleaner abstraction.
 
 ## Footnote 4
 

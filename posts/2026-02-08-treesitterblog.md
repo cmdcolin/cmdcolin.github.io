@@ -25,9 +25,9 @@ docs.rs https://fasterthanli.me/articles/introducing-arborium
 
 There are a number of NPM packages that arborium distributes, which might seem
 like they make sense to use because I am using other js based infrastructure for
-this blog, however assume the use of a 'window' object and are made for running
-in the browser, while my goal was to statically generate the highlighted tags in
-order to achieve that minimal javascript and dependencies
+this blog, however they assume the use of a 'window' object and are made for
+running in the browser, while my goal was to statically generate the highlighted
+tags in order to achieve that minimal javascript and dependencies
 
 ## Statically generating the tree-sitter based highlighting from markdown with the arborium CLI
 

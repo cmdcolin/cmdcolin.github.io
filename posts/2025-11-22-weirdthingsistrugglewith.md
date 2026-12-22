@@ -40,7 +40,8 @@ and you will have to invest a lot of engineering work to even make it passable
 
 If you cache at too low of a level, how do you know how big the cache can be. If
 you cache at a very high level, you have to wire that through every part of your
-apps code? I don't use redis, I am thinking about caching client side js things.
+app's code? I don't use redis, I am thinking about caching client side js
+things.
 
 ## Tension where in the system is best to parallelize on
 

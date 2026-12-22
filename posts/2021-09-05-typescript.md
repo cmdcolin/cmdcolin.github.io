@@ -25,7 +25,7 @@ asks the computer if there are changes every 250ms or so). There is an
 alternative configuration for this to change it to a file watcher so it receives
 file system notifications on file change. There is discussion here on this.
 
-The main summary is that a env variable set to
+The main summary is that an env variable set to
 TSC_WATCHFILE=UseFsEventsWithFallbackDynamicPolling allows this
 
 https://github.com/microsoft/TypeScript/issues/31048

@@ -185,7 +185,7 @@ It's not common to write React without JSX, but as seen above, it can be done :)
 The React learning experience, when it's good, is quite nice. Many people find
 react 'easy to learn'. But there can be many roadblocks
 
-- You can be bogged down by many different sometimes conflicted learning
+- You can be bogged down by many different sometimes conflicting learning
   resources - The new docs at https://react.dev ideally make the learning
   experience better but honestly, it's still a web based resource, and it is
   easy to get distracted on ye olde' internet
@@ -210,7 +210,7 @@ react 'easy to learn'. But there can be many roadblocks
   `function MyComponent(props) { return <div>{props.name}</div> }` React
   components generally say
   `function MyComponent({name}) { return <div>{name}</div> }` even though the
-  two are equivalent
+  two are equivalent)
 
 - You can be confused by weird concepts like "controlled" components (and how
   React hooks like useState integrate with these) — see the useState appendix

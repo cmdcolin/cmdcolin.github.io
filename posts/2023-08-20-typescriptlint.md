@@ -90,10 +90,10 @@ https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint
 This rule is a true typescript classic if I do say so myself
 
 If you ever explicitly write the type `any`, you have to additionally,
-SHAEMFULLY, write out
+SHAMEFULLY, write out
 `// eslint-disable-next-line @typescript-eslint/no-explicit-any` to allow it to
-continue living on living as a line of code in your codebase. I happen to have
-done this many times.
+continue living on as a line of code in your codebase. I happen to have done
+this many times.
 
 Fail
 
@@ -118,8 +118,8 @@ function x(param: any) {
 Link:
 https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-floating-promises.md
 
-Do you ever look in your web console and see a "Uncaught (in promise)" error? Do
-you sheepishly blush, knowing your code is a terrible amalgamation of chaos?
+Do you ever look in your web console and see an "Uncaught (in promise)" error?
+Do you sheepishly blush, knowing your code is a terrible amalgamation of chaos?
 Well you SHOULD.
 
 But a shining light could come to you from this lint rule...you can turn on

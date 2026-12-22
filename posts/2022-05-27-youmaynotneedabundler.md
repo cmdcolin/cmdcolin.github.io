@@ -81,7 +81,7 @@ still have to consider:
 
 Add-on: Another concern brought up by users in discussion thread: There is a
 cost to having many small files, e.g. in app startup cost on serverless or any
-nodejs application to loading many small files off disk. To me, this is an app
+nodejs application of loading many small files off disk. To me, this is an app
 level concern, similar to bundling for the browser though.
 
 ## My suggestion: no bundler, no starter pack, just `tsc`
@@ -120,7 +120,7 @@ directly deploy a `dist` folder of `js` files to NPM.
 - The `"files": ["dist", "src"]` refers to publishing the `dist` and `src`
   directories, and src is used for the `sourceMap`
 
-### Example` tsconfig.json`
+### Example `tsconfig.json`
 
 ```json
 {
@@ -264,9 +264,9 @@ type checking using `jsdoc`, just use `allowJs`/`checkJs` flags in
 ## Footnote 5: What about if your library is using JSX/React?
 
 What about using React in your library? Bundlers are still not needed, and not
-even babel is needed: you can code your library as in `jsx` or `tsx` files and
-use `tsc` to compile it, and it will be converted to React.createElement
-statements (or the newer jsx transform if you elect to use it in your tsconfig).
+even babel is needed: you can code your library in `jsx` or `tsx` files and use
+`tsc` to compile it, and it will be converted to React.createElement statements
+(or the newer jsx transform if you elect to use it in your tsconfig).
 
 ## Footnote 6: 2025 update
 

@@ -43,9 +43,9 @@ by hand...and it would spit it out in seconds!
 
 My first experience with 'buying' into AI was purchasing $20 of API tokens from
 Anthropic, and using it with
-[Avante.nvim](https://github.com/yetone/avante.nvim) (tagline: "Use your Neovim
-like using Cursor AI IDE!"). I liked the minimalism of Avante.nvim, and got
-stuck with the keybindings, and didn't really want to try any others like
+[Avante.nvim](https://github.com/avante-corp/avante.nvim) (tagline: "Use your
+Neovim like using Cursor AI IDE!"). I liked the minimalism of Avante.nvim, and
+got stuck with the keybindings, and didn't really want to try any others like
 CodeCompanion. You could launch a chat sidebar with `<leader>aa` or get it to
 edit a block with visual select `<leader>ae`.
 
@@ -60,7 +60,7 @@ Around February 2025, Claude introduced
 [3.7](https://www.anthropic.com/news/claude-3-7-sonnet) which added extended
 thinking and improved agentic capabilities. Tool calling itself had been
 available since
-[Claude 3 (March 2024)](https://docs.anthropic.com/en/docs/build-with-claude/tool-use),
+[Claude 3 (March 2024)](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview),
 but 3.7 made it more practical for agentic workflows. Avante.nvim integrated
 these tool calling workflows, but they were not super reliable. I was pretty
 unhappy with the tool calling because it seemed like it did not work well. I
@@ -215,7 +215,7 @@ I read this essay sometime in 2025 and it was influential to me regarding
 vendoring: https://htmx.org/essays/vendoring/
 
 I am a big fan of using libraries, but the open source library ecosystem is
-threatened by giant hacks like Shai-Halud
+threatened by giant hacks like Shai-Hulud
 (https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem).
 
 Vendoring can maybe help, but you also become responsible for maintaining this

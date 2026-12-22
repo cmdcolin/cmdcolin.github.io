@@ -132,7 +132,7 @@ export async function generateMetadata({
 
 ## Step 4. Fix the cart being ahead of the horse: parse the markdown blogposts
 
-In the last post, I use functions "getAllPosts" and "getPostById", these are
+In the last step, I use functions "getAllPosts" and "getPostById", these are
 functions that I define that parse my markdown blog posts.
 
 So let's make those functions. The code below performs markdown parsing manually
@@ -306,7 +306,7 @@ Then add a "predeploy" and "deploy" script to package.json
 ```
 
 Then when you use `npm run deploy` it will build, push to github pages, and push
-to the regular content to the main branch too
+the regular content to the main branch too
 
 ## Result
 

@@ -63,7 +63,7 @@ fatal: unable to read 26cfc5964dfa5355a1747eb6eec6250aab5212d5
 
 ## What is better?
 
-My take: Use ruplacer https://github.com/dmerejkowsky/ruplacer
+My take: Use ruplacer https://github.com/your-tools/ruplacer
 
 This tool won't try to replace stuff in your .git directory. It will also skip
 anything in .gitignore including e.g. node_modules. I was delighted to discover

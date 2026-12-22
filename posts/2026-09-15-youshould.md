@@ -58,8 +58,8 @@ are...'worthwhile'.
 
 - You should realize that using agents to write tutorials for your GUI software
   can improve accessibility, since they use accessible selectors
-- You should realize that your point-and-click GUI software is a bottleneck
-  potentially scalability issue, and make CLI solutions
+- You should realize that your point-and-click GUI software is a bottleneck and
+  potential scalability issue, and make CLI solutions
 
 ## Rewrites and refactoring
 
@@ -92,7 +92,7 @@ are...'worthwhile'.
 - You should likely be using the same lingo opus likes, however cringy, back to
   it. Tell it to 'spike' a prototype ;)
 - You should be using Claude artifacts extensively...create an artifact to help
-  you see screenshots, see results visually, before you land stuff:w
+  you see screenshots, see results visually, before you land stuff
 
 ## Others are saying
 

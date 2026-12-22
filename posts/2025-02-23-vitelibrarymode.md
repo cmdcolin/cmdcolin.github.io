@@ -95,7 +95,7 @@ to wonder why anyone would do this
   byte size savings from minification
 - They feel deeply connected to memes about node_modules folders being a black
   hole and think minifying might help
-- They feel bad for NPMs servers having to serve so much data, and think
+- They feel bad for NPM's servers having to serve so much data, and think
   minifying could help save the internet (see articles titled "I saved NPM from
   serving 440gb per week by removing THIS ONE LINER")
 - They like inscrutable things
@@ -113,9 +113,9 @@ minifies by default)
   bundling, they are not getting the updates
 - They may end up with duplicate dependencies, that could even be incompatible
   in insane ways
-- The vite library technique only (to my knowledge) has the technique of
-  one-by-one externalizing dependencies e.g. only externalize React. Personal
-  note: I really don't like this. Why do you think that you externalize React in
+- Vite library mode only (to my knowledge) has the technique of one-by-one
+  externalizing dependencies e.g. only externalize React. Personal note: I
+  really don't like this. Why do you think that you externalize React in
   particular? Yes, it is because having multiple versions of React on a page
   causes the most insane error messages the world has ever seen. I only wrote
   this blogpost because of one of these errors. I wasn't able to consume a plain
@@ -141,7 +141,7 @@ I enjoy getting regular bugfixes and improvements. I like good library hygiene
 I have previously written about why you may NOT need a bundler for your library
 here https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler.
 
-I also wrote a small article about a bundler-less way to make a pure-ESM
+I also wrote a small article about a bundler-less way to make pure-ESM
 typescript packages here https://cmdcolin.github.io/posts/2025-01-12-pureesm
 
 ## Footnote 1
@@ -159,5 +159,5 @@ https://github.com/developit/microbundle/wiki/How-Microbundle-decides-which-depe
 I changed the title to explicitly say that I think it is bad for libraries that
 are published to NPM.
 
-If you want to make a single file build that people can use in script tag, then
-you can use it
+If you want to make a single file build that people can use in a script tag,
+then you can use it

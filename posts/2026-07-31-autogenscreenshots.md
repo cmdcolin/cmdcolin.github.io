@@ -11,7 +11,7 @@ This is nice, but it doesn’t really scale. These screenshots don’t tell the 
 the exact steps you took to achieve this with your app, and making complex,
 multi-step tutorials is hard to maintain over time as the app changes.
 Oftentimes, a tutorial isn't even written, leaving the knowledge bank of how to
-do things in your brain..
+do things in your brain.
 
 To externalize this brain-only content, you should make your documentation
 system more automated. Specifically: you should aim to make the screenshots in

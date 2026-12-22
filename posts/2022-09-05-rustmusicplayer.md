@@ -23,12 +23,12 @@ bit much. I stepped to using `gtk4-rs` directly.
 
 ### Create a "spreadsheet style" data grid of tracks with `ColumnView`
 
-Then, I wanted to create a data grid showing to display e.g. a table with
-artist, track, album, etc. I chose to use the GTK
+Then, I wanted to create a data grid to display e.g. a table with artist, track,
+album, etc. I chose to use the GTK
 [`ColumnView`](https://docs.gtk.org/gtk4/class.ColumnView.html) to drive this. I
 stumbled around looking for example code, but there was none specifically for
 the `ColumnView`. I also realized the `ListView` example from the `gtk4-rs`
-examples with its factory function had similar needs that the `ColumnView`.
+examples with its factory function had similar needs to the `ColumnView`.
 
 I found out that I basically needed to create a `ListStore`. I thought if I
 could make my own `GObject` subclass, it would solve everything, but I had
@@ -72,7 +72,7 @@ main" and not anywhere else, or it would just play a short blip of audio
 `rodio`
 [`Sink`](https://docs.rs/rodio/0.14.0/rodio/struct.Sink.html#method.stop)
 instance (which you pass audio to) cannot stop and then play new song xref
-(https://github.com/RustAudio/rodio/issues/315). To workaround, I replace it
+(https://github.com/RustAudio/rodio/issues/315). To work around, I replace it
 with a new `Sink`.
 
 This required me to learn about `RefCell`. I googled probably about 50 things
@@ -86,7 +86,7 @@ borrow the `RefCell` mutably to replace it with a new `Sink`.
 I also wanted to have the option of reading and writing audio metadata.
 Symphonia only reads metadata, so I found the `lofty` crate.
 
-I also realized that reading tens of thousands of file's metadata at each app
+I also realized that reading tens of thousands of files' metadata at each app
 startup would be slow, so I endeavored to store that data in an `sqlite`
 database. I found that music players like `foobar2000` and `0xdeadbeef` have
 databases of track metadata also (Example folder on `foobar2000` (1.x) for this
