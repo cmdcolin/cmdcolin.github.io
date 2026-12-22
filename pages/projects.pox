@@ -8,7 +8,7 @@ title: Projects
 <h2>Note</h2>
 <p>
   This page mostly highlights funny side-projects that I do in my spare time
-  as opposed to my work main work efforts
+  as opposed to my main work efforts
 </p>
 <p>
   See my 
@@ -23,7 +23,7 @@ title: Projects
   <li>
     <a href="https://github.com/cmdcolin/maf2bed">maf2bed</a> - A small rust
     command line tool to convert MAF to bedtabix, used along with 
-    <a href="https://github.com/cmdcolin/jbrowse-plugin-mafviewer">
+    <a href="https://github.com/GMOD/jbrowse-plugin-mafviewer">
       mafviewer
     </a> 
     jbrowse plugin (2023)
@@ -87,7 +87,7 @@ title: Projects
   </li>
   <li>
     <a href="https://github.com/cmdcolin/genomesignals">genomesignals</a> - a
-    list different types of 'signals' that exist in the genome
+    list of different types of 'signals' that exist in the genome
   </li>
   <li>
     <a href="https://github.com/cmdcolin/awesome-jbrowse">awesome-jbrowse</a> 
@@ -180,7 +180,7 @@ title: Projects
   </li>
   <li>
     <a href="https://github.com/cmdcolin/slaphappy">slap happy</a> -
-    Retrofitted a arcade cabinet with a raspberry pi (2018)
+    Retrofitted an arcade cabinet with a raspberry pi (2018)
   </li>
 </ul>
 
