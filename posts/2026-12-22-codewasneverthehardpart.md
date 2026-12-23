@@ -1,6 +1,6 @@
 ---
 title: A data analysis of 'Code was never the hard part'
-date: 2026-11-20
+date: 2026-12-22
 ---
 
 A common refrain in debates about AI and programming jobs is "code was never the
@@ -61,10 +61,11 @@ The phrase gets used from every side:
 I don't have a strong prior here, but my guess before looking was that people
 mean understanding people and the domain: what the user needs, what the
 requirements really are, and the social side of building software. The tally
-points that way. "Requirements / knowing what to build" and "People, product,
-leadership" are among the most common answers on both sites, at roughly a fifth
-of Hacker News comments each, followed by design. No single answer dominates,
-and a quarter of the Hacker News comments don't name a hard part at all
+points that way. "Requirements / knowing what to build" is the most common named
+answer on both sites. "People, product, leadership" ties it on Hacker News, at
+roughly a fifth of comments each, but is much less common on reddit. No single
+answer dominates. A quarter of the Hacker News comments don't say what the hard
+part is, and about a fifth say the phrase is cope
 
 That also matches what I found when I looked back through my own prompts to
 Claude Code. The prompts that changed the outcome were mostly about what the
