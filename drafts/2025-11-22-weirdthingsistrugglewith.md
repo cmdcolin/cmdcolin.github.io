@@ -143,6 +143,6 @@ started as a static JSON file
   GC handles it fine and the complexity isn't worth it. Until you hit the one
   case where it absolutely is
 - Tension between handling errors locally versus bubbling them up. If you catch
-  an error deep in the call stack, you can give a specific message but the
-  caller never knows something went wrong. If you bubble it up, the caller can
-  decide, but now every layer has to deal with the error case
+  an error deep in the call stack, you can give a specific message, but if you
+  stop there the caller never knows something went wrong. If you bubble it up,
+  the caller can decide, but now every layer has to deal with the error case
