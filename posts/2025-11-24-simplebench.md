@@ -32,8 +32,12 @@ language or scenario
 If you are already using vitest (it is a very popular test library), you might
 be happy to know that there is a subtool called `vitest bench` that is built-in.
 
+_Update: the code below is for Vitest 4. In Vitest 5, `bench` comes from the
+test context, see the
+[migration guide](https://vitest.dev/guide/migration.html)._
+
 Simply make a file like `file.bench.ts` and it will be invoked by
-`vitest bench`. API ref https://vitest.dev/api/#bench
+`vitest bench`. API ref https://vitest.dev/guide/benchmarking
 
 But how do you create a `vitest bench` setup to compare two branches?
 
@@ -55,7 +59,7 @@ benchmark itself to report the branchname in the report output.
 set -e
 
 CURRENT_BRANCH=$(git branch --show-current)
-BRANCH1="${1:-master}"
+BRANCH1="${1:-main}"
 BRANCH2="${2:-$CURRENT_BRANCH}"
 
 if ! git diff --quiet || ! git diff --cached --quiet; then
@@ -253,7 +257,7 @@ for cmd in "${commands[@]}"; do
   echo "  - $cmd"
 done
 
-hyperfine -i --export-json "$output_json.json" --warmup 1 --runs 8 "${names[@]}" "${commands[@]}"
+hyperfine -i --export-json results/bench.json --warmup 1 --runs 8 "${names[@]}" "${commands[@]}"
 echo -e "\n"
 
 ```

@@ -113,9 +113,10 @@ minifies by default)
   bundling, they are not getting the updates
 - They may end up with duplicate dependencies, that could even be incompatible
   in insane ways
-- Vite library mode only (to my knowledge) has the technique of one-by-one
-  externalizing dependencies e.g. only externalize React. Personal note: I
-  really don't like this. Why do you think that you externalize React in
+- Vite library mode docs only show one-by-one externalizing of dependencies e.g.
+  only externalize React (Rollup's `external` also accepts a regex or a
+  function, so you can externalize everything in `dependencies`). Personal note:
+  I really don't like this. Why do you think that you externalize React in
   particular? Yes, it is because having multiple versions of React on a page
   causes the most insane error messages the world has ever seen. I only wrote
   this blogpost because of one of these errors. I wasn't able to consume a plain

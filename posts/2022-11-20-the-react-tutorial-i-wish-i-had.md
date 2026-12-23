@@ -156,8 +156,8 @@ questions.
 ### Appendix: Why list items need keys
 
 Keys help React identify which items in a list changed, were added, or were
-removed. Without them, React would have to re-render the entire list on every
-update instead of updating only the affected items.
+removed. Without them React falls back to the position in the list (and warns),
+so inserting or reordering items can leave state attached to the wrong one.
 
 ### Appendix: JSX explained
 

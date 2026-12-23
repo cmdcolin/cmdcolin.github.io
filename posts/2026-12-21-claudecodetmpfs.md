@@ -82,6 +82,9 @@ it. Also, tmpfs lives in RAM, but this wasn't a memory problem for me [^ram]
     RAM. If you have no swap, a full /tmp could hurt more. `free -h` (the
     `shared` column is mostly tmpfs) will tell you what's going on in yours
 
+See also:
+[Too many Claude Codes, too many tsservers](/posts/2026-12-22-claudecodetsserver)
+
 [1]: https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html
 [2]:
   https://code.claude.com/docs/en/claude-directory.md#session-scratchpad-directory

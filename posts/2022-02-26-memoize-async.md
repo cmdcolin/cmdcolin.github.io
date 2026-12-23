@@ -17,9 +17,7 @@ Example async function:
 async function getData() {
   const ret = await fetch('https://some.hardcoded.resource/file.json')
   if (!ret.ok) {
-    throw new Error(
-      `Failed to fetch ${url} HTTP ${ret.status} ${await ret.text()}`,
-    )
+    throw new Error(`Failed to fetch HTTP ${ret.status} ${await ret.text()}`)
   }
   return ret.json()
 }
@@ -28,21 +26,22 @@ async function getData() {
 Here is a technique that can be used to memoize this function
 
 ```js
+let promise
 function getDataMemoized() {
-  if (!this.promise) {
-    this.promise = getData().catch(e => {
-      this.promise = undefined
+  if (!promise) {
+    promise = getData().catch(e => {
+      promise = undefined
       throw e
     })
   }
-  return this.promise
+  return promise
 }
 ```
 
-The promise is held in this.promise, and the important part of this function is
-that when I get an error, I clear this.promise and re-throw the error. The
-caller of the function, on error, will receive the error message, but caching
-will not take place, allowing retries to take place later on.
+The promise is held in `promise`, and the important part of this function is
+that when I get an error, I clear `promise` and re-throw the error. The caller
+of the function, on error, will receive the error message, but caching will not
+take place, allowing retries to take place later on.
 
 ## Footnote 0: Arguments to function
 
@@ -158,6 +157,9 @@ async function getDataMemoized(signal) {
   return promise
 }
 ```
+
+Note: this sketch assumes `getData` passes the signal to `fetch`, and it only
+counts callers that pass a signal.
 
 My team created
 [abortable-promise-cache](https://github.com/GMOD/abortable-promise-cache),

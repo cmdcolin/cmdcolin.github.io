@@ -11,6 +11,9 @@ However, in certain cases, the blog authors can actually make posts about how
 they modified their blog infrastructure in order to fulfill their blog posting
 quota.
 
+_Update: the blog now uses [pox](https://github.com/cmdcolin/pox) instead of
+Astro. It still highlights with the arborium CLI._
+
 Here, I will describe an effort in this vein where I used arborium to achieve
 tree-sitter based syntax highlighting for posts on this blog
 

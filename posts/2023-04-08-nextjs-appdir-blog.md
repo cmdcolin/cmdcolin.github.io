@@ -9,7 +9,8 @@ show how you can make your own static site with it. Static export of the Next.js
 https://nextjs.org/blog/next-13-3#static-export-for-app-router
 
 Update 2025: converted the blog to use astro. The next.js rollercoaster was fun
-while it lasted
+while it lasted. Update 2026: now [pox](https://github.com/cmdcolin/pox). Note
+that from Next 15, `params` is a Promise you need to `await`
 
 ## TL;DR
 
@@ -140,7 +141,7 @@ using unified/remark/rehype and allows github flavored markdown. See Footnote 1
 for more info. So first install these
 
 ```bash
-npm install gray-matter unified remark-gfm remark-parse remark-rehype rehype-stringify rehype-autolink-headings rehype-slug @leafac/rehype-shiki shiki
+npm install gray-matter unified remark-gfm remark-parse remark-rehype rehype-stringify rehype-autolink-headings rehype-slug rehype-pretty-code shiki
 ```
 
 And then, add this code
@@ -173,7 +174,6 @@ function getParser() {
     .use(rehypePrettyCode, {
       theme: 'one-dark-pro',
     })
-    .use(rehypeStringify)
     .use(rehypeStringify)
     .use(rehypeSlug)
     .use(rehypeAutolinkHeadings, {

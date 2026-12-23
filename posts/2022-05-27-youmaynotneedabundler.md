@@ -161,7 +161,7 @@ Some options you have include
   now)
 - Possibly something else? Node now has a built-in test runner. It will be a
   slow road to adoption but might become more popular over time
-  https://fusebit.io/blog/node-testing-comes-to-core/
+  https://web.archive.org/web/20221208064650/https://fusebit.io/blog/node-testing-comes-to-core/
 
 ## Conclusion
 

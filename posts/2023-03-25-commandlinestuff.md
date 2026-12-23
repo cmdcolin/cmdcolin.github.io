@@ -75,8 +75,7 @@ my workflow
   `console.log({|})` or `console.log(|)` where | indicates where the cursor goes
   after hitting enter. The `console.log({})` is very handy because if you fill
   in `console.log({variable})` then the output will be `{variable:5}` so you get
-  the variable name and value easily (ref
-  https://github.com/cmdcolin/dotfiles/blob/master/lua/snips.lua)
+  the variable name and value easily
 
 ## Typescript
 

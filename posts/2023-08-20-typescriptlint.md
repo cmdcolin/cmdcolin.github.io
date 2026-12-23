@@ -84,8 +84,7 @@ enabling, if it even is possible at this point (smdh)
 
 ### @typescript-eslint/no-explicit-any
 
-Link:
-https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-explicit-any.md
+Link: https://typescript-eslint.io/rules/no-explicit-any/
 
 This rule is a true typescript classic if I do say so myself
 
@@ -115,8 +114,7 @@ function x(param: any) {
 
 ### @typescript-eslint/no-floating-promises
 
-Link:
-https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-floating-promises.md
+Link: https://typescript-eslint.io/rules/no-floating-promises/
 
 Do you ever look in your web console and see an "Uncaught (in promise)" error?
 Do you sheepishly blush, knowing your code is a terrible amalgamation of chaos?
@@ -228,7 +226,8 @@ but we can't have nice things
 ### unicorn/no-array-for-each (and @typescript-eslint/prefer-for-of)
 
 Link 1:
-https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-for-each.md
+https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-for-each.md
+(the rule is now called `unicorn/no-for-each`)
 
 Link 2: see also https://typescript-eslint.io/rules/prefer-for-of/
 
@@ -255,11 +254,14 @@ for (const elt of array) {
 ```
 
 There is also an explanation at the rule link
-(https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-for-each.md)
+(https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-for-each.md)
 that there is improved "type narrowing" and better detection of unused variables
 with the for-loop for typescript users.
 
 ### @typescript-eslint/prefer-ts-expect-error
+
+_Update: deprecated, use `@typescript-eslint/ban-ts-comment`, which is in the
+recommended set._
 
 Link: https://typescript-eslint.io/rules/prefer-ts-expect-error/
 
@@ -274,14 +276,14 @@ jungle might one day change, causing that comment to one day be unneeded.
 Fail
 
 ```typescript
-// ts-ignore
+// @ts-ignore
 doSomethingReallyDumb()
 ```
 
 Pass
 
 ```typescript
-// ts-expect-error
+// @ts-expect-error
 doSomethingReallyDumb() // cool we're ok now
 ```
 

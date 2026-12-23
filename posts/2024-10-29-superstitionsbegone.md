@@ -65,7 +65,7 @@ of the types.
 
 In a small number of cases, I had to keep a couple of superstitious
 if-statements alive with a disable-next-line
-`// eslint-disable-next-line for @typescript-eslint/no-unnecessary-condition`
+`// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition`
 
 ...but these are generally due to poor typescript typing, and are probably a
 signal to refactor!

@@ -5,6 +5,10 @@ title: >-
 date: 2021-09-05
 ---
 
+_Update: TypeScript 4.9 (2022) made file system events the default, so you
+probably don't need this anymore
+([release notes](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html#file-watching-now-uses-file-system-events))._
+
 TL;DR:
 
 add this to your bashrc

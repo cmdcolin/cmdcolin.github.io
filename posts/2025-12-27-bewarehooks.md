@@ -124,7 +124,8 @@ solve it.
 ## Footnote 1
 
 I was alerted to the fact that eslint-plugin-react-hooks actually allows you to
-check custom hooks with exhaustive-deps with advanced configuration
+check custom hooks that take a dependency array (not the case above) with
+exhaustive-deps with advanced configuration
 https://www.npmjs.com/package/eslint-plugin-react-hooks however it also
 recommends to just not do this
 

@@ -340,7 +340,7 @@ Add a `postversion` script that pushes the tag to your repo after your publish
 We can use this to do incremental/watch builds
 
 ```sh
-npm run build --watch
+npm run build -- --watch
 # or
 yarn build --watch
 ```
@@ -348,7 +348,7 @@ yarn build --watch
 ## Adding testing with ts-jest
 
 You can use ts-jest to test your code. This involves installing jest,
-typescript, ts-jest, @types/jest, and then initializing a jest.config.json
+typescript, ts-jest, @types/jest, and then initializing a jest.config.js
 
 ```sh
 npm i -D jest typescript

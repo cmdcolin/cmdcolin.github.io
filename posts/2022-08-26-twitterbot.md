@@ -3,6 +3,9 @@ title: Making a twitter bot in the year 2022 with node.js
 date: 2022-08-26
 ---
 
+_Update: the X API now uses pay-per-use pricing, and this was written against
+the old free access. Some endpoints may have changed too._
+
 Recently, we made the logistic map fractal visualizer app, but, how do we keep
 USER ENGAGEMENT METRICS up? Gotta make a twitter bot to post fractals, that's
 how!
