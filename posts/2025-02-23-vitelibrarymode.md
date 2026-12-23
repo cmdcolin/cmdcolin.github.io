@@ -114,14 +114,14 @@ minifies by default)
 - They may end up with duplicate dependencies, that could even be incompatible
   in insane ways
 - Vite library mode docs only show one-by-one externalizing of dependencies e.g.
-  only externalize React (Rollup's `external` also accepts a regex or a
-  function, so you can externalize everything in `dependencies`). Personal note:
-  I really don't like this. Why do you think that you externalize React in
-  particular? Yes, it is because having multiple versions of React on a page
-  causes the most insane error messages the world has ever seen. I only wrote
-  this blogpost because of one of these errors. I wasn't able to consume a plain
-  old function component that I exported from a package I tried to make with
-  vite library mode.
+  only externalize React. Personal note: I really don't like this. Why do you
+  think that you externalize React in particular? Yes, it is because having
+  multiple versions of React on a page causes the most insane error messages the
+  world has ever seen. I only wrote this blogpost because of one of these
+  errors. I wasn't able to consume a plain old function component that I
+  exported from a package I tried to make with vite library mode. (Rollup's
+  `external` also accepts a regex or a function, so you can externalize
+  everything in `dependencies`)
 - Users of your library will have very little recourse to fix the issue
   (particularly combined with the minification), so they will not be able to use
   a yarn `resolution` to lock to a working version or use `yarn link` to get a

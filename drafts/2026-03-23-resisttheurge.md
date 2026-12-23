@@ -8,12 +8,12 @@ hypocrite), so take this post with a nice salty snack
 
 ## Intro
 
-This post is in response to me doing this. I did this, and it was not the right
-approach. The clearest example is the paper I tried to write with Claude, which
-I described in [Beware local minima](/posts/2026-12-22-minima/). It came out
-staccato and robotic, and I could not prompt my way out of it. In the end I
-wrote it by hand anyway, and the generated version had made it harder to think
-clearly about my own writing.
+This post is in response to me writing with an LLM. I did this, and it was not
+the right approach. The clearest example is the paper I tried to write with
+Claude, which I described in [Beware local minima](/posts/2026-12-22-minima/).
+It came out staccato and robotic, and I could not prompt my way out of it. In
+the end I wrote it by hand anyway, and the generated version had made it harder
+to think clearly about my own writing.
 
 Most everyone is now aware that the internet is being flooded with LLM generated
 text. The average quality of such text is quite low, and it tends to evoke an

@@ -1,22 +1,20 @@
 ---
 title: A data analysis of 'Code was never the hard part'
-date: 2026-12-22
+date: 2026-11-20
 ---
 
 A common refrain in debates about AI and programming jobs is "code was never the
-hard part". I had claude check how often this is said on reddit, Hacker News and
+hard part". I had Claude check how often this is said on reddit, Hacker News and
 lobste.rs, and what people say the hard part is
 
 ## Is it getting more common?
 
 ![Hacker News comments using the phrase, per million posts and comments, by quarter, with the insult thread labelled](/media/codewasneverthehardpart_hn_growth.png)
 
-- The wording is old, showing up on Hacker News in
-  [2009](https://news.ycombinator.com/item?id=426044) and
+- The wording is old, showing up on Hacker News as early as
   [2013](https://news.ycombinator.com/item?id=5522990)
 - It was rare for years, then took off in 2025 and again in 2026, even leaving
   out the one big thread arguing about it
-- reddit shows a similar rise
 - Posts and threads about it:
   - [Generating code was never the hard part](https://nick.scialli.me/blog/generating-code-was-never-the-hard-part/),
     a blog post (2024)
