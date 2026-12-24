@@ -11,6 +11,10 @@ on:
 - Sending the tests to other computers
 - Stopping agents from breaking main, or each other's work
 
+For most of these you can ask Claude to set it up for you, so I give the prompt
+instead of a script. They include some things that I had to find out the hard
+way
+
 My laptop has 32GB of RAM and 8 cores (16 threads). As I write this its load
 average is 35, about twice what it can run at once
 
@@ -101,37 +105,13 @@ Agents start dev servers and forget about them. I had 9 Astro servers running
 from git worktrees that had already been deleted. Stopping those and the
 TypeScript servers took my swap from 34GB to 12GB
 
-You can have a hook do this. This script stops any node process whose folder has
-been deleted, dev server or not (Linux only):
+A [hook](https://code.claude.com/docs/en/hooks) is a command that Claude Code
+runs for you at certain moments, so you can have one do this cleanup. Ask
+Claude:
 
-```bash
-#!/bin/bash
-for proc in /proc/[0-9]*; do
-  if [[ $(readlink $proc/exe) == */node && $(readlink $proc/cwd) == *' (deleted)' ]]; then
-    kill ${proc#/proc/}
-  fi
-done 2>/dev/null
-exit 0
-```
-
-Save it as `~/.claude/kill-orphans.sh` and run `chmod +x` on it. A
-[hook](https://code.claude.com/docs/en/hooks) is a command that Claude Code runs
-for you at certain moments, and this one runs the script every time a session
-starts. It goes in `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [{ "type": "command", "command": "~/.claude/kill-orphans.sh" }]
-      }
-    ]
-  }
-}
-```
-
-It leaves servers in folders that still exist alone
+> Add a SessionStart hook to my ~/.claude/settings.json that kills any node
+> process whose working directory has been deleted. Leave servers in folders
+> that still exist alone. Show me what it would kill before you turn it on
 
 ## Make lint, typecheck and tests fast because agents run them constantly
 
@@ -160,63 +140,22 @@ check that the faster tests still failed
 Even with a faster typecheck, a dozen agents running one at the same time is
 about 19GB of memory (12 x 1.6GB), which can make your computer swap. It is
 faster overall if they wait their turn, which is called a concurrency limit (or
-a semaphore). This script runs any command, but only lets two of them run at a
-time:
+a semaphore). Ask Claude:
 
-```bash
-#!/bin/bash
-# Run a command, but only let 2 of them run at a time on this computer
-# No flock (e.g. on macOS)? Just run it
-command -v flock >/dev/null || exec "$@"
-mkdir -p /tmp/heavy-slots
-while true; do
-  for i in 1 2; do
-    exec 9>/tmp/heavy-slots/$i
-    if flock -n 9; then
-      "$@" 9>&-
-      exit $?
-    fi
-  done
-  sleep 1
-done
-```
+> Make a script at scripts/heavy that runs any command, but only lets 2 of them
+> run at a time on this computer, across all my worktrees. The others should
+> wait for a free slot, and a slot should free up if its command crashes. Use it
+> for the typecheck and test scripts in package.json, and make sure one heavy
+> command never calls another, since they could end up waiting on each other
 
-Save it as `scripts/heavy` in your repo, run `chmod +x` on it, and put it in
-your package.json scripts, e.g. `"typecheck": "./scripts/heavy tsc --noEmit"`.
-It uses `flock`, which comes with Linux but not macOS. Don't have one `heavy`
-command call another, or they can end up waiting on each other. Time spent
-waiting also counts toward Claude's command timeout
+Time spent waiting also counts toward Claude's command timeout
 
 Claude will sometimes ignore your script and run `npx tsc` directly. You can ask
-it not to in CLAUDE.md, but a hook catches it. This one (it needs `jq`) blocks
-the command and tells Claude what to run instead. Save it as
-`~/.claude/refuse-tsc.sh` and `chmod +x` it:
+it not to in CLAUDE.md, but a hook catches it:
 
-```bash
-#!/bin/bash
-cmd=$(jq -r '.tool_input.command')
-re='(^|[;&|] *)(timeout [^ ]+ )?(npx |pnpm (exec )?)?tsc( |$)'
-if [[ $cmd =~ $re ]]; then
-  echo "Don't run tsc directly. Run: pnpm typecheck" >&2
-  exit 2
-fi
-```
-
-Then add it to `~/.claude/settings.json`. If you added the `SessionStart` hook
-from earlier, `PreToolUse` goes next to it inside the same `"hooks"`:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "~/.claude/refuse-tsc.sh" }]
-      }
-    ]
-  }
-}
-```
+> Add a PreToolUse hook that blocks running tsc directly, including through npx
+> or pnpm, and tells you to run pnpm typecheck instead. Test that it blocks
+> those and still allows pnpm typecheck
 
 ## Run tests on other computers to take load off your own
 
@@ -244,44 +183,20 @@ would have, the extra computers help you run them all
 ssh-copy-id you@othercomputer.local
 ```
 
-3. Give it a short name in `~/.ssh/config`:
+Claude can do the rest:
 
-```
-Host testbox
-  HostName othercomputer.local
-  User you
-  ControlMaster auto
-  ControlPath ~/.ssh/cm-%r@%h:%p
-  ControlPersist 10m
-```
+> I can ssh to you@othercomputer.local. Call it testbox in my ~/.ssh/config and
+> make ssh reuse one connection. Install what this repo needs to run its tests
+> there. Then make a test-remote.sh that copies my code over with rsync,
+> including uncommitted changes but not node_modules or .git, and runs the tests
+> there. Give each worktree its own folder on testbox, and never delete anything
+> outside of those folders. Add a note to CLAUDE.md to run the full tests with
+> this and not on my computer
 
-4. Install node, pnpm, git and whatever else your tests need, then check that
-   `ssh testbox 'node -v && pnpm -v'` works. Commands run this way can have a
-   shorter PATH than when you log in
-
-The `.local` name usually works on a home network, but you can use the IP
-address if it doesn't. The `Control` lines make ssh reuse one connection, which
-helps because agents connect a lot
-
-Then you can copy your code over and run the tests with one command:
-
-```bash
-dir=myrepo-$(basename "$PWD")
-rsync -a --delete --exclude .git --exclude node_modules \
-  --filter=':- .gitignore' ./ testbox:$dir/ &&
-  ssh testbox "cd $dir && pnpm install && pnpm test"
-```
-
-- It includes uncommitted changes, and mostly skips what's in your .gitignore
-  (`!` lines don't work)
-- Each worktree gets its own folder, so agents don't overwrite each other
-- It deletes files there that you don't have locally, so only use those folders
-  for this
+- The `.local` name usually works on a home network, but you can use the IP
+  address if it doesn't
 - Claude can do everything your user can do on that computer, so make it a
   separate account if there is anything you care about on there
-
-Put it in a script, and tell Claude about it in your CLAUDE.md, e.g. "run the
-full tests with ./test-remote.sh, not on this computer"
 
 ### Let Claude pick a computer that is free
 
@@ -315,6 +230,13 @@ catch the basic stuff:
   the hook checks CI first, and only lets the fix through
 - **Watching CI after a push.** A Claude Code hook waits for CI to finish, and
   wakes the agent up if it fails, so it can fix it
+
+Ask Claude:
+
+> Add a git pre-push hook to this repo that runs lint, format and typecheck, and
+> stops the push if any of them fail. It should also check CI on main first, and
+> if main is broken, only let the fix through. Then add a Claude Code hook that
+> waits for CI after a push, and wakes you up if it fails so you can fix it
 
 The pre-push hook can get slow though. Ours went from about 4 minutes to 6 and a
 half on a busy computer after we added more checks, so we later moved the
