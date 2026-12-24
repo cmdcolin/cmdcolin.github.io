@@ -15,8 +15,8 @@ Most messy booleans are actually one of four things:
   - Keep on/off separate if users toggle it and expect their choice to be
     remembered (`labels.show` + `labels.placement`).
   - Leave flags separate if both can be on at once (e.g., bold and italic).
-- **A filter:** `hideArchived`, `showDrafts`, `minPriority` → a single `filter`
-  list of `{ field, op, value }` objects.
+- **A filter:** `hideArchived`, `showDrafts` → a single `filter` list with
+  entries like `{ field: "archived", equal: false }`.
 - **A data field:** `colorByStatus`, `colorByPriority` →
   `color: { field: "status" }`.
 - **Several settings:** `compactMode: true` → expose the parts (`sidebar.show`,
@@ -28,7 +28,7 @@ For plain on/off settings, name the thing and use one convention:
   `hideHeader`, `drawLegend` and `displayTooltips`.
 - Behavior: `cache.enabled` and `retry.enabled` instead of `noCache` and
   `enableRetry`.
-- Bonus: new options nest cleanly (`header.search.show` instead of
+- New options then have a place to go (`header.search.show` instead of
   `hideHeaderSearch`).
 
 **Other tips:**
@@ -40,8 +40,12 @@ For plain on/off settings, name the thing and use one convention:
 - You don't have to nest anything. Nested settings need rules for how they merge
   with the defaults, and flat dotted keys avoid some of that (VS Code uses keys
   like `editor.minimap.enabled`).
-- Coding agents shift the math: flat keys are easier to type by hand, but
-  consistency matters more when an agent writes the config.
+- It can be a lot of work. We did this for [JBrowse](https://jbrowse.org), a
+  genome browser I work on, and it took more than a month. A few old settings
+  had no equivalent, and we can't rewrite other people's plugins.
+- Coding agents might change the equation too. Flat keys are easier to type by
+  hand, but if an agent is writing the config, maybe being consistent matters
+  more.
 
 **Prompt to audit your own config:**
 
