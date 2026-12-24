@@ -7,7 +7,7 @@ date: 2026-12-23
 and if someone has already worked out a language for that kind of problem. This
 goes for any kind of program. A lot of booleans are really:
 
-- One choice, like a `status`
+- One choice, like a `variant`
 - A filter
 - A field in your data
 - Several settings at once
@@ -28,15 +28,18 @@ of them. Each kind of data is drawn on its own track
 
 You might have seen this one in a web app:
 
-```js
-const [isLoading, setIsLoading] = useState(false)
-const [isError, setIsError] = useState(false)
-const [isSuccess, setIsSuccess] = useState(false)
+```jsx
+<Button primary />
+<Button danger />
+<Button primary danger />
 ```
 
-Nothing stops this from being loading and failed at the same time, and every new
-boolean doubles the number of combinations. It's easier as one `status` that is
-`'loading'`, `'error'` or `'success'`
+It's not clear what the last one should look like, and every new boolean doubles
+the number of combinations. It's easier as one option, e.g.
+`<Button variant="danger" />`
+
+The same thing happens inside the code, where `isLoading`, `isError` and
+`isSuccess` are really one `status`
 
 ## Some booleans are really filters
 
@@ -170,14 +173,10 @@ position, the color and so on. ggplot2 and Vega-Lite had already worked that
 out, and we mostly use Vega-Lite's words. I wrote about how that came about in
 [my post on steering Claude](/posts/2026-12-21-steering)
 
-Other kinds of problems have languages too:
-
-| If your booleans are about | e.g.                            | Look at                    |
-| -------------------------- | ------------------------------- | -------------------------- |
-| How something is drawn     | `colorByStrand`                 | A grammar of graphics      |
-| Which records you get      | `includeArchived`, `hideDrafts` | A query or filter language |
-| What state you are in      | `isLoading`, `isError`          | A state machine            |
-| Who can do what            | `isAdmin`, `canEdit`            | Roles and policies         |
+Other kinds of problems have languages too. If your booleans are about which
+records you get, like `includeArchived` and `hideDrafts`, look at how query
+languages do filters. If they are about what state something is in, look at
+state machines
 
 If there isn't one for your problem, you can still fix the names, but you'd have
 to invent the rest yourself, and that is a lot harder
