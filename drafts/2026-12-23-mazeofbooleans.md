@@ -40,10 +40,36 @@ It also had `fitToHeight: true`, which is now `heightMode: "fit"` or `"fixed"`.
 Other tracks can also use `"grow"`. With booleans, you'd need a `growToHeight`
 too, and then you'd have to work out what happens if both are on
 
-This only works if you can't want two of them at once. While we were building
-v5, we had a `displayMode` that was `"normal"`, `"compact"`, `"superCompact"` or
-`"collapsed"`, and we split it into a `collapsed` and a `compactness` this
-month, because you might want both
+### When to switch from a boolean to a choice
+
+- **When nobody can tell what `false` does.** `useGenomicPositions` only ever
+  had two options, but both of them needed a name
+- **When a third option shows up.** Don't add a second boolean next to the first
+  one
+
+Otherwise you can leave it as a boolean and wait. It's easy to translate later,
+because `true` and `false` each turn into one of the names. For `fitToHeight`,
+that is one line of code. If you have a big release coming, like our v5, that's
+a good time to go through all of them at once
+
+### How to name the choices
+
+- **Name the setting after what you are choosing, and not after one of the
+  answers.** `fitToHeight` is an answer, and there is no room in that name for
+  `"grow"`. `heightMode` has room
+- **Name each option after what you get.** `"genomic"` and `"columns"` both tell
+  you something. A name like `"normal"` or `"default"` doesn't, and we still
+  have a `"normal"` in one of ours
+- **Don't make 'off' one of the options.** v4 had a `subfeatureLabels` that was
+  `"none"`, `"below"` or `"overlay"`. That is two questions, which are if you
+  want labels, and where they go. In v5 it is a `show` and a `placement`, so
+  turning the labels off doesn't lose where you had them
+- **Check that nobody wants two of them at once.** While we were building v5, we
+  had a `displayMode` where `"compact"` and `"collapsed"` were two of the
+  options. We split it into a `compactness` and a `collapsed` this month,
+  because you might want both
+- **Use the same words everywhere.** If another track needs the same choice, it
+  should have the same name, and the same names for any options they share
 
 ## Some booleans are really filters
 
@@ -97,27 +123,10 @@ more. In the example above, you can also write `"color": "strand"` inside of
 
 v4 already did some of this for color, but not for other things. It had
 `mismatchAlpha: true`, which faded out the low quality mismatches (a mismatch is
-where a read differs from the reference genome). How much it faded them was hard
-coded. In v5, the opacity comes from a field too, and you can change the
-numbers:
-
-```json
-{
-  "pileup": {
-    "mismatches": {
-      "encoding": {
-        "opacity": {
-          "field": "baseQuality",
-          "scale": { "domainMin": 0, "domainMax": 30, "range": [0.2, 1] }
-        }
-      }
-    }
-  }
-}
-```
-
-`baseQuality` is the only field that works there right now, so this one is less
-general than it looks
+where a read differs from the reference genome), and how much it faded them was
+hard coded. In v5 you write `"opacity": { "field": "baseQuality" }`, and you can
+add a `scale` to change the numbers. `baseQuality` is the only field that works
+there right now, so this one is less general than it looks
 
 ## Some booleans are really several settings
 
@@ -163,6 +172,19 @@ name
 
 Outside of drawing, `enabled` works the same way. If a program has a `noCache`
 and an `enableRetry`, those could be `cache.enabled` and `retry.enabled`
+
+## How to tell which kind you have
+
+| Ask this                                                          | If yes, it's probably                   |
+| ----------------------------------------------------------------- | --------------------------------------- |
+| Is it one answer out of a few, where you can only have one?       | A choice                                |
+| Does it pick which records you get, everywhere they are used?     | A filter                                |
+| Is there a column of your data in the name, like `colorByStrand`? | A field                                 |
+| Does it change several things that you could want separately?     | Several settings, maybe with a shortcut |
+| Is it none of those, and just on or off?                          | A `show` or an `enabled`                |
+
+Some of them are judgment calls, like `drawProperPairs`. If you can't tell, a
+boolean with a good name is fine until you know more
 
 ## Look for a language that already exists
 
