@@ -9,19 +9,19 @@ Eckhart said about hell:
 
 > The only thing that burns in Hell is the part of you that won't let go of your
 > life; your memories, your attachments... they burn them all away. But they're
-> not punishing you, they're freeing your soul. [...] If you're frightened of
-> dying and you're holding on, you'll see devils tearing your life away. But if
-> you've made your peace, then the devils are really angels, freeing you from
-> the earth
+> not punishing you, they're freeing your soul
 
-![Jacob's Ladder meme: "If you're frightened of letting go and you're holding on, you'll see devils tearing your skills away. But if you've made your peace, then the devils are really angels, freeing you from the struggle."](/media/devilsandangels.jpg)
+![Two stills of Jacob lying on the chiropractor's table, subtitled: "If you're frightened of dying and you're holding on, you'll see devils tearing your life away. But if you've made your peace, then the devils are really angels, freeing you from the earth."](/media/devilsandangels.jpg)
 
-I keep thinking about this, but for LLMs
+_It's like this, but for LLMs. If you're holding on, they are tearing away the
+things you spent years learning. If you've made your peace, they are freeing
+you_
 
-Many things are a prompt away now. Not everything (I tried to prompt my way to
-[a paper](/posts/2026-12-22-minima/) and ended up writing it by hand), but a lot
-of things I used to have to struggle through to make. It's like dying, but it's
-like being saved as well, and it's the same thing doing both
+I keep thinking about this scene, because many things are a prompt away now. Not
+everything (I tried to prompt my way to [a paper](/posts/2026-12-22-minima/) and
+ended up writing it by hand), but a lot of things I used to have to struggle
+through to make. It's like dying, but it's like being saved as well, and it's
+the same thing doing both
 
 ## Dying
 
@@ -60,9 +60,7 @@ first two were:
 - You should be hating agentic coding
 - You should be enjoying agentic coding
 
-I was joking, but that's the devils and the angels. If you're holding on to the
-things that took you years to learn, you see devils tearing them away. If you've
-made your peace with that, they're freeing you to go make whatever you want
+I was joking, but that's the devils and the angels
 
 The twist in the movie is that Jacob has been dying the entire time. All the
 demons he sees are from him fighting it. In the end he stops fighting, and his
