@@ -115,9 +115,9 @@ Naming the things also gives you a place to put the next option. The header can
 have a `search` inside of it with its own `show`, instead of a second boolean
 named `hideHeaderSearch`
 
-For things that aren't on the screen, `enabled` works the same way. If a program
-has a `noCache` and an `enableRetry`, those could be `cache.enabled` and
-`retry.enabled`
+Settings that have nothing to do with visualization can benefit from this too,
+with `enabled` as the word instead of `show`. If a program has a `noCache` and
+an `enableRetry`, those could be `cache.enabled` and `retry.enabled`
 
 ## Look for a language that already exists
 
