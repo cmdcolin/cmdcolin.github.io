@@ -42,8 +42,14 @@ too, since those can turn it back on for that project. The Claude Code docs also
 [suggest disabling the plugin][2] if a language server uses too much memory.
 
 Then restart your sessions, or kill the servers that are already running with
-`pkill -f tsserver.js`. That also kills your editor's tsserver, so you may need
-to restart it there.
+`pkill -f tsserver.js` (check what it matches first with
+`pgrep -af tsserver.js`). That also kills your editor's tsserver, so you may
+need to restart it there.
+
+After stopping the tsservers, and some dev servers that agents had left running,
+my swap use went from 34GB to 12GB in a few seconds. My
+[scaling post](/posts/2026-12-23-scalingagents) has a hook that stops leftover
+dev servers for you
 
 ## Claude never called the LSP tool
 
@@ -97,10 +103,6 @@ a small [plugin of your own][4] with a `.lsp.json` like this:
 I tested the servers directly and haven't run them inside Claude Code yet. You
 would still get one server per session, and Claude may still just use grep.
 
-After stopping the tsservers, and some dev servers that agents had left running,
-my swap use went from 34GB to 12GB in a few seconds. The scaling post below has
-a hook that stops leftover dev servers for you
-
 See also: [Notes on scaling up agentic coding](/posts/2026-12-23-scalingagents)
 
 _First drafted on December 22, 2026. This is LLM aided writing, made with Claude
@@ -108,6 +110,6 @@ Code_
 
 [1]: https://code.claude.com/docs/en/plugins/code-intelligence
 [2]:
-  https://code.claude.com/docs/en/plugins/troubleshooting#language-server-doesnt-start
+  https://code.claude.com/docs/en/plugins/troubleshooting#language-server-uses-too-much-memory
 [3]: https://github.com/oxc-project/tsrs
 [4]: https://code.claude.com/docs/en/plugins/components#lsp-servers

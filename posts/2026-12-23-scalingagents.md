@@ -49,7 +49,7 @@ sudo systemctl mask tmp.mount
 Either way, old scratchpads pile up. A
 [hook](https://code.claude.com/docs/en/hooks) is a command that Claude Code runs
 for you at certain moments, and this one deletes scratchpad files that haven't
-changed in 2 days, every time a session starts. It goes in
+changed in 2 weeks, every time a session starts. It goes in
 `~/.claude/settings.json`:
 
 ```json
@@ -60,7 +60,7 @@ changed in 2 days, every time a session starts. It goes in
         "hooks": [
           {
             "type": "command",
-            "command": "find /tmp/claude-$(id -u) -type f -ctime +1 -delete",
+            "command": "find /tmp/claude-$(id -u) -type f -ctime +13 -delete",
             "async": true
           }
         ]
@@ -70,7 +70,9 @@ changed in 2 days, every time a session starts. It goes in
 }
 ```
 
-If you went with option (a), point it at `~/.cache/claude-tmp` instead
+If you resume a session older than that, its scratchpad files are gone, and a
+git clone in there may be broken. If you went with option (a), point it at
+`~/.cache/claude-tmp/claude-$(id -u)` instead
 
 ## Turn off the TypeScript plugin to save memory in every session
 
@@ -97,7 +99,7 @@ from git worktrees that had already been deleted. Stopping those and the
 TypeScript servers took my swap from 34GB to 12GB
 
 You can have a hook do this. This script stops any node process whose folder has
-been deleted (Linux only):
+been deleted, dev server or not (Linux only):
 
 ```bash
 #!/bin/bash
@@ -110,7 +112,7 @@ exit 0
 ```
 
 Save it as `~/.claude/kill-orphans.sh`, run `chmod +x` on it, and add it next to
-the command in the `SessionStart` hook above:
+the `find` command, as a second entry in the inner `"hooks"` list:
 
 ```json
 { "type": "command", "command": "~/.claude/kill-orphans.sh" }
@@ -150,6 +152,8 @@ runs any command, but only lets two of them run at a time:
 ```bash
 #!/bin/bash
 # Run a command, but only let 2 of them run at a time on this computer
+# No flock (e.g. on macOS)? Just run it
+command -v flock >/dev/null || exec "$@"
 mkdir -p /tmp/heavy-slots
 while true; do
   for i in 1 2; do
@@ -163,19 +167,22 @@ while true; do
 done
 ```
 
-Save it as `heavy` somewhere on your PATH, run `chmod +x` on it, and put it in
-your package.json scripts, e.g. `"typecheck": "heavy tsc --noEmit"`. It uses
-`flock`, which comes with Linux but not macOS
+Save it as `scripts/heavy` in your repo, run `chmod +x` on it, and put it in
+your package.json scripts, e.g. `"typecheck": "./scripts/heavy tsc --noEmit"`.
+It uses `flock`, which comes with Linux but not macOS. Don't have one `heavy`
+command call another, or they can end up waiting on each other. Time spent
+waiting also counts toward Claude's command timeout
 
 Claude will sometimes ignore your script and run `npx tsc` directly. You can ask
-it not to in CLAUDE.md, but a hook actually stops it. This one blocks the
-command and tells Claude what to run instead. Save it as
+it not to in CLAUDE.md, but a hook catches it. This one (it needs `jq`) blocks
+the command and tells Claude what to run instead. Save it as
 `~/.claude/refuse-tsc.sh` and `chmod +x` it:
 
 ```bash
 #!/bin/bash
 cmd=$(jq -r '.tool_input.command')
-if [[ $cmd =~ ^(npx |pnpm )?tsc ]]; then
+re='(^|[;&|] *)(npx |pnpm (exec )?)?tsc( |$)'
+if [[ $cmd =~ $re ]]; then
   echo "Don't run tsc directly. Run: pnpm typecheck" >&2
   exit 2
 fi
@@ -234,8 +241,9 @@ Host testbox
   ControlPersist 10m
 ```
 
-4. Check that `ssh testbox hostname` works, and install node, git, and whatever
-   else your tests need
+4. Install node, pnpm, git and whatever else your tests need, then check that
+   `ssh testbox 'node -v && pnpm -v'` works. Commands run this way can have a
+   shorter PATH than when you log in
 
 The `.local` name usually works on a home network, but you can use the IP
 address if it doesn't. The `Control` lines make ssh reuse one connection, which
@@ -244,17 +252,19 @@ helps because agents connect a lot
 Then you can copy your code over and run the tests with one command:
 
 ```bash
+dir=myrepo-$(basename "$PWD")
 rsync -a --delete --exclude .git --exclude node_modules \
-  --filter=':- .gitignore' ./ testbox:myrepo/ &&
-  ssh testbox 'cd myrepo && pnpm install && pnpm test'
+  --filter=':- .gitignore' ./ testbox:$dir/ &&
+  ssh testbox "cd $dir && pnpm install && pnpm test"
 ```
 
-This includes uncommitted changes, and skips anything in your .gitignore. It
-also deletes files from `myrepo` on the other computer that you don't have
-locally, so only use that folder for this. Put it in a script, and tell Claude
-about it in your CLAUDE.md, e.g. "run the full tests with ./test-remote.sh, not
-on this computer". Claude can do everything your user can do on that computer,
-so make it a separate account if there is anything you care about on there
+This includes uncommitted changes, and mostly skips what's in your .gitignore
+(`!` lines don't work). Each worktree gets its own folder, so agents don't
+overwrite each other. It also deletes files there that you don't have locally,
+so only use those folders for this. Put it in a script, and tell Claude about it
+in your CLAUDE.md, e.g. "run the full tests with ./test-remote.sh, not on this
+computer". Claude can do everything your user can do on that computer, so make
+it a separate account if there is anything you care about on there
 
 ### Let Claude pick a computer that is free
 
@@ -325,7 +335,8 @@ With this many agents running commands, I want a copy of my files somewhere they
 don't normally touch. I had Claude help me set up a Raspberry Pi 4 with a big
 external drive as storage on my home network, also just over ssh. It's too slow
 to run tests on, but my laptop now backs up to it every night with
-[restic](https://restic.net)
+[restic](https://restic.net). An agent that can run that backup can probably
+delete old ones too, unless the backup server only allows adding files
 
 ## Where to start
 
@@ -337,9 +348,8 @@ one that lets you keep adding agents
 See also:
 [Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
 
-_First drafted on December 23, 2026, and the /tmp part on November 20. This is
-LLM aided writing, made with Claude Code from my notes, scripts and commit
-messages_
+_First drafted on November 20, 2026 (the /tmp part) and December 23. This is LLM
+aided writing, made with Claude Code from my notes, scripts and commit messages_
 
 [1]: https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html
 [2]: https://code.claude.com/docs/en/env-vars
