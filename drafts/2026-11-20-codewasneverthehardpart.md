@@ -82,3 +82,6 @@ hard part was always something else and typing was just where the time went
 - lobste.rs: site search, too few hits to chart
 - The two sites were tallied separately, and HN comments tend to name more
   things, so the order of the bars means more than the gaps between sites
+
+_First drafted on November 20, 2026. I started this by hand a little, but it is
+mostly written by Claude, which also collected the comments and made the charts_
