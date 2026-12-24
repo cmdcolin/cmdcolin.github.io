@@ -1,11 +1,12 @@
 ---
-title: Too many Claude Codes, too many tsservers
+title: Disable tsserver in Claude Code to get some memory back
 date: 2026-12-22
 ---
 
 **TL;DR:** the `typescript-lsp` plugin for Claude Code starts a separate
 TypeScript server (tsserver) for every session, and on a big repo mine grew to
-2-4GB each. If you run several sessions at once, turn the plugin off
+2-4GB each. It isn't on by default, but if you installed it and you run several
+sessions at once, turn it off
 
 My computer was crawling today. I have 32GB of RAM, and it was using that plus
 another 33GB of swap. The biggest user was tsserver: 7 of them, one per Claude
@@ -18,6 +19,11 @@ a tool for things like "find references". It does this by running
 `typescript-language-server`, which runs tsserver. Sessions don't share one,
 even when they are in the same repo, so the memory adds up with each session you
 open.
+
+The plugin isn't installed by default. But if you have
+`typescript-language-server` on your PATH, Claude Code can [offer to install
+it][1] after it edits a TypeScript file, so you might have said yes at some
+point and forgotten. To see if you have it, run `/plugin` in Claude Code.
 
 ## How to check tsserver memory use
 
@@ -114,7 +120,7 @@ After stopping the tsservers and those Astro servers, my swap use went from 34GB
 to 12GB in a few seconds.
 
 See also:
-[Too many Claude Codes, not enough /tmp](/posts/2026-12-21-claudecodetmpfs)
+[How to stop Claude Code from filling up /tmp on Ubuntu](/posts/2026-12-21-claudecodetmpfs)
 
 _First drafted on December 22, 2026. This is LLM aided writing, made with Claude
 Code_

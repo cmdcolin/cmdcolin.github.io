@@ -1,5 +1,5 @@
 ---
-title: Too many Claude Codes, not enough /tmp
+title: How to stop Claude Code from filling up /tmp on Ubuntu
 date: 2026-12-21
 ---
 
@@ -97,7 +97,7 @@ A tmpfs lives in RAM, but a full /tmp wasn't a memory problem for me [^ram]
     `shared` column is mostly tmpfs) will tell you what's going on in yours
 
 See also:
-[Too many Claude Codes, too many tsservers](/posts/2026-12-22-claudecodetsserver)
+[Disable tsserver in Claude Code to get some memory back](/posts/2026-12-22-claudecodetsserver)
 
 _First drafted on November 20, 2026. This is LLM aided writing, made with Claude
 Code_
