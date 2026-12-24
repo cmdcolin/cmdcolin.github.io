@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 04:26:13 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 05:11:38 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Strategies for scaling up agentic coding</title>
@@ -260,18 +260,19 @@ messages&lt;/em&gt;&lt;/p&gt;</description>
 <link>https://cmdcolin.github.io/posts/2026-12-23-codewasneverthehardpart</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-codewasneverthehardpart</guid>
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;&lt;img src="/media/codewasneverthehardpart.png" alt="Hacker News comments saying code was never the hard part by week and by year, and what commenters say the hard part is"&gt;&lt;/p&gt;
-&lt;p&gt;A common refrain in debates about AI and programming jobs is "code was never the
+<description>&lt;p&gt;A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
 lobste.rs, and what people say the hard part is&lt;/p&gt;
 &lt;h2 id="the-phrase-took-off-in-2025-and-2026"&gt;&lt;a href="#the-phrase-took-off-in-2025-and-2026" style="margin-right: 10px"&gt;#&lt;/a&gt;The phrase took off in 2025 and 2026&lt;/h2&gt;
+&lt;p&gt;&lt;img src="/media/codewasneverthehardpart-trend.png" alt="Hacker News comments saying code was never the hard part, by half month"&gt;&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;The wording is old. On Hacker News, the "hard part" version shows up by
 &lt;a href="https://news.ycombinator.com/item?id=5522990"&gt;2013&lt;/a&gt; and the "bottleneck"
 version by &lt;a href="https://news.ycombinator.com/item?id=1415600"&gt;2010&lt;/a&gt;
 &lt;/li&gt;
-&lt;li&gt;It was rare for years, then took off in 2025 and again in 2026, even leaving
-out the one big thread arguing about it
+&lt;li&gt;It was rare for years, then took off in 2025 and again in 2026. Even leaving
+out the one big thread arguing about it, Hacker News went from 4 comments in
+2024 to 41 in 2025 and 126 in 2026 through Nov 20
 &lt;/li&gt;
 &lt;li&gt;Posts and threads about it:
 &lt;ul&gt;
@@ -301,6 +302,7 @@ part', conflating it with 'coding isn't the hard part'"
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="what-people-say-the-hard-part-is"&gt;&lt;a href="#what-people-say-the-hard-part-is" style="margin-right: 10px"&gt;#&lt;/a&gt;What people say the hard part is&lt;/h2&gt;
+&lt;p&gt;&lt;img src="/media/codewasneverthehardpart-answers.png" alt="What reddit and Hacker News commenters say the hard part is"&gt;&lt;/p&gt;
 &lt;p&gt;The phrase gets used from every side:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;AI skeptics: "the bottleneck has moved downstream"
@@ -318,33 +320,34 @@ never worked on anything remotely complex"
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="my-take"&gt;&lt;a href="#my-take" style="margin-right: 10px"&gt;#&lt;/a&gt;My take&lt;/h2&gt;
-&lt;p&gt;I don't have a strong prior here, but my guess before looking was that people
-mean understanding people and the domain: what the user needs, what the
-requirements really are, and the social side of building software. The tally
-points that way. "Requirements / knowing what to build" is the most common named
-answer on both sites. "People, product, leadership" ties it on Hacker News, at
-roughly a fifth of comments each, but is much less common on reddit. No single
-answer dominates. A quarter of the Hacker News comments don't say what the hard
-part is, and about a fifth say the phrase is cope&lt;/p&gt;
-&lt;p&gt;That also matches what I found when I looked back through my own prompts to
-Claude Code. The prompts that changed the outcome were mostly about what the
-person at the screen needs to see and what the data really looks like, and
-hardly ever about how to write the code. I'm not sure that means the code was
-never the hard part, since an agent now writes most of mine. It might mean the
-hard part was always something else and typing was just where the time went&lt;/p&gt;
+&lt;p&gt;Frankly, I think code is hard. But I expected other people to say the hard part
+is people, since I often hear that "software is a people problem"&lt;/p&gt;
+&lt;p&gt;The tally only half backs that up. On Hacker News, 76 of the 216 comments name
+people or requirements, and 74 name design, correctness or understanding the
+existing system, with 32 naming both. I'd count that second group as code, since
+coding is more than typing. On reddit, "People, product, leadership" is second
+to last of the named answers&lt;/p&gt;
+&lt;p&gt;When I looked back through my own prompts to Claude Code, the ones that changed
+the outcome were mostly about what the person at the screen needs to see and
+what the data really looks like, and hardly ever about how to write the code.
+But an agent writes most of my code now, so that shows what's left for me to do,
+not that the code was easy&lt;/p&gt;
 &lt;h2 id="data"&gt;&lt;a href="#data" style="margin-right: 10px"&gt;#&lt;/a&gt;Data&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;reddit: Arctic Shift archive, 5 programming subreddits, 2024 to Nov 2026. A
 capped sample, checked by Claude for false matches, so not charted over time
 &lt;/li&gt;
-&lt;li&gt;Hacker News: Algolia exact phrase search for 18 variants, normalized by total
-posts and comments. Claude read each comment since 2024 to sort it into the
-hard part categories. Older ones weren't checked, so a few may be false
+&lt;li&gt;Hacker News: Algolia exact phrase search for 18 variants. The site had 3.7 to
+4.6 million posts and comments every year since 2020, so the rise isn't from
+the site getting busier. Claude read each comment since 2024 to sort it into
+the hard part categories. Older ones weren't checked, so a few may be false
 matches
 &lt;/li&gt;
-&lt;li&gt;The two charts over time leave out 45 comments from
+&lt;li&gt;The lines in the trend charts leave out 45 comments from
 &lt;a href="https://news.ycombinator.com/item?id=49222189"&gt;one thread&lt;/a&gt; arguing about the
-phrase, since it hid the rest of the trend. The hard part tally includes them
+phrase, since it hid the rest of the trend. The triangles show the count with
+it included, not drawn to scale. The hard part tally includes them, and
+dropping them would move each category by 3 points at most
 &lt;/li&gt;
 &lt;li&gt;lobste.rs: site search, too few hits to chart&lt;/li&gt;
 &lt;li&gt;The two sites were tallied separately, and HN comments tend to name more
