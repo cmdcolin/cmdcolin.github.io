@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 20:20:31 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 20:24:35 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -140,10 +140,11 @@ what happens if both are on&lt;/p&gt;
 answers.&lt;/strong&gt; There is no room in &lt;code&gt;darkMode&lt;/code&gt; for a third theme, but &lt;code&gt;theme&lt;/code&gt; has
 room
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;If people will turn it off and on again, keep the on/off separate.&lt;/strong&gt; If you
-hide labels by changing &lt;code&gt;labels&lt;/code&gt; from &lt;code&gt;"overlay"&lt;/code&gt; to &lt;code&gt;"none"&lt;/code&gt;, the &lt;code&gt;"overlay"&lt;/code&gt;
-part is forgotten. With &lt;code&gt;labels.show&lt;/code&gt; and &lt;code&gt;labels.placement&lt;/code&gt;, it is still
-there when you turn them back on. If nobody needs that, &lt;code&gt;"none"&lt;/code&gt; is fine
+&lt;li&gt;&lt;strong&gt;If people will turn something off and on again, keep the on/off separate.&lt;/strong&gt;
+If you hide labels by changing &lt;code&gt;labels&lt;/code&gt; from &lt;code&gt;"overlay"&lt;/code&gt; to &lt;code&gt;"none"&lt;/code&gt;, the
+&lt;code&gt;"overlay"&lt;/code&gt; part is forgotten. With &lt;code&gt;labels.show&lt;/code&gt; and &lt;code&gt;labels.placement&lt;/code&gt;, it
+is still there when you turn them back on. If nobody needs that, &lt;code&gt;"none"&lt;/code&gt; is
+fine
 &lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Don't combine settings that people want on at the same time.&lt;/strong&gt; Text can be
 bold and italic at once, so those stay as two booleans
@@ -256,8 +257,8 @@ people's plugins
 configuration is one cohesive design instead of whatever has grown there over
 the years&lt;/p&gt;
 &lt;p&gt;Coding agents might change the equation too. The best thing about flat settings
-is that they're easy to write by hand, but if an agent is writing them, maybe
-being consistent matters more&lt;/p&gt;
+is that they're easy to write by hand, but if an agent is writing them, that
+matters less, and maybe being consistent matters more&lt;/p&gt;
 &lt;h2 id="try-it-on-your-own-settings"&gt;&lt;a href="#try-it-on-your-own-settings" style="margin-right: 10px"&gt;#&lt;/a&gt;Try it on your own settings&lt;/h2&gt;
 &lt;blockquote class="prompt"&gt;
 List every boolean in our configuration. For each one, tell me if it is really
