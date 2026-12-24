@@ -11,7 +11,8 @@ system is awkward and inconsistent:
 - `hideXylophone` sits next to `showZebra`
 - Some booleans only matter when another one is on, and some contradict each
   other
-- Little groups of related settings have formed, each with its own conventions
+- Little groups of settings have formed, each with its own conventions, like
+  `enableRetry` in one place and `noCache` in another
 
 A lot of these booleans turn out to be something else: one choice out of a few,
 a filter, a field in the data, or several settings at once. The ones that really
@@ -20,10 +21,9 @@ name
 
 ## Some booleans are really one choice
 
-An app starts with `darkMode: true`. The name doesn't tell you what you get when
-it's false. Then someone needs a high contrast theme, so there is a
-`highContrast: true` too, and now you have to work out what happens if both are
-on
+An app starts with a `darkMode` boolean. Then someone needs a high contrast
+theme, so there is a `highContrast` boolean too, and now you have to work out
+what happens if both are on
 
 As one choice, it is `theme`, and you pick `"light"`, `"dark"` or
 `"highContrast"`
@@ -34,14 +34,15 @@ Some things that help when naming the choices:
   answers.** There is no room in `darkMode` for a third theme, but `theme` has
   room
 - **Don't make 'off' one of the options.** If `labels` is `"none"`, `"below"` or
-  `"overlay"`, then turning the labels off loses where you had them. With a
-  `show` and a `placement`, it doesn't
+  `"overlay"`, then turning the labels off loses where you had them. A separate
+  `show` and `placement` keeps it
 - **Keep it as two settings if people want two of the options at once.** Bold
   and italic are not one choice
 
 ## Some booleans are really filters
 
-These tend to get added one at a time, each with its own name and its own code:
+Filters tend to get added one at a time, each with its own name and its own
+code:
 
 ```
 hideArchived: true     // hide old items
@@ -110,12 +111,13 @@ same way:
 | `drawLegend: false`      | `legend.show: false`   |
 | `displayTooltips: false` | `tooltips.show: false` |
 
-This also gives you a place to put the next option. The header can have a
-`search` inside of it with its own `show`, instead of a second boolean named
-`hideHeaderSearch`
+Naming the things also gives you a place to put the next option. The header can
+have a `search` inside of it with its own `show`, instead of a second boolean
+named `hideHeaderSearch`
 
-Outside of drawing, `enabled` works the same way. If a program has a `noCache`
-and an `enableRetry`, those could be `cache.enabled` and `retry.enabled`
+For things that aren't on the screen, `enabled` works the same way. If a program
+has a `noCache` and an `enableRetry`, those could be `cache.enabled` and
+`retry.enabled`
 
 ## Look for a language that already exists
 
@@ -149,8 +151,8 @@ not be a language for that, and then it's just the naming that will help you
   people's plugins
 
 I still think it's better. You can express a lot more with it, and the
-configuration is one cohesive design, where before it was whatever had grown
-there over the years
+configuration is one cohesive design instead of whatever has grown there over
+the years
 
 Coding agents might change the equation too. The best thing about flat settings
 is that they're easy to write by hand, but if an agent is writing them, maybe
@@ -168,4 +170,4 @@ names are inconsistent. Don't change any code yet
 I'm open to critique on all of this
 
 _First drafted on December 23, 2026. This is LLM aided writing, made with Claude
-Code from my notes and the JBrowse code_
+Code from my notes_
