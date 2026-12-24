@@ -3,15 +3,14 @@ title: Escape the maze of booleans
 date: 2026-12-23
 ---
 
-Configuration often grows "organically".
-
-You add one boolean at a time until `hideXylophone` sits next to `showZebra`,
-and you have to remember which flags show things and which ones hide them
+Configuration often grows "organically". You add one boolean at a time until
+`hideXylophone` sits next to `showZebra`, and you have to remember which flags
+show things and which ones hide them.
 
 Most messy booleans are actually one of four things:
 
 - **One choice:** `darkMode` + `highContrast` →
-  `theme: "light" | "dark" | "highContrast"`
+  `theme: "light" | "dark" | "highContrast"`.
   - Name it after what you're choosing, not one answer.
   - Keep on/off separate if users toggle it and expect their choice to be
     remembered (`labels.show` + `labels.placement`).
@@ -37,7 +36,7 @@ For plain on/off settings, name the thing and use one convention:
 - Borrow an existing vocabulary if one fits (e.g., grammar of graphics like
   [Vega-Lite](https://vega.github.io/vega-lite/) or
   [ggplot2](https://ggplot2.tidyverse.org), or query languages for filters).
-- Skip the rewrite if your config is small.
+- Skip the rewrite if your config is small. Fixing the names might be enough.
 - You don't have to nest anything. Nested settings need rules for how they merge
   with the defaults, and flat dotted keys avoid some of that (VS Code uses keys
   like `editor.minimap.enabled`).
