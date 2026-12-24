@@ -9,7 +9,7 @@ bottleneck. You can make each session use less, or add more computers
 My laptop has 32GB of RAM and 8 cores, and as I write this its load average is
 35
 
-## Move temp files off /tmp and clean them up so sessions don't fill it
+## Fixing Ubuntu's RAM backed tmpfs with heavy Claude Code usage
 
 If your terminal keeps throwing weird errors ending in 'No space left on
 device', even though your disk has plenty of room, it's probably /tmp:
