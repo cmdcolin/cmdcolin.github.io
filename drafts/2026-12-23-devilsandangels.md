@@ -14,11 +14,14 @@ Eckhart said about hell:
 > you've made your peace, then the devils are really angels, freeing you from
 > the earth
 
+![Jacob's Ladder meme: "If you're frightened of letting go and you're holding on, you'll see devils tearing your skills away. But if you've made your peace, then the devils are really angels, freeing you from the struggle."](/media/devilsandangels.jpg)
+
 I keep thinking about this, but for LLMs
 
-Many things are a prompt away now. Not everything, but a lot of things I used to
-have to struggle through to make. It's like dying, but it's like being saved as
-well, and it's the same thing doing both
+Many things are a prompt away now. Not everything (I tried to prompt my way to
+[a paper](/posts/2026-12-22-minima/) and ended up writing it by hand), but a lot
+of things I used to have to struggle through to make. It's like dying, but it's
+like being saved as well, and it's the same thing doing both
 
 ## Dying
 
