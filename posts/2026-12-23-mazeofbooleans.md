@@ -1,171 +1,51 @@
 ---
-title: Escape the maze of booleans
-date: 2026-12-23
+
+title: Escape the maze of booleans date: 2026-12-23
 ---
 
-**TL;DR:** configuration tends to grow organically. Someone wants a new option,
-so a boolean gets added, and each one makes sense on its own. After a few years
-the system is awkward and inconsistent:
+Configuration often grows "organically".
 
-- `hideXylophone` sits next to `showZebra`
-- Some booleans only matter when another one is on, and some contradict each
-  other
-- Little groups of settings have formed, each with its own conventions, like
-  `enableRetry` in one place and `noCache` in another
+You add one boolean at a time until `hideXylophone` sits next to `showZebra`, so
+there is a mix of flags alternately based on showing or hiding
 
-Many of these booleans are really something else: one choice out of a few, a
-filter, a field in the data, or several settings at once. The rest are easier to
-follow when they are all named the same way
+Most messy booleans are actually one of four things:
 
-## Some booleans are really one choice
+- **One choice:** `darkMode` + `highContrast` →
+  `theme: "light" | "dark" | "highContrast"`. Name it after what you're
+  choosing, not one answer. Keep on/off separate if users toggle it and expect
+  their choice to be remembered (`labels.show` + `labels.placement`). Leave
+  orthogonal flags separate (e.g., bold and italic).
+- **A filter:** `hideArchived`, `showDrafts`, `minPriority` → a single `filter`
+  list of `{ field, op, value }` objects.
+- **A data field:** `colorByStatus`, `colorByPriority` →
+  `color: { field: "status" }`.
+- **Several settings:** `compactMode: true` → expose the parts (`sidebar.show`,
+  `text.size`, `rows.spacing`) and treat the shortcut as optional.
 
-An app starts with a `darkMode` boolean. Then someone needs a high contrast
-theme, so there is a `highContrast` boolean too, and now you have to work out
-what happens if both are on
+For plain on/off settings, name the thing and use one convention:
 
-As one choice, it is `theme`, and you pick `"light"`, `"dark"` or
-`"highContrast"`
+- Visuals: `header.show: false` instead of `hideHeader: true`,
+  `drawLegend: false`, `displayTooltips: false`.
+- Behavior: `cache.enabled: false` and `retry.enabled: true` instead of
+  `noCache` and `enableRetry`.
+- Bonus: new options nest cleanly (`header.search.show` instead of
+  `hideHeaderSearch`).
 
-Some things that help when naming the choices:
+**Other tips:**
 
-- **Name the setting after what you are choosing, and not after one of the
-  answers.** There is no room in `darkMode` for a third theme, but `theme` has
-  room
-- **If people will turn something off and on again, keep the on/off separate.**
-  If you hide labels by changing `labels` from `"overlay"` to `"none"`, the
-  `"overlay"` part is forgotten. With `labels.show` and `labels.placement`, it
-  is still there when you turn them back on. If nobody needs that, `"none"` is
-  fine
-- **Don't combine settings that people want on at the same time.** Text can be
-  bold and italic at once, so those stay as two booleans
+- Borrow an existing vocabulary if one fits (e.g., grammar of graphics like
+  [Vega-Lite](https://vega.github.io/vega-lite/) or
+  [ggplot2](https://ggplot2.tidyverse.org), or query languages for filters).
+- Skip the rewrite if your config is small, flat ergonomics matter more (VS Code
+  uses flat dotted keys like `editor.minimap.enabled`), or nested override/merge
+  rules aren't worth the complexity.
+- Coding agents shift the math: flat keys are easier to type by hand, but
+  consistency matters more when an agent writes the config.
 
-## Some booleans are really filters
-
-Filters tend to get added one at a time, each with its own name and its own
-code:
-
-```
-hideArchived: true     // hide old items
-showDrafts: false      // hide unfinished items
-minPriority: 3         // hide items with a priority under 3
-```
-
-The last one is a number, but all three say which items you want to see. They
-can be entries in one list, and then filtering on another field doesn't need a
-new setting:
-
-```json
-{
-  "filter": [
-    { "field": "archived", "equal": false },
-    { "field": "draft", "equal": false },
-    { "field": "priority", "gte": 3 }
-  ]
-}
-```
-
-## Some booleans are really a field in your data
-
-A chart gets a `colorByStatus`, and then a `colorByPriority`, and so on. But
-they are all saying that the color comes from a field in the data, so you can
-just name the field:
-
-```json
-{
-  "color": { "field": "status" }
-}
-```
-
-## Some booleans are really several settings
-
-A `compactMode: true` might hide the sidebar, shrink the text and tighten the
-rows, all at once. Written out, it is three settings:
-
-```json
-{
-  "sidebar": { "show": false },
-  "text": { "size": "small" },
-  "rows": { "spacing": "tight" }
-}
-```
-
-It's fine to have a shortcut for this. The problem is when the shortcut is all
-you have, and you can't change one of the parts
-
-## For plain on/off settings, name the thing and give it a `show`
-
-Some things really are just on or off, and a boolean is fine for those. Then the
-problem is just the names. When one screen has a `hideHeader` and another has a
-`showHeader`, you have to remember which is which, and `hideHeader: false` is a
-double negative
-
-If the things on the screen have names, you can turn them all on and off the
-same way:
-
-| Before                   | After                  |
-| ------------------------ | ---------------------- |
-| `hideHeader: true`       | `header.show: false`   |
-| `showGridLines: true`    | `gridLines.show: true` |
-| `drawLegend: false`      | `legend.show: false`   |
-| `displayTooltips: false` | `tooltips.show: false` |
-
-Naming the things also gives you a place to put the next option. The header can
-have a `search` inside of it with its own `show`, instead of a second boolean
-named `hideHeaderSearch`
-
-Settings that have nothing to do with visualization can benefit from this too,
-with `enabled` as the word instead of `show`. If a program has a `noCache` and
-an `enableRetry`, those could be `cache.enabled` and `retry.enabled`
-
-## Look for a language that already exists
-
-Someone may have already worked out the words for your kind of problem. For
-plots, that is the grammar of graphics, where you say which field in your data
-sets the position, the color and so on.
-[Vega-Lite](https://vega.github.io/vega-lite/) and
-[ggplot2](https://ggplot2.tidyverse.org) both work this way
-
-You can borrow the words without building the whole engine
-
-If your options are mostly about which records you get, look at how query
-languages do filters. If they are mostly timeouts and file paths, there might
-not be a language for that, and then it's just the naming that will help you
-
-## Arguments against doing this
-
-- **You might not need it.** If you only have a few options, fixing the names
-  might be enough, or you can leave them alone
-- **Flat settings are easier for simple things.** `hideHeader: true` is easy to
-  guess, type and search for. VS Code has something in between, with keys like
-  `editor.minimap.enabled`, which are flat but still say what they belong to
-- **Lists and nested objects are harder to override.** You need rules for how
-  they combine with the defaults. For example, if someone writes their own
-  filter, it could replace all of the default ones, or only the ones for the
-  same field
-- **It's a lot of work, and other people have to change too.** We did this for
-  [JBrowse](https://jbrowse.org), a genome browser I work on, and it took more
-  than a month. The new version rewrites the old names when it opens an old
-  config, but a few old settings had no equivalent, and we can't rewrite other
-  people's plugins
-
-I still think a redesign is better. You can express a lot more, and the
-configuration is one cohesive design instead of whatever has grown there over
-the years
-
-Coding agents might change the equation too. The best thing about flat settings
-is that they're easy to write by hand, but if an agent is writing them, that
-matters less, and maybe being consistent matters more
-
-## Try it on your own settings
-
+**Prompt to audit your own config:**
 <blockquote class="prompt">
-List every boolean in our configuration. For each one, tell me if it is really
-one choice out of a few, a filter, a field in the data, several settings at
-once, or just on or off. Suggest a new name for each, and point out where the
-names are inconsistent. Don't change any code yet
+List every boolean in our configuration. For each one, tell me if it is really one choice out of a few, a filter, a field in the data, several settings at once, or just on or off. Suggest a new name for each, and point out where the names are inconsistent. Don't change any code yet.
 </blockquote>
-
-I'm open to critique on all of this
 
 _First drafted on December 23, 2026. This is LLM aided writing, made with Claude
 Code from my notes_
