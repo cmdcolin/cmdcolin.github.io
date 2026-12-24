@@ -20,20 +20,58 @@ TypeScript files) as the main example
 
 ## Move temp files off /tmp
 
-On recent Ubuntu, /tmp is a small RAM disk, and a few sessions can fill it up.
-Then everything fails with 'No space left on device'. You can set `TMPDIR` for
-Claude Code, or make Ubuntu keep /tmp on disk. I wrote up both in
-[How to stop Claude Code from filling up /tmp on Ubuntu](/posts/2026-12-21-claudecodetmpfs)
+If your terminal keeps throwing weird errors ending in 'No space left on
+device', even though your disk has plenty of room, it's probably /tmp:
+
+```
+$ df -h /tmp
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs            16G   16G     0 100% /tmp
+```
+
+On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a small
+RAM disk, capped at half your RAM ([source][1]). Claude Code keeps a scratchpad
+directory there for each session, and the tests and builds it runs often write
+there too. One of my sessions had a 3.8GB scratchpad. There are two ways to fix
+this
+
+**Option (a): configure Claude Code to not use /tmp.** Make a directory on your
+disk, e.g. `mkdir -p ~/.cache/claude-tmp`, and add an alias to your `~/.bashrc`
+or `~/.zshrc`:
+
+```bash
+alias clawd="TMPDIR=~/.cache/claude-tmp claude"
+```
+
+Then run `clawd` instead of `claude`. This also covers the tests and builds that
+Claude runs, unless a program has /tmp hardcoded. There is a
+`CLAUDE_CODE_TMPDIR` setting ([docs][2]) too, but when I tried it, commands that
+Claude ran still used /tmp
+
+**Option (b): make Ubuntu keep /tmp on your disk.** This is what I did. It takes
+effect the next time you reboot, and you can undo it with `unmask`:
+
+```bash
+sudo systemctl mask tmp.mount
+```
 
 ## Turn off the TypeScript plugin
 
-The `typescript-lsp` plugin for Claude Code starts a separate TypeScript server
-for every session. I had 7 of them using 24GB between them, and my computer was
-swapping badly. In about 500 session logs, Claude had never once called the tool
-that the plugin adds. It just used grep
+The [typescript-lsp plugin][3] for Claude Code starts a separate TypeScript
+server (tsserver) for every session. I had 7 of them using 24GB between them,
+and my computer was swapping badly. In about 500 session logs, Claude had never
+once called the tool that the plugin adds. It just used grep
 
-It isn't on by default, but Claude Code can offer to install it, so check
-`/plugin` to see if you have it
+It isn't on by default, but Claude Code can offer to install it, so you might
+have said yes and forgotten. Run `/plugin` to see if you have it, and this to
+turn it off:
+
+```
+/plugin disable typescript-lsp@claude-plugins-official
+```
+
+`ps` and `top` can hide this problem, because their RES/RSS column leaves out
+swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out
 
 ## Kill leftover dev servers
 
@@ -245,5 +283,10 @@ one that lets you keep adding agents
 See also:
 [Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
 
-_First drafted on December 23, 2026. This is LLM aided writing, made with Claude
-Code from my notes, scripts and commit messages_
+_First drafted on December 23, 2026, and the /tmp part on November 20. This is
+LLM aided writing, made with Claude Code from my notes, scripts and commit
+messages_
+
+[1]: https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html
+[2]: https://code.claude.com/docs/en/env-vars
+[3]: https://code.claude.com/docs/en/plugins/code-intelligence

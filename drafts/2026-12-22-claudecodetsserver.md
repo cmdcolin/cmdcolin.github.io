@@ -120,7 +120,7 @@ After stopping the tsservers and those Astro servers, my swap use went from 34GB
 to 12GB in a few seconds.
 
 See also:
-[How to stop Claude Code from filling up /tmp on Ubuntu](/posts/2026-12-21-claudecodetmpfs)
+[Strategies for scaling up agentic coding](/posts/2026-12-23-scalingagents)
 
 _First drafted on December 22, 2026. This is LLM aided writing, made with Claude
 Code_
