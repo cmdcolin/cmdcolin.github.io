@@ -4,20 +4,10 @@ date: 2026-12-23
 ---
 
 **TL;DR:** if you run a bunch of Claude Codes at once, your computer becomes the
-bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
-memory, make your lint and typecheck fast, let only a couple of heavy jobs run
-at a time, send the tests to a second or third computer over ssh, and add checks
-that stop an agent from pushing broken code. It also helps to give your settings
-one consistent design, so agents aren't adding to a maze of booleans
+bottleneck. You can make each session use less, or add more computers
 
-I often have several Claude Code sessions going on my laptop, which has 32GB of
-RAM and 8 cores. Claude mostly waits on the network, but each session also runs
-its own lint, typecheck, tests and dev servers. As I write this, the load
-average is 35 on a computer that can run 16 threads
-
-These are the things that have helped, using
-[jbrowse-components](https://github.com/GMOD/jbrowse-components) (about 8,600
-TypeScript files) as the main example
+My laptop has 32GB of RAM and 8 cores, and as I write this its load average is
+35
 
 ## Move temp files off /tmp and clean them up so sessions don't fill it
 
