@@ -173,11 +173,29 @@ about which records you get, look at how query languages do filters
 If there isn't one for your problem, you can still fix the names, but you'd have
 to invent the rest yourself, and that is a lot harder
 
-It's a lot of work even when there is one. For JBrowse it took more than a month
-of upgrading one part after another, and we aren't done. While helping me with
-this post, Claude noticed that our main view still has a `hideHeader` next to a
-`showCenterLine`. If you only have a few options, fixing the names might be all
-you need
+## Arguments against doing this
+
+- **It can make the code more complex.** A boolean is one `if` statement. With
+  this, the code has to handle any filter on any field, and not just the few
+  cases you thought of. We also have a validator, code that rewrites the old
+  names, and a test for the spellings, and a pile of booleans needs none of that
+- **It's harder for simple things.** If you just want to hide the mismatches,
+  `hideMismatches: true` is easier to guess and to type than
+  `pileup.mismatches.show: false`
+- **It's a lot of work.** For JBrowse it took more than a month of upgrading one
+  part after another, and we aren't done. While helping me with this post,
+  Claude noticed that our main view still has a `hideHeader` next to a
+  `showCenterLine`
+- **You might not need it.** If you only have a few options, fixing the names
+  might be all you need, or you can leave them alone
+
+Claude also argued against it at first, and turned the idea down more than once
+
+I still think it's better, maybe even if the code is more complex. You can
+express a lot more with it, and the configuration is one cohesive design, where
+before it was whatever had grown there over the years. But I'm open to critique
+on this. A program with fewer kinds of data than JBrowse might come out the
+other way
 
 _First drafted on December 23, 2026. This is LLM aided writing, made with Claude
 Code from my notes and the JBrowse code_
