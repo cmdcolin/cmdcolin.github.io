@@ -39,14 +39,6 @@ off:
 /plugin disable typescript-lsp@claude-plugins-official
 ```
 
-## Clean up old dev servers automatically
-
-I found 9 dev servers still running on my computer, for folders that I had
-already deleted. A hook can clean those up for you:
-
-> Add a SessionStart hook that stops any node process whose working directory
-> has been deleted. Show me what it would stop before you turn it on
-
 ## Give each session a git worktree
 
 I used to keep several clones of the same repo so my sessions didn't edit the
@@ -105,7 +97,7 @@ of this. We often push straight to main, so we use two hooks:
 - **Before a push:** run lint, format and typecheck, and check that main isn't
   already red, so new changes don't pile up on top of a broken build
 - **After a push:** wait for CI to finish and tell Claude if it fails. Otherwise
-  it's easy to never find out, which happened to us
+  it's easy to never find out
 
 > Add a git pre-push hook that runs lint, format and typecheck. If CI is red on
 > main, only let the fix through. Then add a Claude Code hook that waits for CI

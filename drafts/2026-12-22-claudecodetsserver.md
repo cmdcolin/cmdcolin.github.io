@@ -47,9 +47,7 @@ Then restart your sessions, or kill the servers that are already running with
 need to restart it there.
 
 After stopping the tsservers, and some dev servers that agents had left running,
-my swap use went from 34GB to 12GB in a few seconds. My
-[scaling post](/posts/2026-12-23-scalingagents) has a hook that stops leftover
-dev servers for you
+my swap use went from 34GB to 12GB in a few seconds.
 
 ## Claude never called the LSP tool
 
