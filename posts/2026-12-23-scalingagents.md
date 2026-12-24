@@ -320,11 +320,10 @@ JBrowse had built up a maze of these, where some things were `hideXylophone` and
 others were `showZebra`
 
 What got us out of it was the grammar of graphics, where you describe a plot by
-saying which field in your data sets the position, the color and so on. I wrote
-about how that came about in
-[my post on steering Claude](/posts/2026-12-21-steering). Now if an agent knows
-how to filter or color one kind of track, it knows how to do it on the others,
-and a new option is often another field in a filter instead of another boolean
+saying which field in your data sets the position, the color and so on. Now if
+an agent knows how to filter or color one kind of track, it knows how to do it
+on the others, and a new option is often another field in a filter instead of
+another boolean
 
 ## Keep backups in case an agent deletes something
 

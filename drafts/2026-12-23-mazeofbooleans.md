@@ -199,9 +199,6 @@ inspiration came from:
 - The Grammar of Graphics, the book by Leland Wilkinson that the idea comes
   from, though I haven't read it
 
-I wrote about how it came about in JBrowse in
-[my post on steering Claude](/posts/2026-12-21-steering)
-
 You can borrow the words without building the whole engine. Each kind of track
 in JBrowse still has its own drawing code, and what they share is how you
 describe what you want. We measured a generic version of one step, stacking the
