@@ -91,17 +91,19 @@ so many times that it blocked us
 
 ## Check CI before and after each push
 
-If you use pull requests and only merge when CI is green, you already have most
-of this. We often push straight to main, so we use two hooks:
+If you use pull requests and only merge once CI passes, you can mostly skip
+this. We often push straight to main, so we have two hooks that do a similar
+job:
 
-- **Before a push:** run lint, format and typecheck, and check that main isn't
-  already red, so new changes don't pile up on top of a broken build
-- **After a push:** wait for CI to finish and tell Claude if it fails. Otherwise
-  it's easy to never find out
+- **Before a push:** run lint, format and typecheck, and check that CI is
+  passing on main, so we don't add new changes on top of a broken build
+- **After a push:** wait for CI to finish, and tell Claude if it failed.
+  Otherwise it's easy to miss
 
-> Add a git pre-push hook that runs lint, format and typecheck. If CI is red on
-> main, only let the fix through. Then add a Claude Code hook that waits for CI
-> after a push, and tells you if it fails so you can fix it
+> Add a git pre-push hook that runs lint, format and typecheck. It should also
+> block the push if CI is failing on main, unless the push is the fix. Then add
+> a Claude Code hook that waits for CI after each push and tells you if it
+> fails, so you can fix it
 
 ## Keep backups
 
