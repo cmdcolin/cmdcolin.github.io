@@ -60,7 +60,7 @@ changed in 2 days, every time a session starts. It goes in
         "hooks": [
           {
             "type": "command",
-            "command": "find /tmp/claude-$(id -u) -type f -ctime +2 -delete",
+            "command": "find /tmp/claude-$(id -u) -type f -ctime +1 -delete",
             "async": true
           }
         ]
@@ -126,10 +126,11 @@ every change, and several of them do it at the same time, so a slow one hurts a
 lot more than it used to
 
 - **Typecheck:** we switched from tsgo (the Go version of TypeScript) to
-  [tsrs](https://github.com/oxc-project/tsrs) (a Rust port). On our repo,
-  measured on a 24-core server, it went from 8.7 seconds and 5.7GB of memory to
-  1.8 seconds and 1.6GB. The memory matters as much as the time when a few of
-  them run at once
+  [tsrs](https://github.com/oxc-project/tsrs) (a Rust port). On
+  [jbrowse-components](https://github.com/GMOD/jbrowse-components) (about 8,600
+  TypeScript files), measured on a 24-core server, it went from 8.7 seconds and
+  5.7GB of memory to 1.8 seconds and 1.6GB. The memory matters as much as the
+  time when a few of them run at once
 - **Lint:** we use [oxlint](https://oxc.rs/docs/guide/usage/linter), which is
   also written in Rust
 - **Tests:** we only run the test files that are affected by a change. Jest has
@@ -162,13 +163,14 @@ while true; do
 done
 ```
 
-Save it as `heavy` somewhere on your PATH, and put it in your package.json
-scripts, e.g. `"typecheck": "heavy tsc --noEmit"`. It uses `flock`, which comes
-with Linux but not macOS
+Save it as `heavy` somewhere on your PATH, run `chmod +x` on it, and put it in
+your package.json scripts, e.g. `"typecheck": "heavy tsc --noEmit"`. It uses
+`flock`, which comes with Linux but not macOS
 
 Claude will sometimes ignore your script and run `npx tsc` directly. You can ask
 it not to in CLAUDE.md, but a hook actually stops it. This one blocks the
-command and tells Claude what to run instead:
+command and tells Claude what to run instead. Save it as
+`~/.claude/refuse-tsc.sh` and `chmod +x` it:
 
 ```bash
 #!/bin/bash
@@ -179,7 +181,8 @@ if [[ $cmd =~ ^(npx |pnpm )?tsc ]]; then
 fi
 ```
 
-And in `~/.claude/settings.json`:
+Then add it to `~/.claude/settings.json`. If you added the `SessionStart` hook
+from earlier, `PreToolUse` goes next to it inside the same `"hooks"`:
 
 ```json
 {

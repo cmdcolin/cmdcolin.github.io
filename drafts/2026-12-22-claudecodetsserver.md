@@ -97,18 +97,9 @@ a small [plugin of your own][4] with a `.lsp.json` like this:
 I tested the servers directly and haven't run them inside Claude Code yet. You
 would still get one server per session, and Claude may still just use grep.
 
-## How to find leftover dev servers
-
-While you're cleaning up, look for dev servers that agents left running too. I
-had 9 Astro servers from git worktrees that had already been deleted. On Linux
-this lists processes whose folder is gone:
-
-```bash
-ls -l /proc/[0-9]*/cwd 2>/dev/null | grep '(deleted)'
-```
-
-After stopping the tsservers and those Astro servers, my swap use went from 34GB
-to 12GB in a few seconds.
+After stopping the tsservers, and some dev servers that agents had left running,
+my swap use went from 34GB to 12GB in a few seconds. The scaling post below has
+a hook that stops leftover dev servers for you
 
 See also: [Notes on scaling up agentic coding](/posts/2026-12-23-scalingagents)
 
