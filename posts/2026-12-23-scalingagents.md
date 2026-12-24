@@ -78,7 +78,7 @@ down. Letting them take turns avoids that, and is often faster overall
 
 ## Run tests on another computer
 
-If you have another computer, like an old laptop, Claude can run your tests
+If you have another computer, even an old laptop, Claude can run your tests
 there over ssh. Turn on ssh on that computer, run
 `ssh-copy-id you@othercomputer.local` on yours, and then:
 
