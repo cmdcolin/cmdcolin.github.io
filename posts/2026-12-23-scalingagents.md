@@ -3,110 +3,108 @@ title: Notes on scaling up agentic coding
 date: 2026-12-23
 ---
 
-**TL;DR:** if you run a bunch of Claude Codes at once, your computer runs out of
-memory, and there is more code than you can check by hand. Most of the fixes are
-a prompt away, so here are the problems I had and what to ask for
+**TL;DR:** running a few Claude Codes at once is really useful, but it can use
+up your computer's memory, and it gets harder to check all the code. Here are
+some things you can set up ahead of time to help with that. For most of them,
+you can paste the prompt into Claude and it will do it for you
 
-My laptop has 32GB of RAM and 8 cores
+## Keep /tmp from filling up on Ubuntu
 
-## Fix 'No space left on device' errors on Ubuntu
+Recent Ubuntu keeps /tmp in memory instead of on your disk ([source][1]). Claude
+Code and your tests save files there, so it can fill up and give you 'No space
+left on device' errors. There are two ways to avoid this:
 
-Recent Ubuntu keeps /tmp in RAM, capped at half of it ([source][1]). Claude Code
-and the tests it runs put a lot of files there, so it fills up and also takes
-memory from your sessions. Either:
-
-- **Make Ubuntu keep /tmp on your disk.** This is what I did. Run
+- **Have Ubuntu keep /tmp on your disk.** This is what I did. Run
   `sudo systemctl mask tmp.mount` and reboot
-- **Or make Claude Code use another folder.** Run
+- **Or have Claude Code use another folder.** Run
   `mkdir -p ~/.cache/claude-tmp`, then start it with
-  `TMPDIR=~/.cache/claude-tmp claude`. Clean that folder up yourself sometimes
+  `TMPDIR=~/.cache/claude-tmp claude`. You will need to clean that folder up
+  yourself sometimes
 
-## Turn off the TypeScript plugin to save memory
+## Check if you need the TypeScript plugin
 
 The [typescript-lsp plugin][2] starts a separate TypeScript server for every
-session. I had 7 of them using 24GB of my 32GB, so with everything else running,
-my computer ran out of RAM and started swapping to disk, which is very slow
+session, which can add up to a lot of memory. Mine were using 24GB of my 32GB,
+and when I looked through my logs, Claude hadn't used the plugin at all
 
-In about 500 session logs, Claude never once used it. Run `/plugin` to see if
-you have it, and this to turn it off:
+You can run `/plugin` to see if you have it. If you don't need it, this turns it
+off:
 
 ```
 /plugin disable typescript-lsp@claude-plugins-official
 ```
 
-## Stop leftover dev servers
+## Clean up old dev servers automatically
 
-Agents start dev servers and forget about them. I had 9 running from folders
-that were already deleted
+Dev servers that Claude starts can keep running after you are done with them.
+This cleans up the ones whose folder is already gone:
 
-> Add a SessionStart hook that kills any node process whose working directory
-> has been deleted. Show me what it would kill before you turn it on
+> Add a SessionStart hook that stops any node process whose working directory
+> has been deleted. Show me what it would stop before you turn it on
 
-## Give each agent a git worktree
+## Give each session a git worktree
 
-A worktree is a separate folder for a branch, so agents don't edit over each
-other. Start Claude Code like this and it makes one for you:
+A worktree is a separate folder for a branch, so your sessions don't edit the
+same files. Claude Code can make one for you:
 
 ```
 claude --worktree
 ```
 
-It goes in `.claude/worktrees`, so add that to your .gitignore. Claude Code
-blocks edits to your main checkout while it's in there, and helps you clean up
-when you exit ([docs][3])
+It goes in `.claude/worktrees`, so add that to your .gitignore. When you exit,
+it helps you clean up ([docs][3])
 
 ## Make lint, typecheck and tests fast
 
-Agents run these after almost every change, so a slow one hurts a lot more than
-it used to
+Claude runs these a lot, so making them faster helps every session
 
-- **Typecheck:** we switched from tsgo to
-  [tsrs](https://github.com/oxc-project/tsrs). It is almost 5 times faster on
-  our code, and uses 1.6GB of memory instead of 5.7GB
-- **Lint:** we use [oxlint](https://oxc.rs/docs/guide/usage/linter)
-- **Tests:** we only run the ones affected by a change
+- **Typecheck:** [tsrs](https://github.com/oxc-project/tsrs) was almost 5 times
+  faster than tsgo on our code, and used less than a third of the memory
+- **Lint:** [oxlint](https://oxc.rs/docs/guide/usage/linter) is a fast option
+- **Tests:** you can run only the ones affected by a change
 
-> Find our slowest tests and speed them up. Break the code on purpose to check
-> that the faster tests still fail
+> Find our slowest tests and speed them up. Make sure that the faster tests
+> still catch the same bugs
 
 ## Limit how many heavy jobs run at once
 
-A dozen typechecks at the same time will still make your computer swap. It is
-faster overall if they wait their turn
+If several sessions run a typecheck or tests at the same time, your computer can
+run out of memory. Letting them take turns avoids that, and is often faster
+overall
 
 > Make a script that only lets 2 heavy commands run at a time on this computer,
 > across all worktrees, and use it for the typecheck and tests. Add a hook that
-> blocks running tsc directly
+> reminds you to use it if you run tsc directly
 
-## Run tests on other computers
+## Run tests on another computer
 
-If you can ssh to a computer, Claude can use it. An old laptop on your home
-network works. I use a 24-core server and my other laptop
-
-Turn on ssh on the other computer, run `ssh-copy-id you@othercomputer.local`,
-and then:
+If you have another computer, like an old laptop, Claude can run your tests
+there over ssh. Turn on ssh on that computer, run
+`ssh-copy-id you@othercomputer.local` on yours, and then:
 
 > I can ssh to you@othercomputer.local. Make a script that copies my code there,
 > including uncommitted changes, and runs the tests. Give each worktree its own
 > folder, and never delete anything outside of those folders. Limit how many
-> jobs run there, and don't connect over and over to check on them
+> jobs run there, and reuse one ssh connection
 
-That last part is there because our server banned us for too many connections
+Reusing the connection matters because some servers will block you if you
+connect too many times
 
 ## Check code before each push
 
-I can't check everything by hand, so the computer has to catch the basic stuff.
-Before we did this, something would break main and then the next 10-15 pushes
-would land on top of it
+It's hard to review everything by hand, so it helps to have the basic checks run
+automatically. Checking CI first also keeps new changes from piling up on top of
+a broken main
 
 > Add a git pre-push hook that runs lint, format and typecheck. If CI is broken
 > on main, only let the fix through. Then add a Claude Code hook that waits for
-> CI after a push, and wakes you up if it fails
+> CI after a push, and tells you if it fails so you can fix it
 
 ## Keep backups
 
-An agent can delete things it shouldn't. My laptop backs up every night to a
-Raspberry Pi with a big external drive, using [restic](https://restic.net)
+It's good to have a copy of your files somewhere else, in case something gets
+deleted by accident. I back up my laptop every night to a Raspberry Pi with a
+big external drive, using [restic](https://restic.net)
 
 See also:
 [Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
