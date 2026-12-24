@@ -29,11 +29,13 @@ they are quite clever, and they are just getting smarter.
 
 ## Claude wrote the first draft of my paper, and we couldn't fix it
 
-I described the start of this in
-[Beware local minima](/posts/2026-12-22-minima/). We tried a 100% LLM written
-draft first, just to brainstorm, and it was just so bad. It was simply not the
-voice we would use at all, and it wasn't even the ANGLE we were trying to write
-about. When I gave it samples of my own writing afterwards, it couldn't fix it.
+We tried a 100% LLM written draft first, just to brainstorm, and it was just so
+bad. It was simply not the voice we would use at all, and it wasn't even the
+ANGLE we were trying to write about. When I gave it samples of my own writing
+afterwards, it couldn't fix it.
+
+- It got fixated on a word count that I suggested early on
+- The paragraphs were impossible to understand without reading the previous one
 
 So I wrote it myself, but then I went and edited it with Claude, and probably
 wasted thousands of dollars worth of API tokens doing it. It's astounding how

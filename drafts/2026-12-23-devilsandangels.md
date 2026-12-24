@@ -18,10 +18,9 @@ things you spent years learning. If you've made your peace, they are freeing
 you_
 
 I keep thinking about this scene, because many things are a prompt away now. Not
-everything (I tried to prompt my way to [a paper](/posts/2026-12-22-minima/) and
-ended up writing it by hand), but a lot of things I used to have to struggle
-through to make. It's like dying, but it's like being saved as well, and it's
-the same thing doing both
+everything (I tried to prompt my way to a paper and ended up writing it by
+hand), but a lot of things I used to have to struggle through to make. It's like
+dying, but it's like being saved as well, and it's the same thing doing both
 
 ## Dying
 
@@ -71,11 +70,11 @@ don't download MP3s like I used to
 ## Being saved
 
 I used to make analog video glitch art, and after moving like 5 times I didn't
-have the equipment anymore. Then I asked Claude for a video synth, and
-[it nailed it from the first prompt](/posts/2026-12-22-minima/)
+have the equipment anymore. Then I asked Claude for a video synth, and it nailed
+it from the first prompt
 
-When I wrote about that, I said it could be seen as a massive and disappointing
-cheapening of analog video. It could! It also gave me back something I had lost
+It could be seen as a massive and disappointing cheapening of analog video. It
+also gave me back something I had lost
 
 <!-- TODO colin: what else exists now that you never would have made? -->
 
