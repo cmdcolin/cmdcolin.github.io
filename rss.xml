@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 03:12:35 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 04:08:50 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Strategies for scaling up agentic coding</title>
@@ -17,7 +17,8 @@
 bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
 memory, make your lint and typecheck fast, let only a couple of heavy jobs run
 at a time, send the tests to a second or third computer over ssh, and add checks
-that stop an agent from pushing broken code&lt;/p&gt;
+that stop an agent from pushing broken code. It also helps to give your settings
+one consistent design, so agents aren't adding to a maze of booleans&lt;/p&gt;
 &lt;p&gt;I often have several Claude Code sessions going on my laptop, which has 32GB of
 RAM and 8 cores. Claude mostly waits on the network, but each session also runs
 its own lint, typecheck, tests and dev servers. As I write this, the load
@@ -214,6 +215,17 @@ wakes the agent up if it fails, so it can fix it
 &lt;p&gt;Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
 busy computer after we added more checks, so we later moved the slowest ones to
 CI&lt;/p&gt;
+&lt;h2 id="replace-a-maze-of-booleans-with-one-design"&gt;&lt;a href="#replace-a-maze-of-booleans-with-one-design" style="margin-right: 10px"&gt;#&lt;/a&gt;Replace a maze of booleans with one design&lt;/h2&gt;
+&lt;p&gt;This one is about the code and not the computer. It's easy to add one more
+boolean every time you want a new option, and agents can add them very fast.
+JBrowse had built up a maze of these, where some things were &lt;code&gt;hideXylophone&lt;/code&gt; and
+others were &lt;code&gt;showZebra&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;What got us out of it was the grammar of graphics, where you describe a plot by
+saying which field in your data sets the position, the color and so on. I wrote
+about how that came about in
+&lt;a href="/posts/2026-12-21-steering"&gt;my post on steering Claude&lt;/a&gt;. Now if an agent knows
+how to filter or color one kind of track, it knows how to do it on the others,
+and a new option is often another field in a filter instead of another boolean&lt;/p&gt;
 &lt;h2 id="give-each-agent-a-git-worktree"&gt;&lt;a href="#give-each-agent-a-git-worktree" style="margin-right: 10px"&gt;#&lt;/a&gt;Give each agent a git worktree&lt;/h2&gt;
 &lt;p&gt;A &lt;a href="https://git-scm.com/docs/git-worktree"&gt;worktree&lt;/a&gt; is a separate folder for a
 branch, so agents don't edit the same files at the same time. A few traps:&lt;/p&gt;
@@ -1394,7 +1406,15 @@ are fetched from a CDN at runtime, making it browser-only.
 <link>https://cmdcolin.github.io/posts/2025-12-27-bewarehooks</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2025-12-27-bewarehooks</guid>
 <pubDate>Sat, 27 Dec 2025 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;I am reporting to you live from the debugging session...A useEffect has
+<description>&lt;p&gt;&lt;em&gt;Update Dec 2026: I revisited this post with Claude. The original version ended
+without a good suggestion, so we added the fixes and the lint rule.&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if a custom hook takes an object and puts it in a useEffect
+dependency array, a caller that passes &lt;code&gt;{ role: 'admin' }&lt;/code&gt; inline can cause an
+infinite loop, and eslint-plugin-react-hooks doesn't warn about it. You can (a)
+pull the primitive fields out of the object and depend on those, (b) use a
+fetching library like TanStack Query, or (c) add a small custom lint rule,
+included below, that finds these hooks for you.&lt;/p&gt;
+&lt;p&gt;I am reporting to you live from the debugging session...A useEffect has
 triggered in an infinite loop in my code.&lt;/p&gt;
 &lt;h2 id="a-useeffect-bug-contributed-to-a-cloudflare-outage"&gt;&lt;a href="#a-useeffect-bug-contributed-to-a-cloudflare-outage" style="margin-right: 10px"&gt;#&lt;/a&gt;A useEffect bug contributed to a Cloudflare outage&lt;/h2&gt;
 &lt;p&gt;This type of issue is something probably everyone has seen. Even Cloudflare saw
@@ -1423,7 +1443,8 @@ best time!)&lt;/p&gt;
 &lt;p&gt;The critical reader may slap their forehead and say...you may not NEED a
 useEffect! don't you know?
 (&lt;a href="https://react.dev/learn/you-might-not-need-an-effect"&gt;You Might Not Need an Effect&lt;/a&gt;)&lt;/p&gt;
-&lt;p&gt;Sometimes you just do though. Ok moving on&lt;/p&gt;
+&lt;p&gt;Sometimes you just do though (but see the TanStack Query section below). Ok
+moving on&lt;/p&gt;
 &lt;p&gt;Let's see what eslint-plugin-react-hooks can help catch&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-f&gt;useEffect&lt;/a-f&gt;&lt;a-p&gt;(()&lt;/a-p&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;{},&lt;/a-p&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-k&gt;new&lt;/a-k&gt; &lt;a-t&gt;Number&lt;/a-t&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-n&gt;94&lt;/a-n&gt;&lt;a-p&gt;)])&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;This produces&lt;/p&gt;
@@ -1466,29 +1487,169 @@ useEffect! don't you know?
 &lt;a-k&gt;export&lt;/a-k&gt; &lt;a-k&gt;default&lt;/a-k&gt; &lt;a-t&gt;UserList&lt;/a-t&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;This is an infinite loop because &lt;code&gt;{ role: 'admin', active: true }&lt;/code&gt; creates a new
 object on every render, and we are not informed by the lint rule because the
-dependency is inside a custom hook. The result: your API gets hammered endlessly&lt;/p&gt;
-&lt;h3 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h3&gt;
+dependency is inside a custom hook: it checks &lt;code&gt;[params]&lt;/code&gt; without looking at what
+&lt;code&gt;UserList&lt;/code&gt; passes in. The result: your API gets hammered endlessly&lt;/p&gt;
+&lt;h2 id="fix-depend-on-the-primitive-fields-not-the-object"&gt;&lt;a href="#fix-depend-on-the-primitive-fields-not-the-object" style="margin-right: 10px"&gt;#&lt;/a&gt;Fix: depend on the primitive fields, not the object&lt;/h2&gt;
+&lt;p&gt;The hook only needs &lt;code&gt;role&lt;/code&gt; and &lt;code&gt;active&lt;/code&gt;, so destructure them and put those in
+the dependency array&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;useFetchUsers&lt;/a-f&gt;&lt;a-p&gt;({&lt;/a-p&gt; role&lt;a-p&gt;,&lt;/a-p&gt; active &lt;a-p&gt;}&lt;/a-p&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;role&lt;/a-pr&gt;: &lt;a-t&gt;string&lt;/a-t&gt;&lt;a-p&gt;;&lt;/a-p&gt; &lt;a-pr&gt;active&lt;/a-pr&gt;: &lt;a-t&gt;boolean&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;users&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;setUsers&lt;/a-v&gt;&lt;a-p&gt;]&lt;/a-p&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-f&gt;useState&lt;/a-f&gt;&lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-t&gt;User&lt;/a-t&gt;&lt;a-p&gt;[]&amp;gt;([])&lt;/a-p&gt;
+  &lt;a-f&gt;useEffect&lt;/a-f&gt;&lt;a-p&gt;(()&lt;/a-p&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-f&gt;fetch&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;`/api/users?role=&lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;role&lt;/a-v&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt;&amp;amp;active=&lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;active&lt;/a-v&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt;`&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+      &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;then&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;r&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-v&gt;r&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;json&lt;/a-f&gt;&lt;a-p&gt;())&lt;/a-p&gt;
+      &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;then&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;setUsers&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+  &lt;a-p&gt;},&lt;/a-p&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;role&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;active&lt;/a-v&gt;&lt;a-p&gt;])&lt;/a-p&gt;
+  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;users&lt;/a-v&gt;
+&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;React compares dependencies with &lt;code&gt;Object.is&lt;/code&gt;, so two &lt;code&gt;'admin'&lt;/code&gt; strings are equal
+but two &lt;code&gt;{ role: 'admin' }&lt;/code&gt; objects are not. The caller can keep passing an
+inline object and doesn't have to know anything about it. With a mocked fetch
+that returns right away, the original component made around 3,000 requests in
+one second, and this one made 1.&lt;/p&gt;
+&lt;p&gt;The React docs recommend this too, see
+&lt;a href="https://react.dev/learn/removing-effect-dependencies#read-primitive-values-from-objects"&gt;Read primitive values from objects&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;You could also tell the caller to wrap the object in &lt;code&gt;useMemo&lt;/code&gt;, but then every
+caller has to remember to do it, and nothing warns the one that forgets.&lt;/p&gt;
+&lt;h2 id="for-data-fetching-tanstack-query-avoids-the-problem"&gt;&lt;a href="#for-data-fetching-tanstack-query-avoids-the-problem" style="margin-right: 10px"&gt;#&lt;/a&gt;For data fetching, TanStack Query avoids the problem&lt;/h2&gt;
+&lt;p&gt;If the effect is just fetching data, you may really not need the effect&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;useFetchUsers&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;params&lt;/a-v&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;role&lt;/a-pr&gt;: &lt;a-t&gt;string&lt;/a-t&gt;&lt;a-p&gt;;&lt;/a-p&gt; &lt;a-pr&gt;active&lt;/a-pr&gt;: &lt;a-t&gt;boolean&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt; data &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[]&lt;/a-p&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-f&gt;useQuery&lt;/a-f&gt;&lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-t&gt;User&lt;/a-t&gt;&lt;a-p&gt;[]&amp;gt;({&lt;/a-p&gt;
+    &lt;a-pr&gt;queryKey&lt;/a-pr&gt;: &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;users&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;params&lt;/a-v&gt;&lt;a-p&gt;],&lt;/a-p&gt;
+    &lt;a-f&gt;queryFn&lt;/a-f&gt;: &lt;a-p&gt;()&lt;/a-p&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt;
+      &lt;a-f&gt;fetch&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;`/api/users?role=&lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;params&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;role&lt;/a-pr&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt;&amp;amp;active=&lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;params&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;active&lt;/a-pr&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt;`&lt;/a-s&gt;&lt;a-p&gt;).&lt;/a-p&gt;&lt;a-f&gt;then&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;r&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt;
+        &lt;a-v&gt;r&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;json&lt;/a-f&gt;&lt;a-p&gt;(),&lt;/a-p&gt;
+      &lt;a-p&gt;),&lt;/a-p&gt;
+  &lt;a-p&gt;})&lt;/a-p&gt;
+  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;data&lt;/a-v&gt;
+&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The &lt;code&gt;queryKey&lt;/code&gt; is
+&lt;a href="https://tanstack.com/query/latest/docs/framework/react/guides/query-keys"&gt;hashed by its contents&lt;/a&gt;,
+so a new object with the same values is the same query, and this version also
+made 1 request.&lt;/p&gt;
+&lt;h2 id="react-compiler-stops-the-loop-but-only-if-the-caller-is-compiled"&gt;&lt;a href="#react-compiler-stops-the-loop-but-only-if-the-caller-is-compiled" style="margin-right: 10px"&gt;#&lt;/a&gt;React Compiler stops the loop, but only if the caller is compiled&lt;/h2&gt;
+&lt;p&gt;Compiling the original component with React Compiler also got it down to 1
+request, because the compiler memoizes the inline object in &lt;code&gt;UserList&lt;/code&gt;. That
+only helps if the calling component gets compiled though, and the
+&lt;a href="https://react.dev/learn/react-compiler/introduction"&gt;React docs&lt;/a&gt; still point to
+&lt;code&gt;useMemo&lt;/code&gt; as the way to be sure an effect dependency doesn't change.&lt;/p&gt;
+&lt;h2 id="a-custom-lint-rule-can-catch-objects-passed-to-custom-hooks"&gt;&lt;a href="#a-custom-lint-rule-can-catch-objects-passed-to-custom-hooks" style="margin-right: 10px"&gt;#&lt;/a&gt;A custom lint rule can catch objects passed to custom hooks&lt;/h2&gt;
 &lt;p&gt;Things like typescript eliminate huge classes of bugs via static analysis, and
 typescript-eslint is able to push it even further by adding typed lints, but
-what about this class of bugs? It appears to only be able to be detected via
-heuristics. I was already a bit wary of using custom hooks in my code and this
-will make me think two or three more times about it, since the heuristic, while
-imperfect, can help. There are of course also other reasons this failure case
-could be triggered... a prop being used probably breaks the heuristic as well.&lt;/p&gt;
-&lt;p&gt;Are there other ways we can catch or fix this issue? Feel free to let me know.
-Maybe there are completely different programming paradigms that are needed to
-solve it.&lt;/p&gt;
+what about this class of bugs?&lt;/p&gt;
+&lt;p&gt;eslint-plugin-react-hooks 7.1.1 reports nothing for the original component, even
+with the &lt;code&gt;recommended-latest&lt;/code&gt; config. But with typed lints, a rule can look for
+a useEffect dependency that is (1) a parameter of a custom hook and (2) an
+object, array or function&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-js"&gt;&lt;a-c&gt;// hook-param-deps.js&lt;/a-c&gt;
+&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-cr&gt;ESLintUtils&lt;/a-cr&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;@typescript-eslint/utils&amp;#39;&lt;/a-s&gt;
+&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-v&gt;ts&lt;/a-v&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;typescript&amp;#39;&lt;/a-s&gt;
+
+&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;objectFlags&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt;
+  &lt;a-v&gt;ts&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;TypeFlags&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;Object&lt;/a-pr&gt; &lt;a-o&gt;|&lt;/a-o&gt;
+  &lt;a-v&gt;ts&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;TypeFlags&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;NonPrimitive&lt;/a-pr&gt; &lt;a-o&gt;|&lt;/a-o&gt; &lt;a-c&gt;// the `object` keyword&lt;/a-c&gt;
+  &lt;a-v&gt;ts&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;TypeFlags&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;TypeParameter&lt;/a-pr&gt; &lt;a-o&gt;|&lt;/a-o&gt;
+  &lt;a-v&gt;ts&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;TypeFlags&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;Any&lt;/a-pr&gt; &lt;a-o&gt;|&lt;/a-o&gt;
+  &lt;a-v&gt;ts&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;TypeFlags&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;Unknown&lt;/a-pr&gt;
+
+&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;isObject&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+  &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;isUnion&lt;/a-f&gt;&lt;a-p&gt;())&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;types&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;some&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;isObject&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+  &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;else&lt;/a-k&gt; &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;isIntersection&lt;/a-f&gt;&lt;a-p&gt;())&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;types&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;every&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;isObject&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+  &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;else&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-c&gt;// refs are objects too, but they stay the same between renders&lt;/a-c&gt;
+    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;
+      &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;flags&lt;/a-pr&gt; &lt;a-o&gt;&amp;amp;&lt;/a-o&gt; &lt;a-v&gt;objectFlags&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-o&gt;!==&lt;/a-o&gt; &lt;a-n&gt;0&lt;/a-n&gt; &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt;
+      &lt;a-o&gt;!&lt;/a-o&gt;&lt;a-v&gt;type&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;symbol&lt;/a-pr&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;name&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;endsWith&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;RefObject&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+    &lt;a-p&gt;)&lt;/a-p&gt;
+  &lt;a-p&gt;}&lt;/a-p&gt;
+&lt;a-p&gt;}&lt;/a-p&gt;
+
+&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;isHook&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;fn&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;name&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-v&gt;fn&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;id&lt;/a-pr&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;name&lt;/a-pr&gt; &lt;a-o&gt;??&lt;/a-o&gt; &lt;a-v&gt;fn&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;parent&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;id&lt;/a-pr&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;name&lt;/a-pr&gt;
+  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-o&gt;/&lt;/a-o&gt;&lt;a-s&gt;^use&lt;/a-s&gt;&lt;a-p&gt;[&lt;/a-p&gt;&lt;a-co&gt;A&lt;/a-co&gt;&lt;a-o&gt;-&lt;/a-o&gt;&lt;a-co&gt;Z&lt;/a-co&gt;&lt;a-p&gt;]&lt;/a-p&gt;&lt;a-o&gt;/&lt;/a-o&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;test&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;name&lt;/a-v&gt; &lt;a-o&gt;??&lt;/a-o&gt; &lt;a-s&gt;&amp;#39;&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+&lt;a-p&gt;}&lt;/a-p&gt;
+
+&lt;a-k&gt;export&lt;/a-k&gt; &lt;a-k&gt;default&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+  &lt;a-pr&gt;meta&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-pr&gt;type&lt;/a-pr&gt;: &lt;a-s&gt;&amp;#39;problem&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt;
+    &lt;a-pr&gt;schema&lt;/a-pr&gt;: &lt;a-p&gt;[],&lt;/a-p&gt;
+    &lt;a-pr&gt;messages&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt;
+      &lt;a-pr&gt;unstable&lt;/a-pr&gt;:
+        &lt;a-s&gt;&amp;quot;&amp;#39;{{name}}&amp;#39; is an object passed to a custom hook. If the caller creates it during render, this effect runs on every render&amp;quot;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt;
+    &lt;a-p&gt;},&lt;/a-p&gt;
+  &lt;a-p&gt;},&lt;/a-p&gt;
+  &lt;a-f&gt;create&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;context&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;services&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-cr&gt;ESLintUtils&lt;/a-cr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;getParserServices&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;context&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+
+    &lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;isHookParam&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;dep&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+      &lt;a-k&gt;let&lt;/a-k&gt; &lt;a-v&gt;node&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-v&gt;dep&lt;/a-v&gt;
+      &lt;a-c&gt;// params.options.foo -&amp;gt; params&lt;/a-c&gt;
+      &lt;a-k&gt;while&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;type&lt;/a-pr&gt; &lt;a-o&gt;===&lt;/a-o&gt; &lt;a-s&gt;&amp;#39;MemberExpression&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+        &lt;a-v&gt;node&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;object&lt;/a-pr&gt;
+      &lt;a-p&gt;}&lt;/a-p&gt;
+      &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;context&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;sourceCode&lt;/a-pr&gt;
+        &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;getScope&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+        &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;references&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;find&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;r&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-v&gt;r&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;identifier&lt;/a-pr&gt; &lt;a-o&gt;===&lt;/a-o&gt; &lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+        &lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;resolved&lt;/a-pr&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;defs&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;some&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;d&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-v&gt;d&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;type&lt;/a-pr&gt; &lt;a-o&gt;===&lt;/a-o&gt; &lt;a-s&gt;&amp;#39;Parameter&amp;#39;&lt;/a-s&gt; &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt; &lt;a-f&gt;isHook&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;d&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;node&lt;/a-pr&gt;&lt;a-p&gt;))&lt;/a-p&gt;
+    &lt;a-p&gt;}&lt;/a-p&gt;
+
+    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+      &lt;a-f&gt;CallExpression&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+        &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;name&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;callee&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;property&lt;/a-pr&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;name&lt;/a-pr&gt; &lt;a-o&gt;??&lt;/a-o&gt; &lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;callee&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;name&lt;/a-pr&gt;
+        &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;name&lt;/a-v&gt; &lt;a-o&gt;===&lt;/a-o&gt; &lt;a-s&gt;&amp;#39;useEffect&amp;#39;&lt;/a-s&gt; &lt;a-o&gt;||&lt;/a-o&gt; &lt;a-v&gt;name&lt;/a-v&gt; &lt;a-o&gt;===&lt;/a-o&gt; &lt;a-s&gt;&amp;#39;useLayoutEffect&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+          &lt;a-k&gt;for&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;dep&lt;/a-v&gt; &lt;a-k&gt;of&lt;/a-k&gt; &lt;a-v&gt;node&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;arguments&lt;/a-pr&gt;&lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;]?.&lt;/a-p&gt;&lt;a-pr&gt;elements&lt;/a-pr&gt; &lt;a-o&gt;??&lt;/a-o&gt; &lt;a-p&gt;[])&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+            &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-f&gt;isHookParam&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;dep&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt; &lt;a-f&gt;isObject&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;services&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;getTypeAtLocation&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;dep&lt;/a-v&gt;&lt;a-p&gt;)))&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+              &lt;a-v&gt;context&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;report&lt;/a-f&gt;&lt;a-p&gt;({&lt;/a-p&gt;
+                &lt;a-pr&gt;node&lt;/a-pr&gt;: &lt;a-v&gt;dep&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt;
+                &lt;a-pr&gt;messageId&lt;/a-pr&gt;: &lt;a-s&gt;&amp;#39;unstable&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt;
+                &lt;a-pr&gt;data&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;name&lt;/a-pr&gt;: &lt;a-v&gt;context&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;sourceCode&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;getText&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;dep&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;},&lt;/a-p&gt;
+              &lt;a-p&gt;})&lt;/a-p&gt;
+            &lt;a-p&gt;}&lt;/a-p&gt;
+          &lt;a-p&gt;}&lt;/a-p&gt;
+        &lt;a-p&gt;}&lt;/a-p&gt;
+      &lt;a-p&gt;},&lt;/a-p&gt;
+    &lt;a-p&gt;}&lt;/a-p&gt;
+  &lt;a-p&gt;},&lt;/a-p&gt;
+&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;And to turn it on&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-js"&gt;&lt;a-c&gt;// eslint.config.js&lt;/a-c&gt;
+&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-v&gt;tseslint&lt;/a-v&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;typescript-eslint&amp;#39;&lt;/a-s&gt;
+&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-v&gt;hookParamDeps&lt;/a-v&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;./hook-param-deps.js&amp;#39;&lt;/a-s&gt;
+
+&lt;a-k&gt;export&lt;/a-k&gt; &lt;a-k&gt;default&lt;/a-k&gt; &lt;a-p&gt;[&lt;/a-p&gt;
+  &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-pr&gt;files&lt;/a-pr&gt;: &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;**/*.ts&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;**/*.tsx&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;],&lt;/a-p&gt;
+    &lt;a-pr&gt;languageOptions&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt;
+      &lt;a-pr&gt;parser&lt;/a-pr&gt;: &lt;a-v&gt;tseslint&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;parser&lt;/a-pr&gt;&lt;a-p&gt;,&lt;/a-p&gt;
+      &lt;a-pr&gt;parserOptions&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;projectService&lt;/a-pr&gt;: &lt;a-co&gt;true&lt;/a-co&gt; &lt;a-p&gt;},&lt;/a-p&gt;
+    &lt;a-p&gt;},&lt;/a-p&gt;
+    &lt;a-pr&gt;plugins&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;local&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;rules&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;hook-param-deps&amp;#39;&lt;/a-s&gt;: &lt;a-v&gt;hookParamDeps&lt;/a-v&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-p&gt;},&lt;/a-p&gt;
+    &lt;a-pr&gt;rules&lt;/a-pr&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;local/hook-param-deps&amp;#39;&lt;/a-s&gt;: &lt;a-s&gt;&amp;#39;error&amp;#39;&lt;/a-s&gt; &lt;a-p&gt;},&lt;/a-p&gt;
+  &lt;a-p&gt;},&lt;/a-p&gt;
+&lt;a-p&gt;]&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;On the original component it says&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;  14:7  error  'params' is an object passed to a custom hook. If the caller creates it during render, this effect runs on every render  local/hook-param-deps&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The rule checks the hook and not the caller, so it also catches
+&lt;code&gt;const params = {...}; useFetchUsers(params)&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;There are false positives, because the rule can't tell whether a caller really
+passes a new object each time. In the JBrowse codebase it reports 29
+dependencies across about 90 effects, and about half of those are a long-lived
+&lt;code&gt;model&lt;/code&gt; object that is fine to depend on. Those need an eslint-disable-next-line
+or an exception for that type in &lt;code&gt;isObject&lt;/code&gt;. The rule also misses some cases,
+like objects that come in as component props, or a hook that does
+&lt;code&gt;const { options } = params&lt;/code&gt; in its body and then depends on &lt;code&gt;options&lt;/code&gt;.&lt;/p&gt;
 &lt;h2 id="footnote-1-exhaustive-deps-can-check-some-custom-hooks"&gt;&lt;a href="#footnote-1-exhaustive-deps-can-check-some-custom-hooks" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1: exhaustive-deps can check some custom hooks&lt;/h2&gt;
 &lt;p&gt;I was alerted to the fact that eslint-plugin-react-hooks actually allows you to
 check custom hooks that take a dependency array (not the case above) with
 exhaustive-deps with advanced configuration
 &lt;a href="https://www.npmjs.com/package/eslint-plugin-react-hooks"&gt;https://www.npmjs.com/package/eslint-plugin-react-hooks&lt;/a&gt; however it also
 recommends to just not do this&lt;/p&gt;
-&lt;h2 id="footnote-2-complex-objects-in-useeffect-dependencies"&gt;&lt;a href="#footnote-2-complex-objects-in-useeffect-dependencies" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2: Complex objects in useEffect dependencies&lt;/h2&gt;
-&lt;p&gt;Part of this issue is really the use of complex objects in useEffect hooks. I
-have half a mind to make a type-aware eslint rule that type checks all arguments
-to be primitives, and require an eslint-disable-next-line for any non-primitive
-object&lt;/p&gt;</description>
+&lt;h2 id="footnote-2-banning-all-non-primitive-dependencies-is-too-noisy"&gt;&lt;a href="#footnote-2-banning-all-non-primitive-dependencies-is-too-noisy" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2: Banning all non-primitive dependencies is too noisy&lt;/h2&gt;
+&lt;p&gt;A simpler rule would be to report every useEffect dependency that isn't a
+primitive, wherever it comes from. That catches this bug too, but in JBrowse it
+makes about 90 reports instead of 29, and many of them are refs and functions
+that don't change between renders.&lt;/p&gt;</description>
 </item><item>
 <title>My experiences with AI and Claude Code in 2025</title>
 <link>https://cmdcolin.github.io/posts/2025-12-23-claudecode</link>
