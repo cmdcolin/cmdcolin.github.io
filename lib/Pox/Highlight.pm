@@ -7,7 +7,8 @@ use File::Path qw(make_path);
 use File::Temp qw(tempfile);
 use Pox::Util;
 
-our @EXPORT = qw(highlight_block);
+our @EXPORT = qw(highlight_block highlighter_id);
+our $failures = 0;
 
 my %ALIASES = (
   sh => 'bash', shell => 'bash', zsh => 'bash', js => 'javascript',
@@ -42,6 +43,10 @@ sub arborium {
 my $cache = ($ENV{XDG_CACHE_HOME} || ($ENV{HOME} // '.') . '/.cache') . '/pox/highlight';
 my $binary;
 
+sub highlighter_id {
+  return $binary //= binary_id();
+}
+
 sub binary_id {
   my ($path) = grep { -f && -x _ } map { "$_/arborium" } split /:/, $ENV{PATH} // '';
   return '' unless defined $path;
@@ -50,14 +55,16 @@ sub binary_id {
 
 sub cached_arborium {
   my ($code, $lang) = @_;
-  $binary //= binary_id();
-  my $file = "$cache/" . sha1_hex(join "\0", $binary, $lang, $code);
+  my $file = "$cache/" . sha1_hex(join "\0", highlighter_id(), $lang, $code);
   if (open my $fh, '<:raw', $file) {
     local $/;
     return <$fh> // '';
   }
   my $html = arborium($code, $lang);
-  return undef unless defined $html;
+  if (!defined $html) {
+    $failures++;
+    return undef;
+  }
   # Rename into place so a concurrent build never reads a partial entry.
   eval {
     make_path($cache);

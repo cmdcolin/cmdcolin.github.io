@@ -18,6 +18,7 @@ use Pox::Util;
 use Pox::Markdown;
 use Pox::Template;
 use Pox::Minify;
+use Pox::Cache;
 
 my %conf = map { @$_ } read_conf('site.conf');
 my $out = $conf{output_dir} || '_site';
@@ -164,7 +165,7 @@ sub layout {
 my %html;
 for my $doc (@docs) {
   next unless $doc->{ext} eq 'md' || $doc->{ext} eq 'markdown';
-  $html{$doc} = $doc->{meta}{content} = markdown($doc->{body});
+  $html{$doc} = $doc->{meta}{content} = cached("md $doc->{path}", $doc->{body}, \&markdown);
 }
 
 for my $doc (@docs) {
@@ -188,7 +189,7 @@ for my $doc (@docs) {
     $name = $layout->{parent};
   }
 
-  $body = min_html($body) if $doc->{out} =~ /\.html\z/;
+  $body = cached("html $doc->{out}", $body, \&min_html) if $doc->{out} =~ /\.html\z/;
   make_path(dirname($doc->{out}));
   write_file($doc->{out}, $body);
   if ($doc->{alias}) {

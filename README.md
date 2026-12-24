@@ -30,7 +30,7 @@ PATH:
     cargo install arborium-cli --version 2.18.1 --locked
 
 Its output is cached in `~/.cache/pox`, so only new or changed code blocks run
-it. The cache is safe to delete.
+it. Rendered pages are cached in `.cache`. Both are safe to delete.
 
 ## format
 
