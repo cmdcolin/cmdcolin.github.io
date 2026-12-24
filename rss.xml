@@ -6,37 +6,35 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 05:11:38 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 05:36:02 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
-<title>Strategies for scaling up agentic coding</title>
+<title>Notes on scaling up agentic coding</title>
 <link>https://cmdcolin.github.io/posts/2026-12-23-scalingagents</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-scalingagents</guid>
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if you run a bunch of Claude Codes at once, your computer becomes the
-bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
-memory, make your lint and typecheck fast, let only a couple of heavy jobs run
-at a time, send the tests to a second or third computer over ssh, and add checks
-that stop an agent from pushing broken code. It also helps to give your settings
-one consistent design, so agents aren't adding to a maze of booleans&lt;/p&gt;
-&lt;p&gt;I often have several Claude Code sessions going on my laptop, which has 32GB of
-RAM and 8 cores. Claude mostly waits on the network, but each session also runs
-its own lint, typecheck, tests and dev servers. As I write this, the load
-average is 35 on a computer that can run 16 threads&lt;/p&gt;
-&lt;p&gt;These are the things that have helped, using
-&lt;a href="https://github.com/GMOD/jbrowse-components"&gt;jbrowse-components&lt;/a&gt; (about 8,600
-TypeScript files) as the main example&lt;/p&gt;
-&lt;h2 id="move-temp-files-off-tmp"&gt;&lt;a href="#move-temp-files-off-tmp" style="margin-right: 10px"&gt;#&lt;/a&gt;Move temp files off /tmp&lt;/h2&gt;
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if you run a bunch of Claude Codes at once, your computer runs out of
+memory, and there is more code than you can check by hand. These are my notes
+on:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Making each session use less memory and CPU&lt;/li&gt;
+&lt;li&gt;Sending the tests to other computers&lt;/li&gt;
+&lt;li&gt;Stopping agents from breaking main, or each other's work&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;My laptop has 32GB of RAM and 8 cores (16 threads). As I write this its load
+average is 35, about twice what it can run at once&lt;/p&gt;
+&lt;h2 id="fixing-ubuntus-ram-backed-tmpfs-with-heavy-claude-code-usage"&gt;&lt;a href="#fixing-ubuntus-ram-backed-tmpfs-with-heavy-claude-code-usage" style="margin-right: 10px"&gt;#&lt;/a&gt;Fixing Ubuntu's RAM backed tmpfs with heavy Claude Code usage&lt;/h2&gt;
 &lt;p&gt;If your terminal keeps throwing weird errors ending in 'No space left on
 device', even though your disk has plenty of room, it's probably /tmp:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;$ df -h /tmp
 Filesystem      Size  Used Avail Use% Mounted on
 tmpfs            16G   16G     0 100% /tmp&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a small
-RAM disk, capped at half your RAM (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;). Claude Code keeps a scratchpad
+&lt;p&gt;On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a RAM
+disk, capped at half your RAM (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;). Claude Code keeps a scratchpad
 directory there for each session, and the tests and builds it runs often write
-there too. One of my sessions had a 3.8GB scratchpad. There are two ways to fix
-this&lt;/p&gt;
+there too. One of my sessions had a 3.8GB scratchpad, so it doesn't take many
+like that to fill it, and those files use memory that your sessions need. There
+are two ways to fix this&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;Option (a): configure Claude Code to not use /tmp.&lt;/strong&gt; Make a directory on your
 disk, e.g. &lt;code&gt;mkdir -p ~/.cache/claude-tmp&lt;/code&gt;, and add an alias to your &lt;code&gt;~/.bashrc&lt;/code&gt;
 or &lt;code&gt;~/.zshrc&lt;/code&gt;:&lt;/p&gt;
@@ -48,7 +46,11 @@ Claude ran still used /tmp&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;Option (b): make Ubuntu keep /tmp on your disk.&lt;/strong&gt; This is what I did. It takes
 effect the next time you reboot, and you can undo it with &lt;code&gt;unmask&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;sudo&lt;/a-f&gt; systemctl mask tmp.mount&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="turn-off-the-typescript-plugin"&gt;&lt;a href="#turn-off-the-typescript-plugin" style="margin-right: 10px"&gt;#&lt;/a&gt;Turn off the TypeScript plugin&lt;/h2&gt;
+&lt;p&gt;Ubuntu deletes files in /tmp that haven't been used in 10 days, but it won't do
+that for the folder in option (a), so clean that one up yourself. With either
+option, a busy few days of agents can still fill your disk, so check on it with
+&lt;code&gt;du -sh /tmp/claude-*&lt;/code&gt; (or &lt;code&gt;~/.cache/claude-tmp&lt;/code&gt; for option (a))&lt;/p&gt;
+&lt;h2 id="turn-off-the-typescript-plugin-to-save-memory-in-every-session"&gt;&lt;a href="#turn-off-the-typescript-plugin-to-save-memory-in-every-session" style="margin-right: 10px"&gt;#&lt;/a&gt;Turn off the TypeScript plugin to save memory in every session&lt;/h2&gt;
 &lt;p&gt;The &lt;a href="https://code.claude.com/docs/en/plugins/code-intelligence"&gt;typescript-lsp plugin&lt;/a&gt; for Claude Code starts a separate TypeScript
 server (tsserver) for every session. I had 7 of them using 24GB between them,
 and my computer was swapping badly. In about 500 session logs, Claude had never
@@ -59,22 +61,59 @@ turn it off:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;/plugin disable typescript-lsp@claude-plugins-official&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;&lt;code&gt;ps&lt;/code&gt; and &lt;code&gt;top&lt;/code&gt; can hide this problem, because their RES/RSS column leaves out
 swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out&lt;/p&gt;
-&lt;h2 id="kill-leftover-dev-servers"&gt;&lt;a href="#kill-leftover-dev-servers" style="margin-right: 10px"&gt;#&lt;/a&gt;Kill leftover dev servers&lt;/h2&gt;
+&lt;h2 id="give-each-agent-a-git-worktree-so-they-dont-edit-over-each-other"&gt;&lt;a href="#give-each-agent-a-git-worktree-so-they-dont-edit-over-each-other" style="margin-right: 10px"&gt;#&lt;/a&gt;Give each agent a git worktree so they don't edit over each other&lt;/h2&gt;
+&lt;p&gt;A &lt;a href="https://git-scm.com/docs/git-worktree"&gt;worktree&lt;/a&gt; is a separate folder for a
+branch, so agents don't edit the same files at the same time. A few traps:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Don't symlink &lt;code&gt;node_modules&lt;/code&gt; from your main checkout to save space. With pnpm,
+an install in the worktree can rewrite the main one, and it breaks when the
+worktree is deleted
+&lt;/li&gt;
+&lt;li&gt;Tell agents not to use &lt;code&gt;git stash&lt;/code&gt;. The stash is shared between all worktrees,
+so one agent can pop another one's changes
+&lt;/li&gt;
+&lt;li&gt;Delete worktrees when they're done. That also lets the hook below stop their
+dev servers
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="stop-leftover-dev-servers-with-a-hook-to-get-memory-back"&gt;&lt;a href="#stop-leftover-dev-servers-with-a-hook-to-get-memory-back" style="margin-right: 10px"&gt;#&lt;/a&gt;Stop leftover dev servers with a hook to get memory back&lt;/h2&gt;
 &lt;p&gt;Agents start dev servers and forget about them. I had 9 Astro servers running
-from git worktrees that had already been deleted. On Linux, this lists processes
-whose folder is gone:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;ls&lt;/a-f&gt; &lt;a-co&gt;-l&lt;/a-co&gt; /proc/[0-9]*/cwd &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/dev/null &lt;a-o&gt;|&lt;/a-o&gt; &lt;a-f&gt;grep&lt;/a-f&gt; &lt;a-s&gt;&amp;#39;(deleted)&amp;#39;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Stopping those and the TypeScript servers took my swap from 34GB to 12GB&lt;/p&gt;
-&lt;h2 id="make-lint-typecheck-and-tests-fast"&gt;&lt;a href="#make-lint-typecheck-and-tests-fast" style="margin-right: 10px"&gt;#&lt;/a&gt;Make lint, typecheck and tests fast&lt;/h2&gt;
+from git worktrees that had already been deleted. Stopping those and the
+TypeScript servers took my swap from 34GB to 12GB&lt;/p&gt;
+&lt;p&gt;You can have a hook do this. This script stops any node process whose folder has
+been deleted, dev server or not (Linux only):&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
+&lt;a-k&gt;for&lt;/a-k&gt; &lt;a-pr&gt;proc&lt;/a-pr&gt; &lt;a-k&gt;in&lt;/a-k&gt; /proc/[0-9]*; &lt;a-k&gt;do&lt;/a-k&gt;
+  &lt;a-k&gt;if&lt;/a-k&gt; [[ &lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;readlink&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;proc&lt;/a-pr&gt;&lt;a-eb&gt;/exe)&lt;/a-eb&gt; == */node &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt; &lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;readlink&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;proc&lt;/a-pr&gt;&lt;a-eb&gt;/cwd)&lt;/a-eb&gt; == *&lt;a-s&gt;&amp;#39; (deleted)&amp;#39;&lt;/a-s&gt; ]]; &lt;a-k&gt;then&lt;/a-k&gt;
+    &lt;a-f&gt;kill&lt;/a-f&gt; &lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;proc&lt;/a-pr&gt;&lt;a-eb&gt;#/proc/}&lt;/a-eb&gt;
+  &lt;a-k&gt;fi&lt;/a-k&gt;
+&lt;a-k&gt;done&lt;/a-k&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/dev/null
+&lt;a-f&gt;exit&lt;/a-f&gt; 0&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Save it as &lt;code&gt;~/.claude/kill-orphans.sh&lt;/code&gt; and run &lt;code&gt;chmod +x&lt;/code&gt; on it. A
+&lt;a href="https://code.claude.com/docs/en/hooks"&gt;hook&lt;/a&gt; is a command that Claude Code runs
+for you at certain moments, and this one runs the script every time a session
+starts. It goes in &lt;code&gt;~/.claude/settings.json&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-json"&gt;{
+  &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: {
+    &lt;a-s&gt;&amp;quot;SessionStart&amp;quot;&lt;/a-s&gt;: [
+      {
+        &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: [{ &lt;a-s&gt;&amp;quot;type&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;~/.claude/kill-orphans.sh&amp;quot;&lt;/a-s&gt; }]
+      }
+    ]
+  }
+}&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;It leaves servers in folders that still exist alone&lt;/p&gt;
+&lt;h2 id="make-lint-typecheck-and-tests-fast-because-agents-run-them-constantly"&gt;&lt;a href="#make-lint-typecheck-and-tests-fast-because-agents-run-them-constantly" style="margin-right: 10px"&gt;#&lt;/a&gt;Make lint, typecheck and tests fast because agents run them constantly&lt;/h2&gt;
 &lt;p&gt;A person might run the typecheck a few times a day. Agents run it after almost
 every change, and several of them do it at the same time, so a slow one hurts a
 lot more than it used to&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Typecheck:&lt;/strong&gt; we switched from tsgo (the Go version of TypeScript) to
-&lt;a href="https://github.com/oxc-project/tsrs"&gt;tsrs&lt;/a&gt; (a Rust port). On our repo,
-measured on a 24-core server, it went from 8.7 seconds and 5.7GB of memory to
-1.8 seconds and 1.6GB. The memory matters as much as the time when a few of
-them run at once
+&lt;a href="https://github.com/oxc-project/tsrs"&gt;tsrs&lt;/a&gt; (a Rust port). On
+&lt;a href="https://github.com/GMOD/jbrowse-components"&gt;jbrowse-components&lt;/a&gt; (about 8,600
+TypeScript files), measured on a 24-core server, it went from 8.7 seconds and
+5.7GB of memory to 1.8 seconds and 1.6GB. The memory matters as much as the
+time when a few of them run at once
 &lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Lint:&lt;/strong&gt; we use &lt;a href="https://oxc.rs/docs/guide/usage/linter"&gt;oxlint&lt;/a&gt;, which is
 also written in Rust
@@ -87,12 +126,15 @@ our slowest test files to run only on CI
 &lt;p&gt;You can also ask Claude to find your slowest tests and speed them up. It got
 five of ours from 6.7 seconds down to 1.9, and it broke the code on purpose to
 check that the faster tests still failed&lt;/p&gt;
-&lt;h2 id="only-let-a-couple-of-heavy-jobs-run-at-once"&gt;&lt;a href="#only-let-a-couple-of-heavy-jobs-run-at-once" style="margin-right: 10px"&gt;#&lt;/a&gt;Only let a couple of heavy jobs run at once&lt;/h2&gt;
-&lt;p&gt;Even with a faster typecheck, a dozen agents running one at the same time can
-make your computer swap. It is faster overall if they wait in line. This script
-runs any command, but only lets two of them run at a time:&lt;/p&gt;
+&lt;h2 id="queue-heavy-jobs-so-your-computer-doesnt-swap"&gt;&lt;a href="#queue-heavy-jobs-so-your-computer-doesnt-swap" style="margin-right: 10px"&gt;#&lt;/a&gt;Queue heavy jobs so your computer doesn't swap&lt;/h2&gt;
+&lt;p&gt;Even with a faster typecheck, a dozen agents running one at the same time is
+about 19GB of memory (12 x 1.6GB), which can make your computer swap. It is
+faster overall if they wait in line. This script runs any command, but only lets
+two of them run at a time:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
 &lt;a-c&gt;# Run a command, but only let 2 of them run at a time on this computer&lt;/a-c&gt;
+&lt;a-c&gt;# No flock (e.g. on macOS)? Just run it&lt;/a-c&gt;
+&lt;a-f&gt;command&lt;/a-f&gt; &lt;a-co&gt;-v&lt;/a-co&gt; flock &lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/dev/null || &lt;a-f&gt;exec&lt;/a-f&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-s&gt;@&amp;quot;&lt;/a-s&gt;
 &lt;a-f&gt;mkdir&lt;/a-f&gt; &lt;a-co&gt;-p&lt;/a-co&gt; /tmp/heavy-slots
 &lt;a-k&gt;while&lt;/a-k&gt; &lt;a-f&gt;true&lt;/a-f&gt;; &lt;a-k&gt;do&lt;/a-k&gt;
   &lt;a-k&gt;for&lt;/a-k&gt; &lt;a-pr&gt;i&lt;/a-pr&gt; &lt;a-k&gt;in&lt;/a-k&gt; 1 2; &lt;a-k&gt;do&lt;/a-k&gt;
@@ -104,20 +146,24 @@ runs any command, but only lets two of them run at a time:&lt;/p&gt;
   &lt;a-k&gt;done&lt;/a-k&gt;
   &lt;a-f&gt;sleep&lt;/a-f&gt; 1
 &lt;a-k&gt;done&lt;/a-k&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Save it as &lt;code&gt;heavy&lt;/code&gt; somewhere on your PATH, and put it in your package.json
-scripts, e.g. &lt;code&gt;"typecheck": "heavy tsc --noEmit"&lt;/code&gt;. It uses &lt;code&gt;flock&lt;/code&gt;, which comes
-with Linux but not macOS&lt;/p&gt;
+&lt;p&gt;Save it as &lt;code&gt;scripts/heavy&lt;/code&gt; in your repo, run &lt;code&gt;chmod +x&lt;/code&gt; on it, and put it in
+your package.json scripts, e.g. &lt;code&gt;"typecheck": "./scripts/heavy tsc --noEmit"&lt;/code&gt;.
+It uses &lt;code&gt;flock&lt;/code&gt;, which comes with Linux but not macOS. Don't have one &lt;code&gt;heavy&lt;/code&gt;
+command call another, or they can end up waiting on each other. Time spent
+waiting also counts toward Claude's command timeout&lt;/p&gt;
 &lt;p&gt;Claude will sometimes ignore your script and run &lt;code&gt;npx tsc&lt;/code&gt; directly. You can ask
-it not to in CLAUDE.md, but a &lt;a href="https://code.claude.com/docs/en/hooks"&gt;hook&lt;/a&gt;
-actually stops it. This one blocks the command and tells Claude what to run
-instead:&lt;/p&gt;
+it not to in CLAUDE.md, but a hook catches it. This one (it needs &lt;code&gt;jq&lt;/code&gt;) blocks
+the command and tells Claude what to run instead. Save it as
+&lt;code&gt;~/.claude/refuse-tsc.sh&lt;/code&gt; and &lt;code&gt;chmod +x&lt;/code&gt; it:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
 &lt;a-pr&gt;cmd&lt;/a-pr&gt;=&lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;jq&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-co&gt;-r&lt;/a-co&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-s&gt;&amp;#39;.tool_input.command&amp;#39;&lt;/a-s&gt;&lt;a-eb&gt;)&lt;/a-eb&gt;
-&lt;a-k&gt;if&lt;/a-k&gt; [[ &lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;cmd&lt;/a-pr&gt; =~ ^(npx |pnpm )?tsc ]]; &lt;a-k&gt;then&lt;/a-k&gt;
+&lt;a-pr&gt;re&lt;/a-pr&gt;=&lt;a-s&gt;&amp;#39;(^|[;&amp;amp;|] *)(timeout [^ ]+ )?(npx |pnpm (exec )?)?tsc( |$)&amp;#39;&lt;/a-s&gt;
+&lt;a-k&gt;if&lt;/a-k&gt; [[ &lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;cmd&lt;/a-pr&gt; =~ &lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;re&lt;/a-pr&gt; ]]; &lt;a-k&gt;then&lt;/a-k&gt;
   &lt;a-f&gt;echo&lt;/a-f&gt; &lt;a-s&gt;&amp;quot;Don&amp;#39;t run tsc directly. Run: pnpm typecheck&amp;quot;&lt;/a-s&gt; &amp;gt;&amp;amp;2
   &lt;a-f&gt;exit&lt;/a-f&gt; 2
 &lt;a-k&gt;fi&lt;/a-k&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;And in &lt;code&gt;~/.claude/settings.json&lt;/code&gt;:&lt;/p&gt;
+&lt;p&gt;Then add it to &lt;code&gt;~/.claude/settings.json&lt;/code&gt;. If you added the &lt;code&gt;SessionStart&lt;/code&gt; hook
+from earlier, &lt;code&gt;PreToolUse&lt;/code&gt; goes next to it inside the same &lt;code&gt;"hooks"&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-json"&gt;{
   &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: {
     &lt;a-s&gt;&amp;quot;PreToolUse&amp;quot;&lt;/a-s&gt;: [
@@ -128,7 +174,7 @@ instead:&lt;/p&gt;
     ]
   }
 }&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="run-the-tests-on-a-second-or-third-computer"&gt;&lt;a href="#run-the-tests-on-a-second-or-third-computer" style="margin-right: 10px"&gt;#&lt;/a&gt;Run the tests on a second or third computer&lt;/h2&gt;
+&lt;h2 id="run-tests-on-other-computers-to-take-load-off-your-own"&gt;&lt;a href="#run-tests-on-other-computers-to-take-load-off-your-own" style="margin-right: 10px"&gt;#&lt;/a&gt;Run tests on other computers to take load off your own&lt;/h2&gt;
 &lt;p&gt;If you can ssh to a computer, Claude can use it. You don't need a cloud account
 or anything fancy. An old laptop on your home network works, and plain ssh is
 enough&lt;/p&gt;
@@ -159,23 +205,33 @@ password (run &lt;code&gt;ssh-keygen&lt;/code&gt; first if you don't have a key)
   ControlPath ~/.ssh/cm-%r@%h:%p
   ControlPersist 10m&lt;/code&gt;&lt;/pre&gt;
 &lt;ol start="4"&gt;
-&lt;li&gt;Check that &lt;code&gt;ssh testbox hostname&lt;/code&gt; works, and install node, git, and whatever
-else your tests need
+&lt;li&gt;Install node, pnpm, git and whatever else your tests need, then check that
+&lt;code&gt;ssh testbox 'node -v &amp;amp;&amp;amp; pnpm -v'&lt;/code&gt; works. Commands run this way can have a
+shorter PATH than when you log in
 &lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;The &lt;code&gt;.local&lt;/code&gt; name usually works on a home network, but you can use the IP
 address if it doesn't. The &lt;code&gt;Control&lt;/code&gt; lines make ssh reuse one connection, which
 helps because agents connect a lot&lt;/p&gt;
 &lt;p&gt;Then you can copy your code over and run the tests with one command:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;rsync&lt;/a-f&gt; &lt;a-co&gt;-a&lt;/a-co&gt; &lt;a-co&gt;--delete&lt;/a-co&gt; &lt;a-co&gt;--exclude&lt;/a-co&gt; .git &lt;a-co&gt;--exclude&lt;/a-co&gt; node_modules \
-  &lt;a-co&gt;--filter=&lt;/a-co&gt;&lt;a-s&gt;&amp;#39;:- .gitignore&amp;#39;&lt;/a-s&gt; ./ testbox:myrepo/ &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt;
-  &lt;a-f&gt;ssh&lt;/a-f&gt; testbox &lt;a-s&gt;&amp;#39;cd myrepo &amp;amp;&amp;amp; pnpm install &amp;amp;&amp;amp; pnpm test&amp;#39;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;This includes uncommitted changes, and skips anything in your .gitignore. It
-also deletes files from &lt;code&gt;myrepo&lt;/code&gt; on the other computer that you don't have
-locally, so only use that folder for this. Put it in a script, and tell Claude
-about it in your CLAUDE.md, e.g. "run the full tests with ./test-remote.sh, not
-on this computer". Claude can do everything your user can do on that computer,
-so make it a separate account if there is anything you care about on there&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-pr&gt;dir&lt;/a-pr&gt;=myrepo-&lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;basename&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;PWD&lt;/a-pr&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;)&lt;/a-eb&gt;
+&lt;a-f&gt;rsync&lt;/a-f&gt; &lt;a-co&gt;-a&lt;/a-co&gt; &lt;a-co&gt;--delete&lt;/a-co&gt; &lt;a-co&gt;--exclude&lt;/a-co&gt; .git &lt;a-co&gt;--exclude&lt;/a-co&gt; node_modules \
+  &lt;a-co&gt;--filter=&lt;/a-co&gt;&lt;a-s&gt;&amp;#39;:- .gitignore&amp;#39;&lt;/a-s&gt; ./ testbox:&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;dir&lt;/a-pr&gt;/ &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt;
+  &lt;a-f&gt;ssh&lt;/a-f&gt; testbox &lt;a-s&gt;&amp;quot;cd &lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;dir&lt;/a-pr&gt;&lt;a-s&gt; &amp;amp;&amp;amp; pnpm install &amp;amp;&amp;amp; pnpm test&amp;quot;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;ul&gt;
+&lt;li&gt;It includes uncommitted changes, and mostly skips what's in your .gitignore
+(&lt;code&gt;!&lt;/code&gt; lines don't work)
+&lt;/li&gt;
+&lt;li&gt;Each worktree gets its own folder, so agents don't overwrite each other&lt;/li&gt;
+&lt;li&gt;It deletes files there that you don't have locally, so only use those folders
+for this
+&lt;/li&gt;
+&lt;li&gt;Claude can do everything your user can do on that computer, so make it a
+separate account if there is anything you care about on there
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Put it in a script, and tell Claude about it in your CLAUDE.md, e.g. "run the
+full tests with ./test-remote.sh, not on this computer"&lt;/p&gt;
 &lt;h3 id="let-claude-pick-a-computer-that-is-free"&gt;&lt;a href="#let-claude-pick-a-computer-that-is-free" style="margin-right: 10px"&gt;#&lt;/a&gt;Let Claude pick a computer that is free&lt;/h3&gt;
 &lt;p&gt;Our script does a bit more than that. It only runs the tests affected by the
 change, and if the MacBook is asleep or busy, it uses the server instead. The
@@ -196,7 +252,7 @@ it has a different temp folder and its disk ignores upper/lower case in
 filenames
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="add-gates-so-agents-cant-push-broken-code"&gt;&lt;a href="#add-gates-so-agents-cant-push-broken-code" style="margin-right: 10px"&gt;#&lt;/a&gt;Add gates so agents can't push broken code&lt;/h2&gt;
+&lt;h2 id="check-code-around-each-push-so-agents-dont-break-main"&gt;&lt;a href="#check-code-around-each-push-so-agents-dont-break-main" style="margin-right: 10px"&gt;#&lt;/a&gt;Check code around each push so agents don't break main&lt;/h2&gt;
 &lt;p&gt;With this many agents, I can't check everything by hand, so the computer has to
 catch the basic stuff:&lt;/p&gt;
 &lt;ul&gt;
@@ -212,39 +268,26 @@ the hook checks CI first, and only lets the fix through
 wakes the agent up if it fails, so it can fix it
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
-busy computer after we added more checks, so we later moved the slowest ones to
-CI&lt;/p&gt;
-&lt;h2 id="replace-a-maze-of-booleans-with-one-design"&gt;&lt;a href="#replace-a-maze-of-booleans-with-one-design" style="margin-right: 10px"&gt;#&lt;/a&gt;Replace a maze of booleans with one design&lt;/h2&gt;
+&lt;p&gt;The pre-push hook can get slow though. Ours went from about 4 minutes to 6 and a
+half on a busy computer after we added more checks, so we later moved the
+slowest ones to CI&lt;/p&gt;
+&lt;h2 id="replace-a-maze-of-booleans-with-one-design-so-agents-stop-adding-more"&gt;&lt;a href="#replace-a-maze-of-booleans-with-one-design-so-agents-stop-adding-more" style="margin-right: 10px"&gt;#&lt;/a&gt;Replace a maze of booleans with one design so agents stop adding more&lt;/h2&gt;
 &lt;p&gt;This one is about the code and not the computer. It's easy to add one more
 boolean every time you want a new option, and agents can add them very fast.
 JBrowse had built up a maze of these, where some things were &lt;code&gt;hideXylophone&lt;/code&gt; and
 others were &lt;code&gt;showZebra&lt;/code&gt;&lt;/p&gt;
 &lt;p&gt;What got us out of it was the grammar of graphics, where you describe a plot by
-saying which field in your data sets the position, the color and so on. I wrote
-about how that came about in
-&lt;a href="/posts/2026-12-21-steering"&gt;my post on steering Claude&lt;/a&gt;. Now if an agent knows
-how to filter or color one kind of track, it knows how to do it on the others,
-and a new option is often another field in a filter instead of another boolean&lt;/p&gt;
-&lt;h2 id="give-each-agent-a-git-worktree"&gt;&lt;a href="#give-each-agent-a-git-worktree" style="margin-right: 10px"&gt;#&lt;/a&gt;Give each agent a git worktree&lt;/h2&gt;
-&lt;p&gt;A &lt;a href="https://git-scm.com/docs/git-worktree"&gt;worktree&lt;/a&gt; is a separate folder for a
-branch, so agents don't edit the same files at the same time. A few traps:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;Don't symlink &lt;code&gt;node_modules&lt;/code&gt; from your main checkout to save space. With pnpm,
-an install in the worktree can rewrite the main one, and it breaks when the
-worktree is deleted
-&lt;/li&gt;
-&lt;li&gt;Tell agents not to use &lt;code&gt;git stash&lt;/code&gt;. The stash is shared between all worktrees,
-so one agent can pop another one's changes
-&lt;/li&gt;
-&lt;li&gt;Delete worktrees when they're done, and the dev servers that go with them&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="keep-backups"&gt;&lt;a href="#keep-backups" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups&lt;/h2&gt;
+saying which field in your data sets the position, the color and so on. Now if
+an agent knows how to filter or color one kind of track, it knows how to do it
+on the others, and a new option is often another field in a filter instead of
+another boolean&lt;/p&gt;
+&lt;h2 id="keep-backups-in-case-an-agent-deletes-something"&gt;&lt;a href="#keep-backups-in-case-an-agent-deletes-something" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups in case an agent deletes something&lt;/h2&gt;
 &lt;p&gt;With this many agents running commands, I want a copy of my files somewhere they
 don't normally touch. I had Claude help me set up a Raspberry Pi 4 with a big
 external drive as storage on my home network, also just over ssh. It's too slow
 to run tests on, but my laptop now backs up to it every night with
-&lt;a href="https://restic.net"&gt;restic&lt;/a&gt;&lt;/p&gt;
+&lt;a href="https://restic.net"&gt;restic&lt;/a&gt;. An agent that can run that backup can probably
+delete old ones too, unless the backup server only allows adding files&lt;/p&gt;
 &lt;h2 id="where-to-start"&gt;&lt;a href="#where-to-start" style="margin-right: 10px"&gt;#&lt;/a&gt;Where to start&lt;/h2&gt;
 &lt;p&gt;The /tmp fix and a pre-push hook are the easiest, so I'd do those first. If your
 computer is still slow, look at memory before CPU, because swapping makes
@@ -252,9 +295,8 @@ everything slow. Setting up a second computer takes the longest, but it's the
 one that lets you keep adding agents&lt;/p&gt;
 &lt;p&gt;See also:
 &lt;a href="/posts/2026-03-15-maxagent"&gt;Maximizing agentic coding, or, wtf is a PRD&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;&lt;em&gt;First drafted on December 23, 2026, and the /tmp part on November 20. This is
-LLM aided writing, made with Claude Code from my notes, scripts and commit
-messages&lt;/em&gt;&lt;/p&gt;</description>
+&lt;p&gt;&lt;em&gt;First drafted on November 20, 2026 (the /tmp part) and December 23. This is LLM
+aided writing, made with Claude Code from my notes, scripts and commit messages&lt;/em&gt;&lt;/p&gt;</description>
 </item><item>
 <title>A data analysis of 'Code was never the hard part'</title>
 <link>https://cmdcolin.github.io/posts/2026-12-23-codewasneverthehardpart</link>
@@ -493,112 +535,6 @@ for hours&lt;/p&gt;
 &lt;p&gt;&lt;em&gt;First drafted on August 21, 2026. I wrote the original by hand, including the
 two stories. In December, Claude helped edit it and wrote most of the sections
 after the stories, from my notes&lt;/em&gt;&lt;/p&gt;</description>
-</item><item>
-<title>You gotta keep your hands on the wheel for the key moments</title>
-<link>https://cmdcolin.github.io/posts/2026-12-21-steering</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-21-steering</guid>
-<pubDate>Mon, 21 Dec 2026 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; A lot of my Claude Code prompts just say "continue" or "do whatever
-you think is best". The ones that mattered did one of these:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;Kept pushing for a big design that Claude had turned down&lt;/li&gt;
-&lt;li&gt;Asked whether we should be building the thing at all&lt;/li&gt;
-&lt;li&gt;Added context Claude didn't have&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Steering the writing mostly didn't work, no matter how many times I repeated
-myself&lt;/p&gt;
-&lt;p&gt;I had Claude go back through my old prompts to find examples. Most of them are
-from &lt;a href="https://jbrowse.org"&gt;JBrowse&lt;/a&gt;, a genome browser I work on, and some newer
-tools we are making for pangenome graphs. A pangenome graph has many people's
-genomes in it at once, and where they differ, the graph splits into branches and
-joins back up again&lt;/p&gt;
-&lt;p&gt;Anything of mine in quotes is what I typed, trimmed and with typos fixed. The
-rest is paraphrased&lt;/p&gt;
-&lt;h2 id="making-jbrowse-use-a-grammar-of-graphics"&gt;&lt;a href="#making-jbrowse-use-a-grammar-of-graphics" style="margin-right: 10px"&gt;#&lt;/a&gt;Making JBrowse use a grammar of graphics&lt;/h2&gt;
-&lt;p&gt;This is the most notable steer I've ever done. In a grammar of graphics, you
-describe a plot by saying which field in your data sets the position, the color
-and so on, instead of picking from a list of premade plots. ggplot2 works this
-way. I wanted the JBrowse config to work like that, and Claude did not&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;January:&lt;/strong&gt; I said I would like our code "to behave a little more like
-ggplot2 with nice declarative models"
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;April:&lt;/strong&gt; I asked if we needed a grammar of graphics, and said "if we don't
-do this we may drown in complexity". That session ended with me typing "ok so
-basically no outcome"
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;August:&lt;/strong&gt; Claude tried a declarative version of one track type, and wrote up
-a decision rejecting it. The next day I asked about grammar of graphics
-directly, and it turned down the core of that too. A few days later I said "I
-don't really want to just do idea doc, I need concrete plans"
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;September:&lt;/strong&gt; The first version landed, a track that draws bars, points and
-spans from a description of the plot. I said "I want it all to get aligned
-with grammar of graphics to the greatest extent possible"
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;October:&lt;/strong&gt; After more than a month of upgrading one part after another,
-there was a new decision on file: every track type spells its settings the
-same way, in the grammar
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;It was a huge lift, and it made JBrowse a lot more expressive. You can now turn
-a column of a file into a bar chart, or plot the insert sizes of your reads as
-points, from the config and without writing a plugin. The
-&lt;a href="https://jbrowse.org/jb2/docs/config_guides/grammar"&gt;config guide&lt;/a&gt; shows how it
-works&lt;/p&gt;
-&lt;p&gt;Claude's reasons for saying no were detailed and had measurements in them, and
-part of that stuck. Each track type still has its own fast drawing code, and
-what they share is the way you describe the plot&lt;/p&gt;
-&lt;h2 id="asking-whether-we-should-be-building-this-at-all"&gt;&lt;a href="#asking-whether-we-should-be-building-this-at-all" style="margin-right: 10px"&gt;#&lt;/a&gt;Asking whether we should be building this at all&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Are we going to mislead people with this?&lt;/strong&gt; JBrowse had a feature that
-looked at the DNA reads in view and guessed how a rearranged chromosome fits
-together. I had started that session by asking Claude to make it look even
-nicer. Then I asked if we were converging on good outcomes, since a wrong
-answer here is worse than no answer. We deleted it that day, and the rule now
-is that JBrowse shows the evidence and other tools make the call
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;"If we can't do it right we should not present anything at all."&lt;/strong&gt; We have a
-web page that summarizes what a pangenome graph looks like at a gene, and in
-some messy, repetitive regions it was claiming more than we knew. Claude kept
-bringing me new ways to interpret them. Now the page says "Changes here are
-not listed" for those
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="adding-context-claude-didnt-have"&gt;&lt;a href="#adding-context-claude-didnt-have" style="margin-right: 10px"&gt;#&lt;/a&gt;Adding context Claude didn't have&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;"Technically, this is a bubble...and we are forcing it to be linearized...am
-I wrong"&lt;/strong&gt; This was about inversions, where a piece of DNA is flipped around.
-A bubble is where the graph splits and joins back up. Claude had spent a day
-designing subtle marks to show inversions on a straight line, which hides the
-bubble. We changed the design goal
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;"Do we want to 'call deletions'? That is not really our job."&lt;/strong&gt; If a path
-skips part of the reference, you could call it a deletion, but I thought the
-file should just say where the path goes. Claude took the word out, and the
-docs now say "a departure is not a variant call"
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;"That's an igv-ism."&lt;/strong&gt; IGV is another genome browser. Claude had drawn
-deletions as thin lines and said that matches JBrowse, but we draw a deletion
-as a filled box. It redid the drawing and the tests
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="steering-the-writing-did-not-work"&gt;&lt;a href="#steering-the-writing-did-not-work" style="margin-right: 10px"&gt;#&lt;/a&gt;Steering the writing did not work&lt;/h2&gt;
-&lt;p&gt;I have had to repeatedly and forcefully steer the writing too, in papers, docs
-and READMEs, and I can't call that a success. It just always came out inhuman. I
-made a &lt;a href="https://github.com/cmdcolin/claudish"&gt;checklist of AI writing tropes&lt;/a&gt;
-for it to follow, and my prompts still look like this:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;"It's accurate, but not human-like writing that I prefer"&lt;/li&gt;
-&lt;li&gt;"I keep saying not to use this exact sentence and it keeps being reintroduced"&lt;/li&gt;
-&lt;li&gt;"I keep saying to audit for AI tropes and it's not working, what is the issue"&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;With code, Claude has something to check itself against, like a test suite or a
-benchmark. With writing, the only check was me reading it. What I do now is
-write the first draft myself. There is more about trying to write a paper with
-Claude in &lt;a href="/posts/2026-12-22-minima/"&gt;Beware local minima&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;&lt;em&gt;First drafted on December 21, 2026. This is LLM aided writing: Claude went
-through the transcripts and helped write this up&lt;/em&gt;&lt;/p&gt;</description>
 </item><item>
 <title>Things you should be doing</title>
 <link>https://cmdcolin.github.io/posts/2026-09-15-youshould</link>
@@ -3242,6 +3178,160 @@ used MDX with my original blog setup with the &lt;code&gt;pages&lt;/code&gt; dir
 but to me it is overkill and harder to understand. If it is desirable or needed
 to use it for your setup, see
 &lt;a href="https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support"&gt;https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support&lt;/a&gt;&lt;/p&gt;</description>
+</item><item>
+<title>Command line productivity stuff</title>
+<link>https://cmdcolin.github.io/posts/2023-03-25-commandlinestuff</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2023-03-25-commandlinestuff</guid>
+<pubDate>Sat, 25 Mar 2023 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;In 2016, I wrote a list of things that I found to be useful or interesting
+information about the work I did at the time
+&lt;a href="https://cmdcolin.github.io/posts/2016-04-06"&gt;https://cmdcolin.github.io/posts/2016-04-06&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;I thought it would be interesting to do the same now&lt;/p&gt;
+&lt;h2 id="aliases"&gt;&lt;a href="#aliases" style="margin-right: 10px"&gt;#&lt;/a&gt;Aliases&lt;/h2&gt;
+&lt;p&gt;I use many "double tap" aliases for lots of things. They are not very
+'mnemonic', but I like the action of double tapping a key. Here is a list of
+some of my favorites. I don't expect you will like the shortenings&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;qq&lt;/code&gt; - runs &lt;code&gt;exit&lt;/code&gt; to exit shell&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;ss&lt;/code&gt; - runs &lt;code&gt;yarn start&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;yy&lt;/code&gt; - runs &lt;code&gt;yarn lint&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;bb&lt;/code&gt; - one of my favorite non-obvious ones, it lists all git branches recently
+used in a fzf window
+&lt;code&gt;git branch --sort=-committerdate| fzf --height=20% |xargs git checkout&lt;/code&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;ccc&lt;/code&gt; - runs &lt;code&gt;yarn test --maxWorkers=50%&lt;/code&gt; - my audio glitches out without the
+maxWorkers
+&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;g&lt;/code&gt; - &lt;code&gt;git status&lt;/code&gt;. I will type out &lt;code&gt;git&lt;/code&gt; for other subcommands, but I check
+git status a lot and didn't end up liking one letter &lt;code&gt;g&lt;/code&gt; + subcommand added
+&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;gd&lt;/code&gt; - &lt;code&gt;git diff&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;gggg&lt;/code&gt; - runs &lt;code&gt;git add . &amp;amp;&amp;amp; git commit --amend --no-edit&lt;/code&gt; so I can keep adding
+to the last commit instead of making new commits
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Also recommend &lt;a href="https://github.com/rupa/z"&gt;https://github.com/rupa/z&lt;/a&gt;, very quickly jump to commonly used
+directories. I alias &lt;code&gt;z&lt;/code&gt; to &lt;code&gt;p&lt;/code&gt; because I try to type with my right hand.&lt;/p&gt;
+&lt;h2 id="neovimeditor-stuff"&gt;&lt;a href="#neovimeditor-stuff" style="margin-right: 10px"&gt;#&lt;/a&gt;Neovim/editor stuff&lt;/h2&gt;
+&lt;p&gt;I use neovim, I run lots of stuff off nightly, and my setup changes a lot just
+as I like to tweak things, but here are some currently nice things I like about
+my workflow&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Visual select block, use &lt;code&gt;gq&lt;/code&gt; to wrap code comments in vim (or &lt;code&gt;gw&lt;/code&gt; with lsp
+enabled, see reason why &lt;code&gt;gw&lt;/code&gt; here
+&lt;a href="https://vi.stackexchange.com/questions/39200/wrapping-comment-in-visual-mode-not-working-with-gq"&gt;https://vi.stackexchange.com/questions/39200/wrapping-comment-in-visual-mode-not-working-with-gq&lt;/a&gt;)&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Add &lt;code&gt;proseWrap: always&lt;/code&gt; to your .prettierrc to wrap e.g. the lines in markdown
+files &lt;a href="https://prettier.io/docs/en/options.html#prose-wrap"&gt;https://prettier.io/docs/en/options.html#prose-wrap&lt;/a&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Setting up "LSP support" in vim can be hard, but rewarding. I went through a
+whole gamut of using w0rp/ale, then coc.nvim, and then now 'built-in neovim
+LSP'. I like it, but it was to me not easy to set up. I recommend
+&lt;a href="https://github.com/VonHeikemen/lsp-zero.nvim"&gt;https://github.com/VonHeikemen/lsp-zero.nvim&lt;/a&gt; as it makes it easier&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Setup format on save. There are many ways to do it, but try to find out some
+way that works for you! For me, I use formatter.nvim to run prettier on most
+web dev filetypes. I use formatter.nvim and not a LSP-based format like
+null-ls because I just haven't gotten it to work with null-ls, but I don't
+think the formatter.nvim is a bad approach either -- formatter.nvim is a bit
+'simpler' compared to LSP based setups&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;To search files in a current directory, I hit &lt;code&gt;,gg&lt;/code&gt; (comma is my leader key)
+which triggers
+&lt;code&gt;map('n', '&amp;lt;leader&amp;gt;gg', '&amp;lt;cmd&amp;gt;Telescope git_files&amp;lt;cr&amp;gt;', default_opts)&lt;/code&gt;, to
+search by text, I use &lt;code&gt;,ff&lt;/code&gt; (comma is my leader key) which triggers
+&lt;code&gt;map('n', '&amp;lt;leader&amp;gt;ff', '&amp;lt;cmd&amp;gt;Telescope live_grep&amp;lt;cr&amp;gt;', default_opts)&lt;/code&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;I do not use a 'sidebar file browser' like nerdtree or similar. As mentioned
+above, I primarily navigate with &lt;code&gt;,gg&lt;/code&gt; but I also use &lt;code&gt;vim-vinegar&lt;/code&gt;, which
+lets me hit &lt;code&gt;-&lt;/code&gt; and that opens a file browser of the current directory, and I
+can hop around and hit keys to rename (R), delete (D), create (%) new files in
+the directory. I often go back to the zsh shell to do more sophisticated
+operations&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Snippets: to &lt;code&gt;console.log&lt;/code&gt;, I created a snippet where I can type &lt;code&gt;cl&lt;/code&gt;, then it
+will popup an autocomplete window, which lets me choose to insert
+&lt;code&gt;console.log({|})&lt;/code&gt; or &lt;code&gt;console.log(|)&lt;/code&gt; where | indicates where the cursor goes
+after hitting enter. The &lt;code&gt;console.log({})&lt;/code&gt; is very handy because if you fill
+in &lt;code&gt;console.log({variable})&lt;/code&gt; then the output will be &lt;code&gt;{variable:5}&lt;/code&gt; so you get
+the variable name and value easily&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="typescript"&gt;&lt;a href="#typescript" style="margin-right: 10px"&gt;#&lt;/a&gt;Typescript&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Use &lt;code&gt;ts-expect-error&lt;/code&gt; instead of &lt;code&gt;ts-ignore&lt;/code&gt; -- probably a better intention
+most of the time&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Use type inference as much as possible -- personal opinion but even things
+like explicit function return type are often worse than the inferred type&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="web-dev"&gt;&lt;a href="#web-dev" style="margin-right: 10px"&gt;#&lt;/a&gt;Web dev&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Try firefox profiler, it has built-in flamegraph style visualization. For
+Chrome profiler, you can use an external tool &lt;a href="https://speedscope.app/"&gt;https://speedscope.app/&lt;/a&gt; for
+similar
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="tmux"&gt;&lt;a href="#tmux" style="margin-right: 10px"&gt;#&lt;/a&gt;Tmux&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;code&gt;Ctrl+]&lt;/code&gt; is my prefix in tmux. I use my right hand entirely to type it, then I
+split horizontally with &lt;code&gt;-&lt;/code&gt; and vertically with &lt;code&gt;=&lt;/code&gt;. My general coding
+generally has my screen split vertically with a horizontal on one or both
+sides&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Add the weather in your tmux footer I use
+&lt;code&gt;set -g status-left '#(curl "wttr.in/Albuquerque?u&amp;amp;format=3") ' &lt;/code&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Enable truecolors in tmux! On my machine, I needed the following in my
+tmux.conf:&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;pre&gt;&lt;code&gt;set -g default-terminal "tmux-256color"
+set -ag terminal-overrides ",xterm-256color:RGB"&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Without this, all the neovim color schemes I tried looked not just subtly off,
+but significantly off, because it had only 256 colors without it (way less than
+the millions with true color). Resources&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://gist.github.com/andersevenrud/015e61af2fd264371032763d4ed965b6"&gt;https://gist.github.com/andersevenrud/015e61af2fd264371032763d4ed965b6&lt;/a&gt;
+&lt;a href="https://jdhao.github.io/2018/10/19/tmux_nvim_true_color/"&gt;https://jdhao.github.io/2018/10/19/tmux_nvim_true_color/&lt;/a&gt;&lt;/p&gt;
+&lt;h2 id="music-related"&gt;&lt;a href="#music-related" style="margin-right: 10px"&gt;#&lt;/a&gt;Music related&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;yda&lt;/code&gt; - alias for getting a song from youtube
+&lt;code&gt;"youtube-dl -f 'bestaudio[ext=m4a]' "&lt;/code&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;vaporwave&lt;/code&gt; - a function to slow down the audio for a track with ffmpeg&lt;/li&gt;
+&lt;/ul&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;vaporwave&lt;/a-f&gt;() {
+  &lt;a-f&gt;ffmpeg&lt;/a-f&gt; &lt;a-co&gt;-i&lt;/a-co&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;1&lt;/a-pr&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt; &lt;a-co&gt;-af&lt;/a-co&gt; &lt;a-s&gt;&amp;quot;asetrate=44100*&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;2&lt;/a-pr&gt;&lt;a-eb&gt;:-0.66}&lt;/a-eb&gt;&lt;a-s&gt;,aresample=44100&amp;quot;&lt;/a-s&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;`&lt;/a-eb&gt;&lt;a-f&gt;basename&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;1&lt;/a-pr&gt;&lt;a-eb&gt; .m4a`&lt;/a-eb&gt;&lt;a-s&gt;.vaporwave.m4a&amp;quot;&lt;/a-s&gt;
+}&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;example usage:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;vaporwave file.mp3 # default slowdown factor of 0.66, outputs file.vaporwave.mp3
+vaporwave file.mp3 0.5 # custom slowdown factor, outputs file.vaporwave.mp3&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id="audio-players"&gt;&lt;a href="#audio-players" style="margin-right: 10px"&gt;#&lt;/a&gt;Audio players&lt;/h2&gt;
+&lt;p&gt;I worked on a couple projects to make custom music players to scratch my own
+itch. I made a Rust one, to try to replace foobar2000, hoping to go back to the
+days of yore when I used a desktop player, and then a web based one when I
+realized I just listen to a lot of youtube anyways now&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Rust+GTK4 app &lt;a href="https://github.com/cmdcolin/fml9000"&gt;https://github.com/cmdcolin/fml9000&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;Web based &lt;a href="https://cmdcolin.github.io/ytshuffle/"&gt;https://cmdcolin.github.io/ytshuffle/&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Currently attempting to get the web based version approved by youtube compliance
+because they give you quite a limited number of API requests, so unless I want
+other users of my app to supply their own key, it seems prudent to get it
+approved&lt;/p&gt;</description>
 </item>
 </channel>
 </rss>
