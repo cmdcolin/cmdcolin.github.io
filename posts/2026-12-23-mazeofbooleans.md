@@ -31,10 +31,11 @@ Some things that help when naming the choices:
 - **Name the setting after what you are choosing, and not after one of the
   answers.** There is no room in `darkMode` for a third theme, but `theme` has
   room
-- **If people will turn it off and on again, keep the on/off separate.** If you
-  hide labels by changing `labels` from `"overlay"` to `"none"`, the `"overlay"`
-  part is forgotten. With `labels.show` and `labels.placement`, it is still
-  there when you turn them back on. If nobody needs that, `"none"` is fine
+- **If people will turn something off and on again, keep the on/off separate.**
+  If you hide labels by changing `labels` from `"overlay"` to `"none"`, the
+  `"overlay"` part is forgotten. With `labels.show` and `labels.placement`, it
+  is still there when you turn them back on. If nobody needs that, `"none"` is
+  fine
 - **Don't combine settings that people want on at the same time.** Text can be
   bold and italic at once, so those stay as two booleans
 
@@ -152,8 +153,8 @@ configuration is one cohesive design instead of whatever has grown there over
 the years
 
 Coding agents might change the equation too. The best thing about flat settings
-is that they're easy to write by hand, but if an agent is writing them, maybe
-being consistent matters more
+is that they're easy to write by hand, but if an agent is writing them, that
+matters less, and maybe being consistent matters more
 
 ## Try it on your own settings
 
