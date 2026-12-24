@@ -85,8 +85,8 @@ just to brainstorm, and it was just so bad. It was simply not the voice we would
 use at all, and it wasn't even the ANGLE we were trying to write about. When I
 gave it samples of my own writing afterwards, it couldn't fix it.
 
-What finally worked was pen and paper. I had to go sit outside in the yard,
-amongst a pile of fall leaves, and write it out by hand
+So I wrote it myself, and even the editing was done with pen and paper. I had to
+go sit outside in the yard, amongst a pile of fall leaves, to edit it
 
 If you write the shitty first draft, then at least the voice and the angle came
 from you
