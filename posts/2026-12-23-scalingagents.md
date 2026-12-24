@@ -24,10 +24,11 @@ two ways to avoid this:
 
 ## Check if you need the TypeScript plugin
 
-I turned on the [typescript-lsp plugin][2] as an experiment, to see if it would
-save tokens. It starts a separate TypeScript server for every session, and a few
-days later they were using 24GB of my 32GB of memory. Then I looked through my
-logs, and Claude hadn't used it once. Oops
+I saw an infographic that said LSP saves tokens, so I've been testing the
+[typescript-lsp plugin][2] on and off. I don't think it worked for me. When I
+looked through my logs, Claude hadn't used it once, and it starts a separate
+TypeScript server for every session. Those were using 24GB of my 32GB of memory.
+Oops
 
 You can run `/plugin` to see if you have it. If you don't need it, this turns it
 off:
