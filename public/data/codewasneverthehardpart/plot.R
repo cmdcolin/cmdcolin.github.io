@@ -27,12 +27,15 @@ months <- seq(as.Date("2020-01-01"), max(recent$date), by = "month")
 recent$month <- factor(format(recent$date, "%Y-%m-01"), levels = as.character(months))
 monthly <- as.data.frame(table(month = recent$month, wording = recent$wording))
 monthly$month <- as.Date(monthly$month)
-a <- ggplot(monthly, aes(month + 15, Freq, colour = wording)) +
-  geom_point(size = 2, alpha = 0.45, position = position_dodge(width = 14)) +
+both <- aggregate(Freq ~ month, monthly, sum)
+both$wording <- "both"
+a <- ggplot(rbind(monthly, both), aes(month + 15, Freq, colour = wording)) +
+  geom_point(data = monthly, size = 2, alpha = 0.45, position = position_dodge(width = 14)) +
   geom_smooth(method = "gam", formula = y ~ s(x), method.args = list(family = poisson), se = FALSE, linewidth = 1.5) +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
   scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0.03, 0.04))) +
-  scale_colour_manual(values = wording_colors, labels = wording_labels) +
+  scale_colour_manual(values = c(both = "grey25", wording_colors), breaks = c("both", names(wording_colors)),
+    labels = c("Both combined", wording_labels)) +
   labs(x = NULL, y = "Comments per month", colour = NULL,
     title = "Hacker News comments saying code was never the hard part, by month",
     subtitle = sprintf("Dots are monthly counts, lines are smoothed. Leaves out one big August 2026 thread (%d comments)", thread_comments)) +
