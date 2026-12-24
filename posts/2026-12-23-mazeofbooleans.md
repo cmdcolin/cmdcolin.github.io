@@ -33,9 +33,11 @@ Some things that help when naming the choices:
 - **Name the setting after what you are choosing, and not after one of the
   answers.** There is no room in `darkMode` for a third theme, but `theme` has
   room
-- **Don't make 'off' one of the options.** If `labels` is `"none"`, `"below"` or
-  `"overlay"`, then turning the labels off loses where you had them. A separate
-  `show` and `placement` keeps it
+- **If people will turn it off and on again, keep the on/off separate.** Say
+  `labels` can be `"none"`, `"below"` or `"overlay"`. Changing `"overlay"` to
+  `"none"` hides the labels, but now nothing remembers that you had picked
+  `"overlay"`. With `labels.show` and `labels.placement`, you can hide them and
+  bring them back the same way. If nobody needs that, `"none"` is fine
 - **Keep it as two settings if people want two of the options at once.** Bold
   and italic are not one choice
 
