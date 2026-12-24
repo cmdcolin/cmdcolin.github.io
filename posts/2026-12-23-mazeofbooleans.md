@@ -12,8 +12,8 @@ Most messy booleans are actually one of four things:
 - **One choice:** `darkMode` + `highContrast` →
   `theme: "light" | "dark" | "highContrast"`.
   - Name it after what you're choosing, not one answer.
-  - Keep on/off separate if users toggle it and expect their choice to be
-    remembered (`labels.show` + `labels.placement`).
+  - Keep on/off separate if people will hide something and bring it back, so
+    their choice isn't lost (`labels.show` + `labels.placement`).
   - Leave flags separate if both can be on at once (e.g., bold and italic).
 - **A filter:** `hideArchived`, `showDrafts` → a single `filter` list with
   entries like `{ field: "archived", equal: false }`.
