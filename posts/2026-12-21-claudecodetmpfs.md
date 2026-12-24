@@ -51,15 +51,23 @@ don't keep anything you care about in one
 ## Option (a): configure Claude Code to not use /tmp
 
 Create a directory on your disk, e.g. `mkdir -p ~/.cache/claude-tmp`, then set
-`TMPDIR` to it in `~/.claude/settings.json` and restart your sessions:
+`TMPDIR` to it when you start Claude Code. I'd make this an alias in your
+`~/.bashrc` or `~/.zshrc`:
+
+```bash
+alias clawd="TMPDIR=~/.cache/claude-tmp claude"
+```
+
+Then run `clawd` instead of `claude`. This moves Claude Code's scratchpads, and
+also the temp files from the tests and builds it runs, unless a program has /tmp
+hardcoded. To check that it worked, ask Claude to run `mktemp`. The path it
+prints should be in your new directory
+
+If you don't want an alias, you can put it in `~/.claude/settings.json` instead:
 
 ```json
 { "env": { "TMPDIR": "/home/you/.cache/claude-tmp" } }
 ```
-
-This moves Claude Code's scratchpads, and also the temp files from the tests and
-builds it runs, unless a program has /tmp hardcoded. To check that it worked,
-ask Claude to run `mktemp`. The path it prints should be in your new directory
 
 There is also a `CLAUDE_CODE_TMPDIR` setting ([docs][3]), but it only moves
 Claude Code's own files. When I tried it, commands that Claude ran still used
