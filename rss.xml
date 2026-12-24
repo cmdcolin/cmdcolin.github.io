@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 13:55:20 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 19:41:15 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -108,6 +108,167 @@ fails, so you can fix it
 &lt;a href="/posts/2026-03-15-maxagent"&gt;Maximizing agentic coding, or, wtf is a PRD&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;&lt;em&gt;First drafted on November 20, 2026 (the /tmp part) and December 23. This is LLM
 aided writing, made with Claude Code from my notes, scripts and commit messages&lt;/em&gt;&lt;/p&gt;</description>
+</item><item>
+<title>Escape the maze of booleans</title>
+<link>https://cmdcolin.github.io/posts/2026-12-23-mazeofbooleans</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-mazeofbooleans</guid>
+<pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; it's easy to add one more boolean every time someone wants a new
+option, and after a few years your configuration is a maze. Before you add
+another one, check if it is really something else:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;One choice out of a few&lt;/li&gt;
+&lt;li&gt;A filter&lt;/li&gt;
+&lt;li&gt;A field in your data&lt;/li&gt;
+&lt;li&gt;Several settings at once&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;If it really is just on or off, name the thing and give it a &lt;code&gt;show&lt;/code&gt; or an
+&lt;code&gt;enabled&lt;/code&gt;, instead of having a mix of &lt;code&gt;hideXylophone&lt;/code&gt; and &lt;code&gt;showZebra&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;My example is &lt;a href="https://jbrowse.org"&gt;JBrowse&lt;/a&gt;, a genome browser I work on. It
+draws DNA data on tracks, and each track has settings. You don't need to know
+any genomics for this. v4 is the old version with the maze, and we redesigned
+the settings for v5, which is still a release candidate&lt;/p&gt;
+&lt;h2 id="some-booleans-are-really-one-choice"&gt;&lt;a href="#some-booleans-are-really-one-choice" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really one choice&lt;/h2&gt;
+&lt;p&gt;JBrowse v4 had &lt;code&gt;useGenomicPositions: true&lt;/code&gt;. The name doesn't tell you what you
+get when it's false, which was to draw everything in columns of equal width. In
+v5 it is &lt;code&gt;variantLayout&lt;/code&gt;, and you pick &lt;code&gt;"genomic"&lt;/code&gt; or &lt;code&gt;"columns"&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;It also had &lt;code&gt;fitToHeight: true&lt;/code&gt;, which is now &lt;code&gt;heightMode: "fit"&lt;/code&gt; or &lt;code&gt;"fixed"&lt;/code&gt;.
+Other tracks can also use &lt;code&gt;"grow"&lt;/code&gt;. With booleans, you'd need a &lt;code&gt;growToHeight&lt;/code&gt;
+too, and then you'd have to work out what happens if both are on&lt;/p&gt;
+&lt;p&gt;Some things that help when naming the choices:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Name the setting after what you are choosing, and not after one of the
+answers.&lt;/strong&gt; There is no room in &lt;code&gt;fitToHeight&lt;/code&gt; for &lt;code&gt;"grow"&lt;/code&gt;, but &lt;code&gt;heightMode&lt;/code&gt;
+has room
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Don't make 'off' one of the options.&lt;/strong&gt; v4 had a &lt;code&gt;subfeatureLabels&lt;/code&gt; that was
+&lt;code&gt;"none"&lt;/code&gt;, &lt;code&gt;"below"&lt;/code&gt; or &lt;code&gt;"overlay"&lt;/code&gt;. In v5 it is a &lt;code&gt;show&lt;/code&gt; and a &lt;code&gt;placement&lt;/code&gt;, so
+turning the labels off doesn't lose where you had them
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Check that nobody wants two of the options at once.&lt;/strong&gt; If they do, it is two
+settings
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="some-booleans-are-really-filters"&gt;&lt;a href="#some-booleans-are-really-filters" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really filters&lt;/h2&gt;
+&lt;p&gt;These three settings from v4 were on three different ways of drawing the same
+DNA data, each with its own name and its own code:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;drawInter: false        // hide links to other chromosomes
+drawSingletons: false   // hide pieces of DNA with no partner
+minArcScore: 5          // hide arcs with a score under 5&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The last one is a number, but all three say which records you want to see. In
+v5, they are entries in one list:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-json"&gt;{
+  &lt;a-s&gt;&amp;quot;filter&amp;quot;&lt;/a-s&gt;: [
+    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;connection.interchrom&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
+    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;alone&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
+    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;junction.reads&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;gte&amp;quot;&lt;/a-s&gt;: &lt;a-n&gt;5&lt;/a-n&gt; }
+  ]
+}&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id="some-booleans-are-really-a-field-in-your-data"&gt;&lt;a href="#some-booleans-are-really-a-field-in-your-data" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really a field in your data&lt;/h2&gt;
+&lt;p&gt;It's tempting to add a &lt;code&gt;colorByStrand&lt;/code&gt;, and then a &lt;code&gt;colorByScore&lt;/code&gt;, and so on.
+But they are all saying that the color comes from a field in the data, so you
+can just name the field:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-json"&gt;{
+  &lt;a-s&gt;&amp;quot;encoding&amp;quot;&lt;/a-s&gt;: {
+    &lt;a-s&gt;&amp;quot;color&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;strand&amp;quot;&lt;/a-s&gt; }
+  }
+}&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;You can also write the short version, &lt;code&gt;"color": "strand"&lt;/code&gt;, and turn it into the
+full version when you want to add a scale or a legend&lt;/p&gt;
+&lt;h2 id="some-booleans-are-really-several-settings"&gt;&lt;a href="#some-booleans-are-really-several-settings" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really several settings&lt;/h2&gt;
+&lt;p&gt;v4 had &lt;code&gt;drawCloud: true&lt;/code&gt;, which switched to a different kind of plot. In v5, you
+get about the same plot from three settings (a &lt;code&gt;rule&lt;/code&gt; is just a line):&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-json"&gt;{
+  &lt;a-s&gt;&amp;quot;pileup&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;show&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
+  &lt;a-s&gt;&amp;quot;readConnections&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;show&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;true&lt;/a-co&gt;, &lt;a-s&gt;&amp;quot;mark&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;rule&amp;quot;&lt;/a-s&gt; }
+}&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;It's fine to have a shortcut for this, and our menu still has one. The problem
+is when the shortcut is all you have, and you can't change one of the parts&lt;/p&gt;
+&lt;h2 id="for-the-rest-name-the-thing-and-give-it-a-show"&gt;&lt;a href="#for-the-rest-name-the-thing-and-give-it-a-show" style="margin-right: 10px"&gt;#&lt;/a&gt;For the rest, name the thing and give it a &lt;code&gt;show&lt;/code&gt;&lt;/h2&gt;
+&lt;p&gt;Some things really are just on or off, and a boolean is fine for those. Then the
+problem is just the names. In v4, one view had a &lt;code&gt;hideHeader&lt;/code&gt;, and another view
+had a &lt;code&gt;showHeader&lt;/code&gt;. You have to remember which is which, and &lt;code&gt;hideHeader: false&lt;/code&gt;
+is a double negative&lt;/p&gt;
+&lt;p&gt;In v5, the things we draw have names, and you turn them on and off with &lt;code&gt;show&lt;/code&gt;:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;v4&lt;/th&gt;
+&lt;th&gt;v5&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;hideHeader: true&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;header.show: false&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;showSoftClipping: true&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;pileup.softclips.show: true&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;drawCigar: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;indels.show: false&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;displayDirectionalChevrons: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;chevrons.show: false&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;This also gives you a place to put the next option. The header can have an
+&lt;code&gt;overview&lt;/code&gt; inside of it with its own &lt;code&gt;show&lt;/code&gt;, where v4 had a second boolean named
+&lt;code&gt;hideHeaderOverview&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Outside of drawing, &lt;code&gt;enabled&lt;/code&gt; works the same way. If a program has a &lt;code&gt;noCache&lt;/code&gt;
+and an &lt;code&gt;enableRetry&lt;/code&gt;, those could be &lt;code&gt;cache.enabled&lt;/code&gt; and &lt;code&gt;retry.enabled&lt;/code&gt;&lt;/p&gt;
+&lt;h2 id="look-for-a-language-that-already-exists"&gt;&lt;a href="#look-for-a-language-that-already-exists" style="margin-right: 10px"&gt;#&lt;/a&gt;Look for a language that already exists&lt;/h2&gt;
+&lt;p&gt;Someone may have already worked out the words for your kind of problem. For
+plots, that is the grammar of graphics, where you say which field in your data
+sets the position, the color and so on. We mostly use the words from
+&lt;a href="https://vega.github.io/vega-lite/"&gt;Vega-Lite&lt;/a&gt;, and also took inspiration from
+&lt;a href="https://genomespy.app"&gt;GenomeSpy&lt;/a&gt;, &lt;a href="https://gosling-lang.org"&gt;Gosling&lt;/a&gt; and
+&lt;a href="https://ggplot2.tidyverse.org"&gt;ggplot2&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;You can borrow the words without building the whole engine. Each kind of track
+in JBrowse still has its own drawing code&lt;/p&gt;
+&lt;p&gt;If your options are mostly about which records you get, look at how query
+languages do filters. If they are mostly timeouts and file paths, there might
+not be a language for that, and then it's just the naming that will help you&lt;/p&gt;
+&lt;h2 id="arguments-against-doing-this"&gt;&lt;a href="#arguments-against-doing-this" style="margin-right: 10px"&gt;#&lt;/a&gt;Arguments against doing this&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;You might not need it.&lt;/strong&gt; If you only have a few options, fixing the names
+might be enough, or you can leave them alone
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Flat settings are easier for simple things.&lt;/strong&gt; &lt;code&gt;hideHeader: true&lt;/code&gt; is easy to
+guess, type and search for. VS Code has something in between, with keys like
+&lt;code&gt;editor.minimap.enabled&lt;/code&gt;, which are flat but still say what they belong to
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Lists and nested objects are harder to override.&lt;/strong&gt; You need rules for how
+they combine with the defaults. When we first did the filter list, writing
+your own filter threw away all of the default ones without telling you. Now it
+only replaces the defaults for the fields you wrote
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;It's a lot of work, and other people have to change too.&lt;/strong&gt; It took us more
+than a month. JBrowse v5 rewrites the old names when it opens a v4 config, but
+a few old settings had no equivalent, and we can't rewrite other people's
+plugins
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;I still think it's better. You can express a lot more with it, and the
+configuration is one cohesive design, where before it was whatever had grown
+there over the years&lt;/p&gt;
+&lt;p&gt;Coding agents might change the equation too. The best thing about flat settings
+is that they're easy to write by hand, but if an agent is writing them, maybe
+being consistent matters more&lt;/p&gt;
+&lt;h2 id="try-it-on-your-own-settings"&gt;&lt;a href="#try-it-on-your-own-settings" style="margin-right: 10px"&gt;#&lt;/a&gt;Try it on your own settings&lt;/h2&gt;
+&lt;blockquote class="prompt"&gt;
+List every boolean in our configuration. For each one, tell me if it is really
+one choice out of a few, a filter, a field in the data, several settings at
+once, or just on or off. Suggest a new name for each, and point out where the
+names are inconsistent. Don't change any code yet
+&lt;/blockquote&gt;
+&lt;p&gt;I'm open to critique on all of this&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;First drafted on December 23, 2026. This is LLM aided writing, made with Claude
+Code from my notes and the JBrowse code&lt;/em&gt;&lt;/p&gt;</description>
 </item><item>
 <title>A data analysis of 'Code was never the hard part'</title>
 <link>https://cmdcolin.github.io/posts/2026-12-23-codewasneverthehardpart</link>
@@ -2999,49 +3160,6 @@ realized I just listen to a lot of youtube anyways now&lt;/p&gt;
 because they give you quite a limited number of API requests, so unless I want
 other users of my app to supply their own key, it seems prudent to get it
 approved&lt;/p&gt;</description>
-</item><item>
-<title>Things typescript didn't catch that should probably be lint rules</title>
-<link>https://cmdcolin.github.io/posts/2023-02-05-typescript-gotchas</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2023-02-05-typescript-gotchas</guid>
-<pubDate>Sun, 05 Feb 2023 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;This is a short list of silly things that I wish Typescript would have caught
-for me, but are silly logic errors&lt;/p&gt;
-&lt;h2 id="using-objectentries-accidentally-instead-of-objectfromentries"&gt;&lt;a href="#using-objectentries-accidentally-instead-of-objectfromentries" style="margin-right: 10px"&gt;#&lt;/a&gt;Using &lt;code&gt;Object.entries&lt;/code&gt; accidentally instead of &lt;code&gt;Object.fromEntries&lt;/code&gt;&lt;/h2&gt;
-&lt;p&gt;Typescript will not complain if you use &lt;code&gt;Object.entries&lt;/code&gt; instead of
-&lt;code&gt;Object.fromEntries&lt;/code&gt;&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;stuff&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;3&lt;/a-n&gt;&lt;a-p&gt;]&lt;/a-p&gt;
-
-&lt;a-c&gt;// woops, meant to use Object.fromEntries&lt;/a-c&gt;
-&lt;a-t&gt;Object&lt;/a-t&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;entries&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;stuff&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;entry&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;entry&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;id&lt;/a-pr&gt;: &lt;a-v&gt;entry&lt;/a-v&gt; &lt;a-p&gt;}]))&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;a href="https://www.typescriptlang.org/play?#code/FAYw9gdgzgLgBLArgM2QXgNoEYA0AmHAZgF1gB5AIwCsBTEGAOhohgCcBLGqACiVQYC2AQwAO3ZmwCeaAHwYJrSTjgBvdgBMAXAskBfYgEoDQA"&gt;playground&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;Summary: should probably be a lint rule (a "types required" lint rule, a la
-@typescript-eslint) not to accept arrays for Object.entries&lt;/p&gt;
-&lt;p&gt;Update 02-27-23: Proposing this rule here
-&lt;a href="https://github.com/typescript-eslint/typescript-eslint/issues/6537"&gt;https://github.com/typescript-eslint/typescript-eslint/issues/6537&lt;/a&gt; (it was
-rejected)&lt;/p&gt;
-&lt;h2 id="passing-garbage-to-the-second-argument-of-arrayprototypemap-accidentally"&gt;&lt;a href="#passing-garbage-to-the-second-argument-of-arrayprototypemap-accidentally" style="margin-right: 10px"&gt;#&lt;/a&gt;Passing garbage to the second argument of Array.prototype.map accidentally&lt;/h2&gt;
-&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;arr&lt;/a-v&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;[],&lt;/a-p&gt; &lt;a-v&gt;extra&lt;/a-v&gt;?: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;: &lt;a-t&gt;boolean&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;extra&lt;/a-v&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-v&gt;console&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;log&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;Hi mom&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;arr&lt;/a-v&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;
-
-&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;stuff&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;3&lt;/a-n&gt;&lt;a-p&gt;]&lt;/a-p&gt;
-
-&lt;a-c&gt;// woops, meant to pass that as second argument to doStuff&lt;/a-c&gt;
-&lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;stuff&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;a&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-v&gt;a&lt;/a-v&gt; &lt;a-o&gt;*&lt;/a-o&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;: &lt;a-co&gt;true&lt;/a-co&gt; &lt;a-p&gt;}))&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;a href="https://www.typescriptlang.org/play?#code/FAMwrgdgxgLglgewgAgCYIMozCEAKAQwCciAuCMAWwCMBTIgbQF0AaZWgDxiIIH5SA3gGcCATwAScACoIAsgkqlqCBABtaBCAF8AlMgHBkyOPk7c+AOhETpchXoNGjUJELW0LqhAHM8AcklkSgU-HUNkLXCiWmwiFGIiYEjgFwghGGR0nBAAXgYARhYAJhYAZiZgdCxsvCzcC0oCAAdCHIA+AgAqEuExSRl5RW4wWl0dIA"&gt;playground&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;This one would be difficult for typescript to catch, the second arg is
-"thisArg", what the callback refers to as &lt;code&gt;this&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;Summary: should probably be a lint rule to avoid this second arg, as it is
-obscure&lt;/p&gt;
-&lt;p&gt;Update 02-27-23: This lint rule exists already :)
-&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="suggestions-welcome"&gt;&lt;a href="#suggestions-welcome" style="margin-right: 10px"&gt;#&lt;/a&gt;Suggestions welcome&lt;/h2&gt;
-&lt;p&gt;Any other ones that you find in your work? This is just from the past week for
-me :)&lt;/p&gt;
-&lt;p&gt;I will need to learn how to make eslint rules!&lt;/p&gt;</description>
 </item>
 </channel>
 </rss>
