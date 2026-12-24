@@ -1,5 +1,5 @@
 ---
-title: LLMs are like the devils and angels in Jacob's Ladder
+title: Devils and angels
 date: 2026-12-23
 ---
 
@@ -48,7 +48,7 @@ cheapening of analog video. It could! It also gave me back something I had lost
 
 <!-- TODO colin: what else exists now that you never would have made? -->
 
-## Devils and angels
+## Hating and enjoying agentic coding
 
 Earlier this year I made
 [a list of things you should be doing](/posts/2026-09-15-youshould/), and the
