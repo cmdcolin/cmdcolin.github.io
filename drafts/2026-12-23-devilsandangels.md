@@ -48,9 +48,11 @@ That was a normal way to spend your time. The struggling was how you got the
 software, and it's also how you learned to make it. I invested years of my life
 into React that way. A lot of that is a prompt away now
 
-LLMs also absolutely destroyed the commons of question and answer forums. The
-random link I found, and the example I contributed back, were part of how people
-used to help each other with this stuff
+LLMs also absolutely destroyed the commons of question and answer forums. I grew
+up on cboard, hackthissite, gamedev, and of course reddit, and I was more of a
+question answerer than a questioner. I would ask questions, but often they'd be
+highly, highly technical and get no reply anyways, which forced me to dig in
+deep and question what I was doing
 
 Later I used Claude to enhance the music player and ytshuffle and combine them.
 Now [the app](https://github.com/cmdcolin/fml9000) has YouTube in it, and it
