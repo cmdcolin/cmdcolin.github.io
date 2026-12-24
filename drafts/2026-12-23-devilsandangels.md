@@ -41,6 +41,9 @@ then again, I don't know if it could have, because I was already quite used to
 the YouTube experience, which is unfortunate. I just don't download MP3s like I
 used to
 
+I even added YouTube to the app, and made it work in the browser, so you can
+browse your local music and YouTube together. It still doesn't interest me
+
 ## Being saved
 
 I used to make analog video glitch art, and after moving like 5 times I didn't
