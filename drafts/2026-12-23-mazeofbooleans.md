@@ -188,9 +188,18 @@ boolean with a good name is fine until you know more
 
 ## Look for a language that already exists
 
-We didn't come up with the v5 design from nothing. ggplot2 and Vega-Lite had
-already worked out the grammar of graphics, and we mostly use Vega-Lite's words.
-I wrote about how that came about in
+We didn't come up with the v5 design from nothing. These are where the
+inspiration came from:
+
+- [Vega-Lite](https://vega.github.io/vega-lite/), where you write a plot as
+  JSON. We mostly use its words
+- [GenomeSpy](https://genomespy.app), which is inspired by Vega-Lite and made
+  for genomics
+- [ggplot2](https://ggplot2.tidyverse.org), which does this in R
+- The Grammar of Graphics, the book by Leland Wilkinson that the idea comes
+  from, though I haven't read it
+
+I wrote about how it came about in JBrowse in
 [my post on steering Claude](/posts/2026-12-21-steering)
 
 You can borrow the words without building the whole engine. Each kind of track
