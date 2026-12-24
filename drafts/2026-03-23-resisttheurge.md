@@ -1,5 +1,5 @@
 ---
-title: Don't write emails or blogposts using LLMs
+title: Write the shitty first draft before letting an LLM write it for you
 date: 2026-03-23
 ---
 
@@ -14,6 +14,9 @@ Claude, which I described in [Beware local minima](/posts/2026-12-22-minima/).
 It came out staccato and robotic, and I could not prompt my way out of it. In
 the end I wrote it by hand anyway, and the generated version had made it harder
 to think clearly about my own writing.
+
+I have done more LLM writing since then, so I'm not going to tell you to never
+do it. But I do have a mantra now, and it's the title of this post
 
 Most everyone is now aware that the internet is being flooded with LLM generated
 text. The average quality of such text is quite low, and it tends to evoke an
@@ -70,3 +73,13 @@ sounds insensitive.
 I have also seen many posts where people deny up and down that they are using
 LLM. This is annoying to me because I think we should come from a place where we
 are more open about our AI usage.
+
+## Write the shitty first draft yourself
+
+My mantra at least is that you have to write the 'shitty first draft' before
+letting an LLM write it for you. The term isn't mine, it's from Anne Lamott's
+book Bird by Bird
+
+With my paper I did this backwards. Claude wrote the first version, and when I
+gave it samples of my own writing afterwards, it couldn't fix it. If you write
+the shitty first draft, then at least what the post is saying came from you
