@@ -31,13 +31,12 @@ Some things that help when naming the choices:
 - **Name the setting after what you are choosing, and not after one of the
   answers.** There is no room in `darkMode` for a third theme, but `theme` has
   room
-- **If people will turn it off and on again, keep the on/off separate.** Say
-  `labels` can be `"none"`, `"below"` or `"overlay"`. Changing `"overlay"` to
-  `"none"` hides the labels, but now nothing remembers that you had picked
-  `"overlay"`. With `labels.show` and `labels.placement`, you can hide them and
-  bring them back the same way. If nobody needs that, `"none"` is fine
-- **Keep it as two settings if people want two of the options at once.** Bold
-  and italic are not one choice
+- **If people will turn it off and on again, keep the on/off separate.** If you
+  hide labels by changing `labels` from `"overlay"` to `"none"`, the `"overlay"`
+  part is forgotten. With `labels.show` and `labels.placement`, it is still
+  there when you turn them back on. If nobody needs that, `"none"` is fine
+- **Don't combine settings that people want on at the same time.** Text can be
+  bold and italic at once, so those stay as two booleans
 
 ## Some booleans are really filters
 
@@ -51,7 +50,8 @@ minPriority: 3         // hide items with a priority under 3
 ```
 
 The last one is a number, but all three say which items you want to see. They
-can be entries in one list:
+can be entries in one list, and then filtering on another field doesn't need a
+new setting:
 
 ```json
 {
@@ -74,9 +74,6 @@ just name the field:
   "color": { "field": "status" }
 }
 ```
-
-You can also allow a short version, `"color": "status"`, and turn it into the
-full version when you want to add a scale or a legend
 
 ## Some booleans are really several settings
 
