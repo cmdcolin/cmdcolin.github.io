@@ -22,9 +22,11 @@ one gets named on the spot, so you end up with a `hideXylophone` next to a
 My example is [JBrowse](https://jbrowse.org), a genome browser I work on. You
 don't need to know any genomics for this. A 'read' is a short piece of DNA from
 a sequencing machine, and one of the things JBrowse does is draw big piles of
-them. Each kind of data is drawn on its own track, and each track has settings.
-v4 is the old version with the maze. For v5, we redesigned the settings around
-the grammar of graphics, which is a way of describing plots that ggplot2 uses
+them. Each kind of data is drawn on its own track, and each track has settings,
+some from a config file and some from a menu. v4 is the old version with the
+maze. For v5, we redesigned the settings around the grammar of graphics, which
+is a way of describing plots that ggplot2 uses. v5 is still a release candidate,
+so most of our users haven't tried it yet
 
 ## Some booleans are really one choice
 
@@ -36,6 +38,10 @@ columns of equal width. In v5 it is `variantLayout`, and you pick `"genomic"` or
 It also had `fitToHeight: true`, which is now `heightMode: "fit"` or `"fixed"`.
 Other tracks have a third one, `"grow"`. With booleans, that would have been
 another boolean, and then you'd have to work out what happens if both are on
+
+This only works if you can't want two of them at once. We had a `displayMode`
+that was `"normal"`, `"compact"`, `"superCompact"` or `"collapsed"`, and we
+split it up this month, because you might want it collapsed and compact
 
 ## Some booleans are really filters
 
@@ -63,42 +69,65 @@ which records you want to see. In v5, they are entries in one list:
 
 A gene track takes the same kind of list, e.g. `{ "field": "score", "gte": 20 }`
 
+It isn't always obvious what is a filter. `drawProperPairs` was right next to
+`drawSingletons` in v4, but it became a `show` in v5, because it only hides
+those reads in one part of the track. A filter would have removed them from the
+other parts too
+
 ## Some booleans are really a field in your data
 
-v4 had `mismatchAlpha: true`. A mismatch is where a read differs from the
-reference genome, and this faded out the low quality ones. So the opacity really
-comes from a field in the data, the base quality, and in v5 you write it that
-way:
+It's tempting to add a `colorByStrand`, and then a `colorByScore`, and so on.
+But they are all saying that the color comes from a field in the data, so you
+can just name the field:
+
+```json
+{
+  "encoding": {
+    "color": { "field": "strand" }
+  }
+}
+```
+
+v4 already did some of this for color, but not for other things. It had
+`mismatchAlpha: true`, which faded out the low quality mismatches (a mismatch is
+where a read differs from the reference genome). How much it faded them was hard
+coded. In v5, the opacity comes from a field too, and you can change the
+numbers:
 
 ```json
 {
   "pileup": {
     "mismatches": {
-      "encoding": { "opacity": { "field": "baseQuality" } }
+      "encoding": {
+        "opacity": {
+          "field": "baseQuality",
+          "scale": { "domainMin": 0, "domainMax": 30, "range": [0.2, 1] }
+        }
+      }
     }
   }
 }
 ```
 
-Color works the same way, e.g. `"color": { "field": "strand" }`, and you don't
-need a `colorByStrand` boolean
+`baseQuality` is the only field that works there right now, so this one is less
+general than it looks
 
 ## Some booleans are really several settings
 
 v4 had `drawCloud: true`, which switched the reads to a 'read cloud' plot. In
-v5, that one boolean turns into four settings:
+v5, that is three settings:
 
 ```json
 {
-  "unit": "read",
   "pileup": { "show": false },
   "readConnections": { "show": true, "mark": "rule" }
 }
 ```
 
-It's longer, but now you can change one of those and keep the others. A
-`--production` flag on a command line tool can have the same problem, if it
-turns on a bunch of things that you can't change one at a time
+There's nothing wrong with having a shortcut for this, and we still have one
+menu item for it. The problem is when the shortcut is all you have, and you
+can't change one of the parts. A `--production` flag on a command line tool can
+have the same problem
 
 ## For the rest, name the thing and give it a `show`
 
@@ -129,7 +158,8 @@ can be `cache.enabled` and `retry.enabled`
 
 You can often translate the old settings into the new ones automatically.
 JBrowse v5 opens a v4 config as is, and rewrites the old names while it loads.
-It's a bit lossy, since some old settings have no equivalent and get dropped
+It's a bit lossy, since some old settings have no equivalent and get dropped,
+like `hideSmallIndels`
 
 Simple things can also stay short, and unpack into the full version when you
 need more. `"color": "strand"` is short for `"color": { "field": "strand" }`,
@@ -138,12 +168,10 @@ and then you can add a scale or a legend to that
 ## A systematic design helps agents too
 
 Coding agents can add booleans a lot faster than we can, but a systematic design
-helps them in a few ways:
+helps them in a couple of ways:
 
 - **There is less to learn.** If an agent knows how to color reads by a field,
   it knows how to color genes by one
-- **A new option often doesn't need new code.** It can be another field in the
-  filter, and not another boolean with its own menu item and its own tests
 - **Mistakes can be caught by a program.** If an agent guesses at a name like
   `hideMismatches`, `jbrowse validate` tells it what to use instead (trimmed a
   bit here):
@@ -167,21 +195,41 @@ position, the color and so on. ggplot2 and Vega-Lite had already worked that
 out, and we mostly use Vega-Lite's words. I wrote about how that came about in
 [my post on steering Claude](/posts/2026-12-21-steering)
 
-It doesn't have to be about graphics. For example, if a lot of your options are
-about which records you get, look at how query languages do filters
+You can borrow the words without building the whole engine. Each kind of track
+in JBrowse still has its own drawing code, and what they share is how you
+describe what you want. We measured a generic version of one step, stacking the
+reads into rows, and it was about 4 times slower than the code we already had
 
-If there isn't one for your problem, you can still fix the names, but you'd have
-to invent the rest yourself, and that is a lot harder
+It doesn't have to be about graphics. For example, if a lot of your options are
+about which records you get, look at how query languages do filters. But if your
+options are mostly things like timeouts and file paths, there might not be a
+language for that, and then it's just the naming and the 'one choice' parts that
+will help you
 
 ## Arguments against doing this
 
-- **It can make the code more complex.** A boolean is one `if` statement. With
-  this, the code has to handle any filter on any field, and not just the few
-  cases you thought of. We also have a validator, code that rewrites the old
-  names, and a test for the spellings, and a pile of booleans needs none of that
+- **It's harder to override.** With separate booleans, you can change one and
+  leave the others alone. With lists and nested objects, you need rules for
+  combining them. When we first did the filter list, writing your own filter
+  threw away all of the default ones without telling you. Nested objects have a
+  similar problem:
+
+```js
+{ hideHeader: true, ...options }         // options can't turn it on by accident
+{ header: { show: false }, ...options }  // any 'header' in options replaces it
+```
+
+- **It looks more general than it is.** You can color reads by `strand`, but to
+  filter on it you have to write `flags.REVERSE`. Not every test works on every
+  field either, so you need good error messages for the ones that don't
 - **It's harder for simple things.** If you just want to hide the mismatches,
   `hideMismatches: true` is easier to guess and to type than
   `pileup.mismatches.show: false`
+- **It's more code in some places.** We have a validator, code that rewrites the
+  old names, and a test for the spellings, and we have to keep all of that
+  working
+- **Other people have to change too.** We translate old configs, but we can't
+  translate a plugin that reads a setting by its old name
 - **It's a lot of work.** For JBrowse it took more than a month of upgrading one
   part after another, and we aren't done. While helping me with this post,
   Claude noticed that our main view still has a `hideHeader` next to a
@@ -189,13 +237,10 @@ to invent the rest yourself, and that is a lot harder
 - **You might not need it.** If you only have a few options, fixing the names
   might be all you need, or you can leave them alone
 
-Claude also argued against it at first, and turned the idea down more than once
-
 I still think it's better, maybe even if the code is more complex. You can
 express a lot more with it, and the configuration is one cohesive design, where
 before it was whatever had grown there over the years. But I'm open to critique
-on this. A program with fewer kinds of data than JBrowse might come out the
-other way
+on this
 
 _First drafted on December 23, 2026. This is LLM aided writing, made with Claude
 Code from my notes and the JBrowse code_
