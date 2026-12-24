@@ -205,36 +205,10 @@ options are mostly things like timeouts and file paths, there might not be a
 language for that, and then it's just the naming and the 'one choice' parts that
 will help you
 
-## Translate the old settings
-
-You can often translate the old settings into the new ones automatically.
-JBrowse v5 opens a v4 config without you having to edit it, and rewrites the old
-names while it loads. It's a bit lossy, since some old settings have no
-equivalent and get dropped, like `hideSmallIndels`. `jbrowse validate` checks a
-config file, and warns you about those
-
-## A systematic design helps agents too
-
-Coding agents can add booleans a lot faster than we can, but a systematic design
-helps them in a couple of ways:
-
-- **There is less to learn.** If an agent knows how to color reads by a field,
-  it knows how to color genes by one
-- **Mistakes can be caught by a program.** If an agent guesses at a name like
-  `pileup.hideMismatches`, `jbrowse validate` rejects it and lists what is
-  allowed (trimmed a bit here):
-
-```
-error: pileup.hideMismatches: unknown slot "hideMismatches"
-  did you mean "mismatches"?
-  ReadsPileup takes show, collapsed, mark, maxLayoutHeight, mismatches,
-  softclips, connectors and bases
-```
-
-To stop the maze from growing back, we also have a script that lists every track
-setting and which kinds of track have it, and a test that fails if the same
-setting takes different options on two of them and nobody wrote down why. It
-can't tell if two different names mean the same thing
+Having one design also helps coding agents, which can add booleans a lot faster
+than we can. If an agent knows how to color reads by a field, it knows how to
+color genes by one. And if it guesses at a name that doesn't exist,
+`jbrowse validate` rejects it and lists what is allowed
 
 ## Arguments against doing this
 
@@ -259,11 +233,13 @@ can't tell if two different names mean the same thing
 - **It's harder for simple things.** If you just want to hide the mismatches,
   `hideMismatches: true` is easier to guess and to type than
   `pileup.mismatches.show: false`
-- **It's more code in some places.** We have a validator, code that rewrites the
-  old names, and a test for the spellings, and we have to keep all of that
-  working
-- **Other people have to change too.** We translate old configs, but we can't
-  translate a plugin that reads a setting by its old name
+- **It's more code in some places.** We have a validator, and a test that fails
+  if the same setting takes different options on two kinds of track and nobody
+  wrote down why, and we have to keep all of that working
+- **Other people have to change too.** JBrowse v5 opens a v4 config without you
+  having to edit it, and rewrites the old names while it loads. But some old
+  settings have no equivalent and get dropped, like `hideSmallIndels`, and we
+  can't rewrite a plugin that reads a setting by its old name
 - **It's a lot of work.** For JBrowse it took more than a month of upgrading one
   part after another, and we aren't done. Our main view still has a `hideHeader`
   next to a `showCenterLine`
