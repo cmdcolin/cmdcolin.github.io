@@ -1,5 +1,5 @@
 ---
-title: Strategies for scaling up agentic coding
+title: Notes on scaling up agentic coding
 date: 2026-12-23
 ---
 
@@ -19,7 +19,7 @@ These are the things that have helped, using
 [jbrowse-components](https://github.com/GMOD/jbrowse-components) (about 8,600
 TypeScript files) as the main example
 
-## Move temp files off /tmp
+## Move temp files off /tmp so your sessions don't fill it up
 
 If your terminal keeps throwing weird errors ending in 'No space left on
 device', even though your disk has plenty of room, it's probably /tmp:
@@ -56,7 +56,7 @@ effect the next time you reboot, and you can undo it with `unmask`:
 sudo systemctl mask tmp.mount
 ```
 
-## Turn off the TypeScript plugin
+## Turn off the TypeScript plugin to save memory in every session
 
 The [typescript-lsp plugin][3] for Claude Code starts a separate TypeScript
 server (tsserver) for every session. I had 7 of them using 24GB between them,
@@ -74,7 +74,7 @@ turn it off:
 `ps` and `top` can hide this problem, because their RES/RSS column leaves out
 swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out
 
-## Kill leftover dev servers
+## Kill leftover dev servers to get memory back
 
 Agents start dev servers and forget about them. I had 9 Astro servers running
 from git worktrees that had already been deleted. On Linux, this lists processes
@@ -86,7 +86,7 @@ ls -l /proc/[0-9]*/cwd 2>/dev/null | grep '(deleted)'
 
 Stopping those and the TypeScript servers took my swap from 34GB to 12GB
 
-## Make lint, typecheck and tests fast
+## Make lint, typecheck and tests fast because agents run them constantly
 
 A person might run the typecheck a few times a day. Agents run it after almost
 every change, and several of them do it at the same time, so a slow one hurts a
@@ -107,7 +107,7 @@ You can also ask Claude to find your slowest tests and speed them up. It got
 five of ours from 6.7 seconds down to 1.9, and it broke the code on purpose to
 check that the faster tests still failed
 
-## Only let a couple of heavy jobs run at once
+## Queue heavy jobs so your computer doesn't swap
 
 Even with a faster typecheck, a dozen agents running one at the same time can
 make your computer swap. It is faster overall if they wait in line. This script
@@ -162,7 +162,7 @@ And in `~/.claude/settings.json`:
 }
 ```
 
-## Run the tests on a second or third computer
+## Run tests on other computers to take load off your own
 
 If you can ssh to a computer, Claude can use it. You don't need a cloud account
 or anything fancy. An old laptop on your home network works, and plain ssh is
@@ -272,7 +272,7 @@ about how that came about in
 how to filter or color one kind of track, it knows how to do it on the others,
 and a new option is often another field in a filter instead of another boolean
 
-## Give each agent a git worktree
+## Give each agent a git worktree so they don't edit over each other
 
 A [worktree](https://git-scm.com/docs/git-worktree) is a separate folder for a
 branch, so agents don't edit the same files at the same time. A few traps:
@@ -284,7 +284,7 @@ branch, so agents don't edit the same files at the same time. A few traps:
   so one agent can pop another one's changes
 - Delete worktrees when they're done, and the dev servers that go with them
 
-## Keep backups
+## Keep backups in case an agent deletes something
 
 With this many agents running commands, I want a copy of my files somewhere they
 don't normally touch. I had Claude help me set up a Raspberry Pi 4 with a big
