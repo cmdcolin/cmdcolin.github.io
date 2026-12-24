@@ -5,6 +5,9 @@ title:
 date: 2025-12-27
 ---
 
+_Update Dec 2026: I revisited this post with Claude. The original version ended
+without a good suggestion, so we added the fixes and the lint rule._
+
 **TL;DR:** if a custom hook takes an object and puts it in a useEffect
 dependency array, a caller that passes `{ role: 'admin' }` inline can cause an
 infinite loop, and eslint-plugin-react-hooks doesn't warn about it. You can (a)
@@ -112,9 +115,8 @@ export default UserList
 
 This is an infinite loop because `{ role: 'admin', active: true }` creates a new
 object on every render, and we are not informed by the lint rule because the
-dependency is inside a custom hook. The lint rule sees `[params]` in the hook,
-where it looks fine, and doesn't connect it to the object literal in `UserList`.
-The result: your API gets hammered endlessly
+dependency is inside a custom hook: it checks `[params]` without looking at what
+`UserList` passes in. The result: your API gets hammered endlessly
 
 ## Fix: depend on the primitive fields, not the object
 
@@ -164,8 +166,8 @@ function useFetchUsers(params: { role: string; active: boolean }) {
 
 The `queryKey` is
 [hashed by its contents](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys),
-so a new object with the same values is the same query. This also made 1
-request.
+so a new object with the same values is the same query, and this version also
+made 1 request.
 
 ## React Compiler stops the loop, but only if the caller is compiled
 
@@ -183,29 +185,38 @@ what about this class of bugs?
 
 eslint-plugin-react-hooks 7.1.1 reports nothing for the original component, even
 with the `recommended-latest` config. But with typed lints, a rule can look for
-a useEffect dependency that is (1) a parameter of a custom hook and (2) not a
-primitive
+a useEffect dependency that is (1) a parameter of a custom hook and (2) an
+object, array or function
 
 ```js
 // hook-param-deps.js
 import { ESLintUtils } from '@typescript-eslint/utils'
 import ts from 'typescript'
 
-const { TypeFlags } = ts
-const primitive =
-  TypeFlags.StringLike |
-  TypeFlags.NumberLike |
-  TypeFlags.BigIntLike |
-  TypeFlags.BooleanLike |
-  TypeFlags.ESSymbolLike |
-  TypeFlags.Null |
-  TypeFlags.Undefined
+const objectFlags =
+  ts.TypeFlags.Object |
+  ts.TypeFlags.NonPrimitive | // the `object` keyword
+  ts.TypeFlags.TypeParameter |
+  ts.TypeFlags.Any |
+  ts.TypeFlags.Unknown
 
-// refs are objects, but they keep the same identity between renders
-function isSafe(type) {
-  return type.isUnion()
-    ? type.types.every(isSafe)
-    : (type.flags & primitive) !== 0 || type.symbol?.name === 'RefObject'
+function isObject(type) {
+  if (type.isUnion()) {
+    return type.types.some(isObject)
+  } else if (type.isIntersection()) {
+    return type.types.every(isObject)
+  } else {
+    // refs are objects too, but they stay the same between renders
+    return (
+      (type.flags & objectFlags) !== 0 &&
+      !type.symbol?.name.endsWith('RefObject')
+    )
+  }
+}
+
+function isHook(fn) {
+  const name = fn.id?.name ?? fn.parent.id?.name
+  return /^use[A-Z]/.test(name ?? '')
 }
 
 export default {
@@ -214,34 +225,36 @@ export default {
     schema: [],
     messages: {
       unstable:
-        "'{{name}}' is a non-primitive argument of a custom hook. If the caller creates it during render, this effect runs on every render",
+        "'{{name}}' is an object passed to a custom hook. If the caller creates it during render, this effect runs on every render",
     },
   },
   create(context) {
     const services = ESLintUtils.getParserServices(context)
 
-    function isHookParam(node) {
-      const ref = context.sourceCode
+    function isHookParam(dep) {
+      let node = dep
+      // params.options.foo -> params
+      while (node.type === 'MemberExpression') {
+        node = node.object
+      }
+      return context.sourceCode
         .getScope(node)
         .references.find(r => r.identifier === node)
-      return ref?.resolved?.defs.some(
-        d => d.type === 'Parameter' && /^use[A-Z]/.test(d.node.id?.name ?? ''),
-      )
+        ?.resolved?.defs.some(d => d.type === 'Parameter' && isHook(d.node))
     }
 
     return {
-      'CallExpression[callee.name=/^use(Layout)?Effect$/]'(node) {
-        for (const dep of node.arguments[1]?.elements ?? []) {
-          if (
-            dep?.type === 'Identifier' &&
-            isHookParam(dep) &&
-            !isSafe(services.getTypeAtLocation(dep))
-          ) {
-            context.report({
-              node: dep,
-              messageId: 'unstable',
-              data: { name: dep.name },
-            })
+      CallExpression(node) {
+        const name = node.callee.property?.name ?? node.callee.name
+        if (name === 'useEffect' || name === 'useLayoutEffect') {
+          for (const dep of node.arguments[1]?.elements ?? []) {
+            if (isHookParam(dep) && isObject(services.getTypeAtLocation(dep))) {
+              context.report({
+                node: dep,
+                messageId: 'unstable',
+                data: { name: context.sourceCode.getText(dep) },
+              })
+            }
           }
         }
       },
@@ -273,18 +286,19 @@ export default [
 On the original component it says
 
 ```
-  14:7  error  'params' is a non-primitive argument of a custom hook. If the caller creates it during render, this effect runs on every render  local/hook-param-deps
+  14:7  error  'params' is an object passed to a custom hook. If the caller creates it during render, this effect runs on every render  local/hook-param-deps
 ```
 
-It checks the hook and not the caller, so it also catches
+The rule checks the hook and not the caller, so it also catches
 `const params = {...}; useFetchUsers(params)`.
 
-It does have false positives, because it can't tell whether a caller really
-passes a new object each time. In the JBrowse codebase it reports 30
+There are false positives, because the rule can't tell whether a caller really
+passes a new object each time. In the JBrowse codebase it reports 29
 dependencies across about 90 effects, and about half of those are a long-lived
 `model` object that is fine to depend on. Those need an eslint-disable-next-line
-or an exception for that type in `isSafe`. It also misses `React.useEffect`,
-hooks written as arrow functions, and objects that come in as component props.
+or an exception for that type in `isObject`. The rule also misses some cases,
+like objects that come in as component props, or a hook that does
+`const { options } = params` in its body and then depends on `options`.
 
 ## Footnote 1: exhaustive-deps can check some custom hooks
 
@@ -298,5 +312,5 @@ recommends to just not do this
 
 A simpler rule would be to report every useEffect dependency that isn't a
 primitive, wherever it comes from. That catches this bug too, but in JBrowse it
-makes 92 reports instead of 30, and many of them are refs and functions that
-don't change between renders.
+makes about 90 reports instead of 29, and many of them are refs and functions
+that don't change between renders.
