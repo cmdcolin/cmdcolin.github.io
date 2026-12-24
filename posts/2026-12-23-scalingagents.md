@@ -261,87 +261,16 @@ CI
 ## Replace a maze of booleans with one design
 
 This one is about the code and not the computer. It's easy to add one more
-boolean every time you want a new option, and with agents you can add them very
-fast. JBrowse had built up a maze of these over the years. What got us out of it
-was the grammar of graphics, where you describe a plot by saying which field in
-your data sets the position, the color and so on. I wrote about how that came
-about in [my post on steering Claude](/posts/2026-12-21-steering)
+boolean every time you want a new option, and agents can add them very fast.
+JBrowse had built up a maze of these, where some things were `hideXylophone` and
+others were `showZebra`
 
-One problem with the maze is that every boolean gets named on the spot, so you
-end up with a `hideXylophone` next to a `showZebra`. Then you have to remember
-which things are 'hide' and which are 'show', and `hideXylophone: false` is a
-double negative. JBrowse v4 really had this, and for tracks in v5 it is nearly
-always `show`, on the thing you are showing:
-
-| v4                                  | v5                                          |
-| ----------------------------------- | ------------------------------------------- |
-| `hideMismatches: true`              | `pileup.mismatches.show: false`             |
-| `showSoftClipping: true`            | `pileup.softclips.show: true`               |
-| `drawProperPairs: false`            | `readConnections.ordinaryPairs.show: false` |
-| `displayDirectionalChevrons: false` | `chevrons.show: false`                      |
-
-It can be more verbose, but it is systematic. We aren't done with it, either.
-While helping me with this post, Claude noticed that our main view still has a
-`hideHeader` next to a `showCenterLine`, and another view has a `showHeader`
-
-Other settings turned out to be filters. These are three from v4, on three
-different displays of the same sequencing reads, each with its own name and its
-own code:
-
-```
-drawInter: false        // read arcs: hide links to other chromosomes
-drawSingletons: false   // read cloud: hide reads with no mate
-minArcScore: 5          // coverage: hide splice arcs with under 5 reads
-```
-
-In v5, they are all entries in one list:
-
-```json
-{
-  "filter": [
-    { "field": "connection.interchrom", "equal": false },
-    { "field": "alone", "equal": false },
-    { "field": "junction.reads", "gte": 5 }
-  ]
-}
-```
-
-A gene track takes the same kind of list, e.g. `{ "field": "score", "gte": 20 }`
-
-You can often translate the old settings into the new ones automatically.
-JBrowse v5 opens a v4 config as is, and rewrites the old names while it loads.
-It's a bit lossy, since some old settings have no equivalent and get dropped
-
-Simple things can also stay short, and unpack into the full version when you
-need more. `"color": "strand"` is short for `"color": { "field": "strand" }`,
-and then you can add a scale or a legend to that
-
-The grammar goes beyond drawing, too. The same small set of words covers which
-records you see (`filter`), what order they go in (`sort`), how they are split
-into groups (`facet`), and what it says when you hover over one (`tooltip`). The
-menus, the config file and the share links all read and write the same objects,
-and so does the code that hands our data to R
-
-Having one design helps with agents in a few ways:
-
-- **There is less to learn.** If an agent knows how to color reads by a field,
-  it knows how to color genes by one
-- **A new option often doesn't need new code.** It can be another field in the
-  filter, and not another boolean with its own menu item and its own tests
-- **Mistakes can be caught by a program.** If an agent guesses at a name like
-  `hideMismatches`, `jbrowse validate` tells it what to use instead (trimmed a
-  bit here):
-
-```
-error: pileup.hideMismatches: unknown slot "hideMismatches"
-  did you mean "mismatches"?
-  ReadsPileup takes show, collapsed, mark, maxLayoutHeight, mismatches,
-  softclips, connectors and bases
-```
-
-We also have a script that prints every track setting and where it is used, and
-a test that fails if two track types spell the same idea differently and nobody
-wrote down why
+What got us out of it was the grammar of graphics, where you describe a plot by
+saying which field in your data sets the position, the color and so on. I wrote
+about how that came about in
+[my post on steering Claude](/posts/2026-12-21-steering). Now if an agent knows
+how to filter or color one kind of track, it knows how to do it on the others,
+and a new option is often another field in a filter instead of another boolean
 
 ## Give each agent a git worktree
 
