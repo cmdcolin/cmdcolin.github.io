@@ -1,5 +1,5 @@
 ---
-title: Any software is a prompt away, and it's like dying
+title: LLMs are like the devils and angels in Jacob's Ladder
 date: 2026-12-23
 ---
 
@@ -14,11 +14,11 @@ Eckhart said about hell:
 > you've made your peace, then the devils are really angels, freeing you from
 > the earth
 
-I keep thinking about this, but for software
+I keep thinking about this, but for LLMs
 
-Any software is a prompt away now. Not literally any, and not always a good
-version of it, but it's close enough that it messes with my head. It's like
-dying, but it's like being saved as well, and it's the same thing doing both
+Many things are a prompt away now. Not everything, but a lot of things I used to
+have to struggle through to make. It's like dying, but it's like being saved as
+well, and it's the same thing doing both
 
 ## Dying
 
@@ -32,11 +32,10 @@ That was a normal way to spend your time. The struggling was how you got the
 software, and it's also how you became a person who knew how to make it. I
 invested years of my life into React that way
 
-<!-- TODO colin: how does it feel to look back at that now? is there a project
-of yours that would be a prompt today? -->
+<!-- TODO colin: how does it feel to look back at that now? which of your projects would be a prompt today, and which wouldn't? -->
 
-If software is a prompt away, then that's the part that burns. The memories and
-the attachments
+When something like that is a prompt away, that's the part that burns. The
+memories and the attachments
 
 ## Being saved
 
@@ -58,10 +57,9 @@ first two were:
 - You should be hating agentic coding
 - You should be enjoying agentic coding
 
-I was joking, but that's the devils and the angels. If you're holding on to
-software as this precious thing that took you years to learn to make, you see
-devils tearing it away. If you've made your peace with that, they're freeing you
-to go make whatever you want
+I was joking, but that's the devils and the angels. If you're holding on to the
+things that took you years to learn, you see devils tearing them away. If you've
+made your peace with that, they're freeing you to go make whatever you want
 
 The twist in the movie is that Jacob has been dying the entire time. All the
 demons he sees are from him fighting it. In the end he stops fighting, and his
