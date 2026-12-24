@@ -1,7 +1,10 @@
-# Draws the figure for "A data analysis of 'Code was never the hard part'"
-# Usage, from this folder: Rscript plot.R out.png
+# Draws the two charts for "A data analysis of 'Code was never the hard part'"
+# Usage, from this folder: Rscript plot.R output_folder
 library(ggplot2)
-library(patchwork)
+
+out <- commandArgs(TRUE)[1]
+theme_set(theme_grey(base_size = 14) + theme(plot.title = element_text(size = 15), plot.title.position = "plot",
+  strip.text = element_text(hjust = 0)))
 
 insult_thread <- 49222189
 hue <- scales::hue_pal()(4)
@@ -43,7 +46,7 @@ smoothed <- do.call(rbind, lapply(split(counts, ~wording), function(d) {
   freq <- sapply(at, function(t) weighted.mean(d$Freq, dnorm(as.numeric(d$half - t), sd = smooth_days)))
   data.frame(half = at, Freq = freq, wording = d$wording[1])
 }))
-a <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
+trend <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
   geom_line(data = counts, linewidth = 0.4, alpha = 0.6) +
   geom_line(linewidth = 1.5) +
   facet_wrap(~wording, nrow = 1, labeller = as_labeller(wording_labels)) +
@@ -53,8 +56,9 @@ a <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
   scale_colour_manual(values = wording_colors, guide = "none") +
   labs(x = NULL, y = "Comments per half month",
     title = "Hacker News comments saying code was never the hard part, by half month",
-    subtitle = sprintf("Thin lines are raw counts, thick lines are a rolling average.\nLeaves out one big August 2026 thread (%d comments)", thread_comments)) +
-  theme(strip.text = element_text(hjust = 0))
+    subtitle = sprintf("Thin lines are raw counts, thick lines are a rolling average.\nLeaves out one big August 2026 thread (%d comments)", thread_comments),
+    caption = "Through Nov 15, 2026")
+ggsave(file.path(out, "codewasneverthehardpart-trend.png"), trend, width = 11, height = 5, dpi = 150)
 
 # What people say the hard part is
 reddit <- read.csv("reddit_counts.csv")
@@ -70,17 +74,13 @@ said$category <- factor(said$category, levels = c(named, no_answer))
 said$site <- factor(said$site, levels = names(site_colors))
 groups <- c("Names a hard part", "Other responses")
 said$group <- factor(ifelse(said$category %in% no_answer, groups[2], groups[1]), levels = groups)
-b <- ggplot(said, aes(category, pct, fill = site)) +
+answers <- ggplot(said, aes(category, pct, fill = site)) +
   geom_col(position = "dodge", width = 0.75) +
   facet_wrap(~group, nrow = 1, scales = "free_x", space = "free_x") +
   scale_x_discrete(labels = scales::label_wrap(14)) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
   scale_fill_manual(values = site_colors, labels = c("reddit (74 comments)", sprintf("Hacker News (%d)", length(counted)))) +
-  labs(x = NULL, y = "% of comments since 2024", fill = NULL, title = "What they say the hard part is") +
-  theme(legend.position = "bottom", strip.text = element_text(hjust = 0))
-
-p <- a / b + plot_layout(heights = c(1, 1.05)) +
-  plot_annotation(caption = "The top charts are through Nov 15, 2026. Claude sorted the comments into categories, and one comment can be in several") &
-  theme(text = element_text(size = 14), plot.title = element_text(size = 15), plot.title.position = "plot",
-    panel.grid.major.x = element_line())
-ggsave(commandArgs(TRUE)[1], p, width = 11, height = 10, dpi = 150)
+  labs(x = NULL, y = "% of comments since 2024", fill = NULL, title = "What commenters say the hard part is",
+    caption = "Claude sorted the comments into categories, and one comment can be in several") +
+  theme(legend.position = "bottom")
+ggsave(file.path(out, "codewasneverthehardpart-answers.png"), answers, width = 11, height = 5.5, dpi = 150)

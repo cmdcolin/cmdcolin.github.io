@@ -3,13 +3,13 @@ title: A data analysis of 'Code was never the hard part'
 date: 2026-12-23
 ---
 
-![Hacker News comments saying code was never the hard part by half month, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
-
 A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
 lobste.rs, and what people say the hard part is
 
 ## The phrase took off in 2025 and 2026
+
+![Hacker News comments saying code was never the hard part, by half month](/media/codewasneverthehardpart-trend.png)
 
 - The wording is old. On Hacker News, the "hard part" version shows up by
   [2013](https://news.ycombinator.com/item?id=5522990) and the "bottleneck"
@@ -37,6 +37,8 @@ lobste.rs, and what people say the hard part is
 
 ## What people say the hard part is
 
+![What reddit and Hacker News commenters say the hard part is](/media/codewasneverthehardpart-answers.png)
+
 The phrase gets used from every side:
 
 - AI skeptics: "the bottleneck has moved downstream"
@@ -51,21 +53,20 @@ The phrase gets used from every side:
 
 ## My take
 
-I don't have a strong prior here, but my guess before looking was that people
-mean understanding people and the domain: what the user needs, what the
-requirements really are, and the social side of building software. The tally
-points that way. "Requirements / knowing what to build" is the most common named
-answer on both sites. "People, product, leadership" ties it on Hacker News, at
-roughly a fifth of comments each, but is much less common on reddit. No single
-answer dominates. A quarter of the Hacker News comments don't say what the hard
-part is, and about a fifth say the phrase is cope
+Frankly, I think code is hard. But I expected other people to say the hard part
+is people, since I often hear that "software is a people problem"
 
-That also matches what I found when I looked back through my own prompts to
-Claude Code. The prompts that changed the outcome were mostly about what the
-person at the screen needs to see and what the data really looks like, and
-hardly ever about how to write the code. I'm not sure that means the code was
-never the hard part, since an agent now writes most of mine. It might mean the
-hard part was always something else and typing was just where the time went
+The tally only half backs that up. On Hacker News, 76 of the 216 comments name
+people or requirements, and 74 name design, correctness or understanding the
+existing system, with 32 naming both. I'd count that second group as code, since
+coding is more than typing. On reddit, "People, product, leadership" is second
+to last of the named answers
+
+When I looked back through my own prompts to Claude Code, the ones that changed
+the outcome were mostly about what the person at the screen needs to see and
+what the data really looks like, and hardly ever about how to write the code.
+But an agent writes most of my code now, so that shows what's left for me to do,
+not that the code was easy
 
 ## Data
 
