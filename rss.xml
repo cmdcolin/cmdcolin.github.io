@@ -6,293 +6,104 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 06:30:32 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 06:47:44 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
 <link>https://cmdcolin.github.io/posts/2026-12-23-scalingagents</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-scalingagents</guid>
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if you run a bunch of Claude Codes at once, your computer runs out of
-memory, and there is more code than you can check by hand. These are my notes
-on:&lt;/p&gt;
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; running a few Claude Codes at once is really useful, but it can slow
+your computer down, and it gets harder to check all the code. Here are some
+things you can set up ahead of time to help with that. For most of them, you can
+paste the prompt into Claude and it will do it for you&lt;/p&gt;
+&lt;h2 id="keep-tmp-from-filling-up-on-ubuntu"&gt;&lt;a href="#keep-tmp-from-filling-up-on-ubuntu" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep /tmp from filling up on Ubuntu&lt;/h2&gt;
+&lt;p&gt;I kept getting 'No space left on device' errors even though my disk had plenty
+of room. It turns out that recent Ubuntu keeps /tmp in memory instead of on your
+disk (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;), and Claude Code and my tests were filling it up. There are
+two ways to avoid this:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;Making each session use less memory and CPU&lt;/li&gt;
-&lt;li&gt;Sending the tests to other computers&lt;/li&gt;
-&lt;li&gt;Stopping agents from breaking main, or each other's work&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Have Ubuntu keep /tmp on your disk.&lt;/strong&gt; This is what I did. Run
+&lt;code&gt;sudo systemctl mask tmp.mount&lt;/code&gt; and reboot
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Or have Claude Code use another folder.&lt;/strong&gt; Run
+&lt;code&gt;mkdir -p ~/.cache/claude-tmp&lt;/code&gt;, then start it with
+&lt;code&gt;TMPDIR=~/.cache/claude-tmp claude&lt;/code&gt;. You will need to clean that folder up
+yourself sometimes
+&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;My laptop has 32GB of RAM and 8 cores (16 threads). As I write this its load
-average is 35, about twice what it can run at once&lt;/p&gt;
-&lt;h2 id="fixing-ubuntus-ram-backed-tmpfs-with-heavy-claude-code-usage"&gt;&lt;a href="#fixing-ubuntus-ram-backed-tmpfs-with-heavy-claude-code-usage" style="margin-right: 10px"&gt;#&lt;/a&gt;Fixing Ubuntu's RAM backed tmpfs with heavy Claude Code usage&lt;/h2&gt;
-&lt;p&gt;If your terminal keeps throwing weird errors ending in 'No space left on
-device', even though your disk has plenty of room, it's probably /tmp:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;$ df -h /tmp
-Filesystem      Size  Used Avail Use% Mounted on
-tmpfs            16G   16G     0 100% /tmp&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a RAM
-disk, capped at half your RAM (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;). Claude Code keeps a scratchpad
-directory there for each session, and the tests and builds it runs often write
-there too. One of my sessions had a 3.8GB scratchpad, so it doesn't take many
-like that to fill it, and those files use memory that your sessions need. There
-are two ways to fix this&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Option (a): configure Claude Code to not use /tmp.&lt;/strong&gt; Make a directory on your
-disk, e.g. &lt;code&gt;mkdir -p ~/.cache/claude-tmp&lt;/code&gt;, and add an alias to your &lt;code&gt;~/.bashrc&lt;/code&gt;
-or &lt;code&gt;~/.zshrc&lt;/code&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;alias&lt;/a-f&gt; clawd=&lt;a-s&gt;&amp;quot;TMPDIR=~/.cache/claude-tmp claude&amp;quot;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Then run &lt;code&gt;clawd&lt;/code&gt; instead of &lt;code&gt;claude&lt;/code&gt;. This also covers the tests and builds that
-Claude runs, unless a program has /tmp hardcoded. There is a
-&lt;code&gt;CLAUDE_CODE_TMPDIR&lt;/code&gt; setting (&lt;a href="https://code.claude.com/docs/en/env-vars"&gt;docs&lt;/a&gt;) too, but when I tried it, commands that
-Claude ran still used /tmp&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Option (b): make Ubuntu keep /tmp on your disk.&lt;/strong&gt; This is what I did. It takes
-effect the next time you reboot, and you can undo it with &lt;code&gt;unmask&lt;/code&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;sudo&lt;/a-f&gt; systemctl mask tmp.mount&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Ubuntu deletes files in /tmp that haven't been used in 10 days, but it won't do
-that for the folder in option (a), so clean that one up yourself. With either
-option, a busy few days of agents can still fill your disk, so check on it with
-&lt;code&gt;du -sh /tmp/claude-*&lt;/code&gt; (or &lt;code&gt;~/.cache/claude-tmp&lt;/code&gt; for option (a))&lt;/p&gt;
-&lt;h2 id="turn-off-the-typescript-plugin-to-save-memory-in-every-session"&gt;&lt;a href="#turn-off-the-typescript-plugin-to-save-memory-in-every-session" style="margin-right: 10px"&gt;#&lt;/a&gt;Turn off the TypeScript plugin to save memory in every session&lt;/h2&gt;
-&lt;p&gt;The &lt;a href="https://code.claude.com/docs/en/plugins/code-intelligence"&gt;typescript-lsp plugin&lt;/a&gt; for Claude Code starts a separate TypeScript
-server (tsserver) for every session. I had 7 of them using 24GB between them,
-and my computer was swapping badly. In about 500 session logs, Claude had never
-once called the tool that the plugin adds. It just used grep&lt;/p&gt;
-&lt;p&gt;It isn't on by default, but Claude Code can offer to install it, so you might
-have said yes and forgotten. Run &lt;code&gt;/plugin&lt;/code&gt; to see if you have it, and this to
-turn it off:&lt;/p&gt;
+&lt;h2 id="check-if-you-need-the-typescript-plugin"&gt;&lt;a href="#check-if-you-need-the-typescript-plugin" style="margin-right: 10px"&gt;#&lt;/a&gt;Check if you need the TypeScript plugin&lt;/h2&gt;
+&lt;p&gt;I saw an infographic that said LSP saves tokens, so I've been testing the
+&lt;a href="https://code.claude.com/docs/en/plugins/code-intelligence"&gt;typescript-lsp plugin&lt;/a&gt; on and off. I don't think it worked for me. When I
+looked through my logs, Claude hadn't used it once&lt;/p&gt;
+&lt;p&gt;It also starts a separate TypeScript server for every session. Those used 24GB
+of my 32GB of memory by themselves, and then the tests, lint and command line
+typechecks ran on top of that. Oops&lt;/p&gt;
+&lt;p&gt;You can run &lt;code&gt;/plugin&lt;/code&gt; to see if you have it. If you don't need it, this turns it
+off:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;/plugin disable typescript-lsp@claude-plugins-official&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;ps&lt;/code&gt; and &lt;code&gt;top&lt;/code&gt; can hide this problem, because their RES/RSS column leaves out
-swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out&lt;/p&gt;
-&lt;h2 id="give-each-agent-a-git-worktree-so-they-dont-edit-over-each-other"&gt;&lt;a href="#give-each-agent-a-git-worktree-so-they-dont-edit-over-each-other" style="margin-right: 10px"&gt;#&lt;/a&gt;Give each agent a git worktree so they don't edit over each other&lt;/h2&gt;
-&lt;p&gt;A &lt;a href="https://git-scm.com/docs/git-worktree"&gt;worktree&lt;/a&gt; is a separate folder for a
-branch, so agents don't edit the same files at the same time. A few traps:&lt;/p&gt;
+&lt;h2 id="give-each-session-a-git-worktree"&gt;&lt;a href="#give-each-session-a-git-worktree" style="margin-right: 10px"&gt;#&lt;/a&gt;Give each session a git worktree&lt;/h2&gt;
+&lt;p&gt;I used to keep several clones of the same repo so my sessions didn't edit the
+same files. A worktree does the same thing with less hassle: it's a separate
+folder for a branch, and Claude Code can make one for you:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;claude --worktree&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;It goes in &lt;code&gt;.claude/worktrees&lt;/code&gt;, so add that to your .gitignore. When you exit,
+it helps you clean up (&lt;a href="https://code.claude.com/docs/en/worktrees"&gt;docs&lt;/a&gt;)&lt;/p&gt;
+&lt;h2 id="make-lint-typecheck-and-tests-fast"&gt;&lt;a href="#make-lint-typecheck-and-tests-fast" style="margin-right: 10px"&gt;#&lt;/a&gt;Make lint, typecheck and tests fast&lt;/h2&gt;
+&lt;p&gt;Claude runs these a lot, so making them faster helps every session&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;Don't symlink &lt;code&gt;node_modules&lt;/code&gt; from your main checkout to save space. With pnpm,
-an install in the worktree can rewrite the main one, and it breaks when the
-worktree is deleted
+&lt;li&gt;&lt;strong&gt;Typecheck:&lt;/strong&gt; &lt;a href="https://github.com/oxc-project/tsrs"&gt;tsrs&lt;/a&gt; was almost 5 times
+faster than tsgo on our code, and used less than a third of the memory
 &lt;/li&gt;
-&lt;li&gt;Tell agents not to use &lt;code&gt;git stash&lt;/code&gt;. The stash is shared between all worktrees,
-so one agent can pop another one's changes
+&lt;li&gt;&lt;strong&gt;Lint:&lt;/strong&gt; &lt;a href="https://oxc.rs/docs/guide/usage/linter"&gt;oxlint&lt;/a&gt; is a fast option&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Tests:&lt;/strong&gt; you can run only the ones affected by a change&lt;/li&gt;
+&lt;/ul&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Find our slowest tests and speed them up. Make sure that the faster tests
+still catch the same bugs&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2 id="limit-how-many-heavy-jobs-run-at-once"&gt;&lt;a href="#limit-how-many-heavy-jobs-run-at-once" style="margin-right: 10px"&gt;#&lt;/a&gt;Limit how many heavy jobs run at once&lt;/h2&gt;
+&lt;p&gt;Test runners often use all of your CPU cores by default, and typechecks can use
+a lot of memory. If several sessions run them at the same time, everything slows
+down. Letting them take turns avoids that, and is often faster overall&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Make a script that only lets 2 heavy commands run at a time on this computer,
+across all worktrees, and use it for the typecheck and tests. Add a hook that
+reminds you to use it if you run tsc directly&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2 id="run-tests-on-another-computer"&gt;&lt;a href="#run-tests-on-another-computer" style="margin-right: 10px"&gt;#&lt;/a&gt;Run tests on another computer&lt;/h2&gt;
+&lt;p&gt;If you have another computer, even an old laptop, Claude can run your tests
+there over ssh. I set this up with my other laptop, and now my main one doesn't
+have to do it all. Turn on ssh on that computer, run
+&lt;code&gt;ssh-copy-id you@othercomputer.local&lt;/code&gt; on yours, and then:&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;I can ssh to you@othercomputer.local. Make a script that copies my code there,
+including uncommitted changes, and runs the tests. Give each worktree its own
+folder, and never delete anything outside of those folders. Limit how many
+jobs run there, and reuse one ssh connection&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;I added the part about reusing one connection because we connected to our server
+so many times that it blocked us&lt;/p&gt;
+&lt;h2 id="check-ci-before-and-after-each-push"&gt;&lt;a href="#check-ci-before-and-after-each-push" style="margin-right: 10px"&gt;#&lt;/a&gt;Check CI before and after each push&lt;/h2&gt;
+&lt;p&gt;If you use pull requests and only merge when CI is green, you already have most
+of this. We often push straight to main, so we use two hooks:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Before a push:&lt;/strong&gt; run lint, format and typecheck, and check that main isn't
+already red, so new changes don't pile up on top of a broken build
 &lt;/li&gt;
-&lt;li&gt;Delete worktrees when they're done. That also lets the hook below stop their
-dev servers
+&lt;li&gt;&lt;strong&gt;After a push:&lt;/strong&gt; wait for CI to finish and tell Claude if it fails. Otherwise
+it's easy to never find out
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="stop-leftover-dev-servers-with-a-hook-to-get-memory-back"&gt;&lt;a href="#stop-leftover-dev-servers-with-a-hook-to-get-memory-back" style="margin-right: 10px"&gt;#&lt;/a&gt;Stop leftover dev servers with a hook to get memory back&lt;/h2&gt;
-&lt;p&gt;Agents start dev servers and forget about them. I had 9 Astro servers running
-from git worktrees that had already been deleted. Stopping those and the
-TypeScript servers took my swap from 34GB to 12GB&lt;/p&gt;
-&lt;p&gt;You can have a hook do this. This script stops any node process whose folder has
-been deleted, dev server or not (Linux only):&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
-&lt;a-k&gt;for&lt;/a-k&gt; &lt;a-pr&gt;proc&lt;/a-pr&gt; &lt;a-k&gt;in&lt;/a-k&gt; /proc/[0-9]*; &lt;a-k&gt;do&lt;/a-k&gt;
-  &lt;a-k&gt;if&lt;/a-k&gt; [[ &lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;readlink&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;proc&lt;/a-pr&gt;&lt;a-eb&gt;/exe)&lt;/a-eb&gt; == */node &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt; &lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;readlink&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;proc&lt;/a-pr&gt;&lt;a-eb&gt;/cwd)&lt;/a-eb&gt; == *&lt;a-s&gt;&amp;#39; (deleted)&amp;#39;&lt;/a-s&gt; ]]; &lt;a-k&gt;then&lt;/a-k&gt;
-    &lt;a-f&gt;kill&lt;/a-f&gt; &lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;proc&lt;/a-pr&gt;&lt;a-eb&gt;#/proc/}&lt;/a-eb&gt;
-  &lt;a-k&gt;fi&lt;/a-k&gt;
-&lt;a-k&gt;done&lt;/a-k&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/dev/null
-&lt;a-f&gt;exit&lt;/a-f&gt; 0&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Save it as &lt;code&gt;~/.claude/kill-orphans.sh&lt;/code&gt; and run &lt;code&gt;chmod +x&lt;/code&gt; on it. A
-&lt;a href="https://code.claude.com/docs/en/hooks"&gt;hook&lt;/a&gt; is a command that Claude Code runs
-for you at certain moments, and this one runs the script every time a session
-starts. It goes in &lt;code&gt;~/.claude/settings.json&lt;/code&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-json"&gt;{
-  &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: {
-    &lt;a-s&gt;&amp;quot;SessionStart&amp;quot;&lt;/a-s&gt;: [
-      {
-        &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: [{ &lt;a-s&gt;&amp;quot;type&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;~/.claude/kill-orphans.sh&amp;quot;&lt;/a-s&gt; }]
-      }
-    ]
-  }
-}&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;It leaves servers in folders that still exist alone&lt;/p&gt;
-&lt;h2 id="make-lint-typecheck-and-tests-fast-because-agents-run-them-constantly"&gt;&lt;a href="#make-lint-typecheck-and-tests-fast-because-agents-run-them-constantly" style="margin-right: 10px"&gt;#&lt;/a&gt;Make lint, typecheck and tests fast because agents run them constantly&lt;/h2&gt;
-&lt;p&gt;A person might run the typecheck a few times a day. Agents run it after almost
-every change, and several of them do it at the same time, so a slow one hurts a
-lot more than it used to&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Typecheck:&lt;/strong&gt; we switched from tsgo (the Go version of TypeScript) to
-&lt;a href="https://github.com/oxc-project/tsrs"&gt;tsrs&lt;/a&gt; (a Rust port). On
-&lt;a href="https://github.com/GMOD/jbrowse-components"&gt;jbrowse-components&lt;/a&gt; (about 8,600
-TypeScript files), measured on a 24-core server, it went from 8.7 seconds and
-5.7GB of memory to 1.8 seconds and 1.6GB. The memory matters as much as the
-time when a few of them run at once
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Lint:&lt;/strong&gt; we use &lt;a href="https://oxc.rs/docs/guide/usage/linter"&gt;oxlint&lt;/a&gt;, which is
-also written in Rust
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Tests:&lt;/strong&gt; we only run the test files that are affected by a change. Jest has
-&lt;code&gt;--findRelatedTests&lt;/code&gt; for this, and vitest has &lt;code&gt;vitest related&lt;/code&gt;. We also moved
-our slowest test files to run only on CI
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;You can also ask Claude to find your slowest tests and speed them up. It got
-five of ours from 6.7 seconds down to 1.9, and it broke the code on purpose to
-check that the faster tests still failed&lt;/p&gt;
-&lt;h2 id="queue-heavy-jobs-so-your-computer-doesnt-swap"&gt;&lt;a href="#queue-heavy-jobs-so-your-computer-doesnt-swap" style="margin-right: 10px"&gt;#&lt;/a&gt;Queue heavy jobs so your computer doesn't swap&lt;/h2&gt;
-&lt;p&gt;Even with a faster typecheck, a dozen agents running one at the same time is
-about 19GB of memory (12 x 1.6GB), which can make your computer swap. It is
-faster overall if they wait in line. This script runs any command, but only lets
-two of them run at a time:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
-&lt;a-c&gt;# Run a command, but only let 2 of them run at a time on this computer&lt;/a-c&gt;
-&lt;a-c&gt;# No flock (e.g. on macOS)? Just run it&lt;/a-c&gt;
-&lt;a-f&gt;command&lt;/a-f&gt; &lt;a-co&gt;-v&lt;/a-co&gt; flock &lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/dev/null || &lt;a-f&gt;exec&lt;/a-f&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-s&gt;@&amp;quot;&lt;/a-s&gt;
-&lt;a-f&gt;mkdir&lt;/a-f&gt; &lt;a-co&gt;-p&lt;/a-co&gt; /tmp/heavy-slots
-&lt;a-k&gt;while&lt;/a-k&gt; &lt;a-f&gt;true&lt;/a-f&gt;; &lt;a-k&gt;do&lt;/a-k&gt;
-  &lt;a-k&gt;for&lt;/a-k&gt; &lt;a-pr&gt;i&lt;/a-pr&gt; &lt;a-k&gt;in&lt;/a-k&gt; 1 2; &lt;a-k&gt;do&lt;/a-k&gt;
-    &lt;a-f&gt;exec&lt;/a-f&gt; &lt;a-n&gt;9&lt;/a-n&gt;&lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/tmp/heavy-slots/&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;i&lt;/a-pr&gt;
-    &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-f&gt;flock&lt;/a-f&gt; &lt;a-co&gt;-n&lt;/a-co&gt; 9; &lt;a-k&gt;then&lt;/a-k&gt;
-      &lt;a-f&gt;&amp;quot;&lt;/a-f&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-f&gt;@&amp;quot;&lt;/a-f&gt; &lt;a-n&gt;9&lt;/a-n&gt;&amp;gt;&amp;amp;-
-      &lt;a-f&gt;exit&lt;/a-f&gt; &lt;a-o&gt;$&lt;/a-o&gt;?
-    &lt;a-k&gt;fi&lt;/a-k&gt;
-  &lt;a-k&gt;done&lt;/a-k&gt;
-  &lt;a-f&gt;sleep&lt;/a-f&gt; 1
-&lt;a-k&gt;done&lt;/a-k&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Save it as &lt;code&gt;scripts/heavy&lt;/code&gt; in your repo, run &lt;code&gt;chmod +x&lt;/code&gt; on it, and put it in
-your package.json scripts, e.g. &lt;code&gt;"typecheck": "./scripts/heavy tsc --noEmit"&lt;/code&gt;.
-It uses &lt;code&gt;flock&lt;/code&gt;, which comes with Linux but not macOS. Don't have one &lt;code&gt;heavy&lt;/code&gt;
-command call another, or they can end up waiting on each other. Time spent
-waiting also counts toward Claude's command timeout&lt;/p&gt;
-&lt;p&gt;Claude will sometimes ignore your script and run &lt;code&gt;npx tsc&lt;/code&gt; directly. You can ask
-it not to in CLAUDE.md, but a hook catches it. This one (it needs &lt;code&gt;jq&lt;/code&gt;) blocks
-the command and tells Claude what to run instead. Save it as
-&lt;code&gt;~/.claude/refuse-tsc.sh&lt;/code&gt; and &lt;code&gt;chmod +x&lt;/code&gt; it:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
-&lt;a-pr&gt;cmd&lt;/a-pr&gt;=&lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;jq&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-co&gt;-r&lt;/a-co&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-s&gt;&amp;#39;.tool_input.command&amp;#39;&lt;/a-s&gt;&lt;a-eb&gt;)&lt;/a-eb&gt;
-&lt;a-pr&gt;re&lt;/a-pr&gt;=&lt;a-s&gt;&amp;#39;(^|[;&amp;amp;|] *)(timeout [^ ]+ )?(npx |pnpm (exec )?)?tsc( |$)&amp;#39;&lt;/a-s&gt;
-&lt;a-k&gt;if&lt;/a-k&gt; [[ &lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;cmd&lt;/a-pr&gt; =~ &lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;re&lt;/a-pr&gt; ]]; &lt;a-k&gt;then&lt;/a-k&gt;
-  &lt;a-f&gt;echo&lt;/a-f&gt; &lt;a-s&gt;&amp;quot;Don&amp;#39;t run tsc directly. Run: pnpm typecheck&amp;quot;&lt;/a-s&gt; &amp;gt;&amp;amp;2
-  &lt;a-f&gt;exit&lt;/a-f&gt; 2
-&lt;a-k&gt;fi&lt;/a-k&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Then add it to &lt;code&gt;~/.claude/settings.json&lt;/code&gt;. If you added the &lt;code&gt;SessionStart&lt;/code&gt; hook
-from earlier, &lt;code&gt;PreToolUse&lt;/code&gt; goes next to it inside the same &lt;code&gt;"hooks"&lt;/code&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-json"&gt;{
-  &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: {
-    &lt;a-s&gt;&amp;quot;PreToolUse&amp;quot;&lt;/a-s&gt;: [
-      {
-        &lt;a-s&gt;&amp;quot;matcher&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;Bash&amp;quot;&lt;/a-s&gt;,
-        &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: [{ &lt;a-s&gt;&amp;quot;type&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;~/.claude/refuse-tsc.sh&amp;quot;&lt;/a-s&gt; }]
-      }
-    ]
-  }
-}&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="run-tests-on-other-computers-to-take-load-off-your-own"&gt;&lt;a href="#run-tests-on-other-computers-to-take-load-off-your-own" style="margin-right: 10px"&gt;#&lt;/a&gt;Run tests on other computers to take load off your own&lt;/h2&gt;
-&lt;p&gt;If you can ssh to a computer, Claude can use it. You don't need a cloud account
-or anything fancy. An old laptop on your home network works, and plain ssh is
-enough&lt;/p&gt;
-&lt;p&gt;I have access to a 24-core server, and I also set up my other laptop, an Intel
-MacBook Pro. It ran about 2,900 of our test files in a bit over 5 minutes, and
-my main laptop didn't have to do any of it&lt;/p&gt;
-&lt;p&gt;People now criticize Claude for 'overengineering'. It's unclear to me if this is
-a good criticism, but if Claude does write more code and more tests than you
-would have, the extra computers help you run them all&lt;/p&gt;
-&lt;h3 id="set-up-ssh-on-your-home-network"&gt;&lt;a href="#set-up-ssh-on-your-home-network" style="margin-right: 10px"&gt;#&lt;/a&gt;Set up ssh on your home network&lt;/h3&gt;
-&lt;ol&gt;
-&lt;li&gt;On the other computer, turn on ssh. On Ubuntu, run
-&lt;code&gt;sudo apt install openssh-server&lt;/code&gt;. On a Mac, go to System Settings → General
-→ Sharing and turn on Remote Login. Also set it to not go to sleep
-&lt;/li&gt;
-&lt;li&gt;On your main computer, copy your ssh key over so it doesn't ask for a
-password (run &lt;code&gt;ssh-keygen&lt;/code&gt; first if you don't have a key):
-&lt;/li&gt;
-&lt;/ol&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;ssh-copy-id&lt;/a-f&gt; you@othercomputer.local&lt;/code&gt;&lt;/pre&gt;
-&lt;ol start="3"&gt;
-&lt;li&gt;Give it a short name in &lt;code&gt;~/.ssh/config&lt;/code&gt;:&lt;/li&gt;
-&lt;/ol&gt;
-&lt;pre&gt;&lt;code&gt;Host testbox
-  HostName othercomputer.local
-  User you
-  ControlMaster auto
-  ControlPath ~/.ssh/cm-%r@%h:%p
-  ControlPersist 10m&lt;/code&gt;&lt;/pre&gt;
-&lt;ol start="4"&gt;
-&lt;li&gt;Install node, pnpm, git and whatever else your tests need, then check that
-&lt;code&gt;ssh testbox 'node -v &amp;amp;&amp;amp; pnpm -v'&lt;/code&gt; works. Commands run this way can have a
-shorter PATH than when you log in
-&lt;/li&gt;
-&lt;/ol&gt;
-&lt;p&gt;The &lt;code&gt;.local&lt;/code&gt; name usually works on a home network, but you can use the IP
-address if it doesn't. The &lt;code&gt;Control&lt;/code&gt; lines make ssh reuse one connection, which
-helps because agents connect a lot&lt;/p&gt;
-&lt;p&gt;Then you can copy your code over and run the tests with one command:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-pr&gt;dir&lt;/a-pr&gt;=myrepo-&lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;basename&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;PWD&lt;/a-pr&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;)&lt;/a-eb&gt;
-&lt;a-f&gt;rsync&lt;/a-f&gt; &lt;a-co&gt;-a&lt;/a-co&gt; &lt;a-co&gt;--delete&lt;/a-co&gt; &lt;a-co&gt;--exclude&lt;/a-co&gt; .git &lt;a-co&gt;--exclude&lt;/a-co&gt; node_modules \
-  &lt;a-co&gt;--filter=&lt;/a-co&gt;&lt;a-s&gt;&amp;#39;:- .gitignore&amp;#39;&lt;/a-s&gt; ./ testbox:&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;dir&lt;/a-pr&gt;/ &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt;
-  &lt;a-f&gt;ssh&lt;/a-f&gt; testbox &lt;a-s&gt;&amp;quot;cd &lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;dir&lt;/a-pr&gt;&lt;a-s&gt; &amp;amp;&amp;amp; pnpm install &amp;amp;&amp;amp; pnpm test&amp;quot;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;ul&gt;
-&lt;li&gt;It includes uncommitted changes, and mostly skips what's in your .gitignore
-(&lt;code&gt;!&lt;/code&gt; lines don't work)
-&lt;/li&gt;
-&lt;li&gt;Each worktree gets its own folder, so agents don't overwrite each other&lt;/li&gt;
-&lt;li&gt;It deletes files there that you don't have locally, so only use those folders
-for this
-&lt;/li&gt;
-&lt;li&gt;Claude can do everything your user can do on that computer, so make it a
-separate account if there is anything you care about on there
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Put it in a script, and tell Claude about it in your CLAUDE.md, e.g. "run the
-full tests with ./test-remote.sh, not on this computer"&lt;/p&gt;
-&lt;h3 id="let-claude-pick-a-computer-that-is-free"&gt;&lt;a href="#let-claude-pick-a-computer-that-is-free" style="margin-right: 10px"&gt;#&lt;/a&gt;Let Claude pick a computer that is free&lt;/h3&gt;
-&lt;p&gt;Our script does a bit more than that. It only runs the tests affected by the
-change, and if the MacBook is asleep or busy, it uses the server instead. The
-agents just run that one command and don't have to think about which computer it
-uses. We have a hook for this too, which blocks big test runs on my laptop&lt;/p&gt;
-&lt;p&gt;Some things we ran into:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Too many ssh connections can get you banned.&lt;/strong&gt; Agents like to check on a job
-by connecting over and over, and the server blocked us for it, which stopped
-every other agent's work too. Tell them to put everything in one ssh command,
-and to never retry in a loop
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Limit how many jobs run there too.&lt;/strong&gt; Otherwise you just move the problem to
-the other computer. We allow 2 on the MacBook and 4 on the server
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;A Mac isn't Linux.&lt;/strong&gt; Two of our test files fail only on the MacBook, because
-it has a different temp folder and its disk ignores upper/lower case in
-filenames
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="check-code-around-each-push-so-agents-dont-break-main"&gt;&lt;a href="#check-code-around-each-push-so-agents-dont-break-main" style="margin-right: 10px"&gt;#&lt;/a&gt;Check code around each push so agents don't break main&lt;/h2&gt;
-&lt;p&gt;With this many agents, I can't check everything by hand, so the computer has to
-catch the basic stuff:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;A git pre-push hook&lt;/strong&gt; that runs lint, format and typecheck. I have the same
-one in about 40 repos. If something fails, the push is stopped and the agent
-sees why
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;No pushing when main is already broken.&lt;/strong&gt; Before we added this, something
-would break main and then the next 10-15 pushes would land on top of it. Now
-the hook checks CI first, and only lets the fix through
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Watching CI after a push.&lt;/strong&gt; A Claude Code hook waits for CI to finish, and
-wakes the agent up if it fails, so it can fix it
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;The pre-push hook can get slow though. Ours went from about 4 minutes to 6 and a
-half on a busy computer after we added more checks, so we later moved the
-slowest ones to CI&lt;/p&gt;
-&lt;h2 id="replace-a-maze-of-booleans-with-one-design-so-agents-stop-adding-more"&gt;&lt;a href="#replace-a-maze-of-booleans-with-one-design-so-agents-stop-adding-more" style="margin-right: 10px"&gt;#&lt;/a&gt;Replace a maze of booleans with one design so agents stop adding more&lt;/h2&gt;
-&lt;p&gt;This one is about the code and not the computer. It's easy to add one more
-boolean every time you want a new option, and agents can add them very fast.
-JBrowse had built up a maze of these, where some things were &lt;code&gt;hideXylophone&lt;/code&gt; and
-others were &lt;code&gt;showZebra&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;What got us out of it was the grammar of graphics, where you describe a plot by
-saying which field in your data sets the position, the color and so on. Now if
-an agent knows how to filter or color one kind of track, it knows how to do it
-on the others, and a new option is often another field in a filter instead of
-another boolean&lt;/p&gt;
-&lt;h2 id="keep-backups-in-case-an-agent-deletes-something"&gt;&lt;a href="#keep-backups-in-case-an-agent-deletes-something" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups in case an agent deletes something&lt;/h2&gt;
-&lt;p&gt;With this many agents running commands, I want a copy of my files somewhere they
-don't normally touch. I had Claude help me set up a Raspberry Pi 4 with a big
-external drive as storage on my home network, also just over ssh. It's too slow
-to run tests on, but my laptop now backs up to it every night with
-&lt;a href="https://restic.net"&gt;restic&lt;/a&gt;. An agent that can run that backup can probably
-delete old ones too, unless the backup server only allows adding files&lt;/p&gt;
-&lt;h2 id="where-to-start"&gt;&lt;a href="#where-to-start" style="margin-right: 10px"&gt;#&lt;/a&gt;Where to start&lt;/h2&gt;
-&lt;p&gt;The /tmp fix and a pre-push hook are the easiest, so I'd do those first. If your
-computer is still slow, look at memory before CPU, because swapping makes
-everything slow. Setting up a second computer takes the longest, but it's the
-one that lets you keep adding agents&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Add a git pre-push hook that runs lint, format and typecheck. If CI is red on
+main, only let the fix through. Then add a Claude Code hook that waits for CI
+after a push, and tells you if it fails so you can fix it&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2 id="keep-backups"&gt;&lt;a href="#keep-backups" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups&lt;/h2&gt;
+&lt;p&gt;I used to not have good backup hygiene, but I had Claude help me set up a
+Raspberry Pi with some leftover hard drives attached to it, using
+&lt;a href="https://restic.net"&gt;restic&lt;/a&gt;. Boom. Backups&lt;/p&gt;
 &lt;p&gt;See also:
 &lt;a href="/posts/2026-03-15-maxagent"&gt;Maximizing agentic coding, or, wtf is a PRD&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;&lt;em&gt;First drafted on November 20, 2026 (the /tmp part) and December 23. This is LLM
