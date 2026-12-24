@@ -24,6 +24,26 @@ li + li {
   margin-top: 10px;
 }
 
+/* Speech bubble for a prompt to paste into an agent */
+.prompt {
+  --bubble: light-dark(#e3effd, #1d3450);
+  position: relative;
+  margin: 1.5rem 0;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: var(--bubble);
+}
+
+.prompt::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 24px;
+  border: solid transparent;
+  border-width: 12px 14px 0 0;
+  border-top-color: var(--bubble);
+}
+
 .container {
   max-width: 800px;
   margin: 0 auto;

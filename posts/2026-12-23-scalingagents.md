@@ -61,8 +61,10 @@ Claude runs these a lot, so making them faster helps every session
 - **Lint:** [oxlint](https://oxc.rs/docs/guide/usage/linter) is a fast option
 - **Tests:** you can run only the ones affected by a change
 
-> Find our slowest tests and speed them up. Make sure that the faster tests
-> still catch the same bugs
+<blockquote class="prompt">
+Find our slowest tests and speed them up. Make sure that the faster tests
+still catch the same bugs
+</blockquote>
 
 ## Limit how many heavy jobs run at once
 
@@ -70,9 +72,11 @@ Test runners often use all of your CPU cores by default, and typechecks can use
 a lot of memory. If several sessions run them at the same time, everything slows
 down. Letting them take turns avoids that, and is often faster overall
 
-> Make a script that only lets 2 heavy commands run at a time on this computer,
-> across all worktrees, and use it for the typecheck and tests. Add a hook that
-> reminds you to use it if you run tsc directly
+<blockquote class="prompt">
+Make a script that only lets 2 heavy commands run at a time on this computer,
+across all worktrees, and use it for the typecheck and tests. Add a hook that
+reminds you to use it if you run tsc directly
+</blockquote>
 
 ## Run tests on another computer
 
@@ -81,10 +85,12 @@ there over ssh. I set this up with my other laptop, and now my main one doesn't
 have to do it all. Turn on ssh on that computer, run
 `ssh-copy-id you@othercomputer.local` on yours, and then:
 
-> I can ssh to you@othercomputer.local. Make a script that copies my code there,
-> including uncommitted changes, and runs the tests. Give each worktree its own
-> folder, and never delete anything outside of those folders. Limit how many
-> jobs run there, and reuse one ssh connection
+<blockquote class="prompt">
+I can ssh to you@othercomputer.local. Make a script that copies my code there,
+including uncommitted changes, and runs the tests. Give each worktree its own
+folder, and never delete anything outside of those folders. Limit how many
+jobs run there, and reuse one ssh connection
+</blockquote>
 
 I added the part about reusing one connection because we connected to our server
 so many times that it blocked us
@@ -100,10 +106,12 @@ job:
 - **After a push:** wait for CI to finish, and tell Claude if it failed.
   Otherwise it's easy to miss
 
-> Add a git pre-push hook that runs lint, format and typecheck. It should also
-> block the push if CI is failing on main, unless the push is the fix. Then add
-> a Claude Code hook that waits for CI after each push and tells you if it
-> fails, so you can fix it
+<blockquote class="prompt">
+Add a git pre-push hook that runs lint, format and typecheck. It should also
+block the push if CI is failing on main, unless the push is the fix. Then add
+a Claude Code hook that waits for CI after each push and tells you if it
+fails, so you can fix it
+</blockquote>
 
 ## Keep backups
 
