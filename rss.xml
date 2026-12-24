@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 06:56:35 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 13:55:20 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -104,10 +104,6 @@ block the push if CI is failing on main, unless the push is the fix. Then add
 a Claude Code hook that waits for CI after each push and tells you if it
 fails, so you can fix it
 &lt;/blockquote&gt;
-&lt;h2 id="keep-backups"&gt;&lt;a href="#keep-backups" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups&lt;/h2&gt;
-&lt;p&gt;I used to not have good backup hygiene, but I had Claude help me set up a
-Raspberry Pi with some leftover hard drives attached to it, using
-&lt;a href="https://restic.net"&gt;restic&lt;/a&gt;. Boom. Backups&lt;/p&gt;
 &lt;p&gt;See also:
 &lt;a href="/posts/2026-03-15-maxagent"&gt;Maximizing agentic coding, or, wtf is a PRD&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;&lt;em&gt;First drafted on November 20, 2026 (the /tmp part) and December 23. This is LLM
