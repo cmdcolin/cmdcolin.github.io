@@ -134,6 +134,6 @@ and I quickly fleshed out some more UI for the app
 ### 2026 Update
 
 In 2026, with the help of Claude Code, I extensively updated fml9000 with
-YouTube integration using GStreamer and more. The AI-assisted workflow made it
-much easier to tackle the complexities of GStreamer's Rust bindings and build
-out features that would have taken significantly longer to implement solo
+YouTube integration using GStreamer and more. Claude made GStreamer's Rust
+bindings much easier to deal with, and these features would have taken me a lot
+longer to build on my own

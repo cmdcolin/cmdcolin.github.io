@@ -240,7 +240,7 @@ error handling entirely in async `useEffect` code, since there are no lint rules
 to catch it. The user just sees a stuck "Loading..." while the error sits in the
 console.
 
-## Footnote 0 - Web perf pontificating
+## Footnote 0 - Fetching in components can cause waterfalls
 
 Fetching inside a component can lead to what web-perf folks call waterfall.
 Lifting the fetch to a parent might reduce individual requests, but it's quite a
@@ -332,7 +332,7 @@ https://codesandbox.io/s/condescending-poitras-fiwxym?file=/src/App.tsx
 It does a lot more than the simple hooks above, so it is a bigger dependency,
 but it is worth it for most use cases.
 
-## Footnote 4: Fetching is just one aspect of this blogpost
+## Footnote 4: Controlled components can have the same problem
 
 The broader point is how "sticky" `useState` can be. I also run into this
 outside of fetching, anytime I have a controlled component that needs to reset

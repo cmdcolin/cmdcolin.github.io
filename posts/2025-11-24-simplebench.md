@@ -41,7 +41,7 @@ Simply make a file like `file.bench.ts` and it will be invoked by
 
 But how do you create a `vitest bench` setup to compare two branches?
 
-### A simple bash script to help
+### Bash script to build both branches
 
 We can create a script to run the build process on two branches, defaulting to
 current branch and main branch. I used bash, and it assumes that `yarn build`

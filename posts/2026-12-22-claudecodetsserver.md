@@ -4,8 +4,8 @@ date: 2026-12-22
 ---
 
 **TL;DR:** the `typescript-lsp` plugin for Claude Code starts a separate
-tsserver for every session, and on a big TypeScript repo mine grew to 2-4GB
-each. If you run several sessions at once, turn the plugin off
+TypeScript server (tsserver) for every session, and on a big repo mine grew to
+2-4GB each. If you run several sessions at once, turn the plugin off
 
 My computer was crawling today. I have 32GB of RAM, and it was using that plus
 another 33GB of swap. The biggest user was tsserver: 7 of them, one per Claude
@@ -55,10 +55,10 @@ days as an experiment, to see if it would save tokens compared to Claude
 grepping around. In about 500 session logs (including subagents), Claude called
 the LSP tool zero times. It just kept using grep.
 
-It did get some type errors after edits. A few were real, but most were things
-like "Cannot find name 'test'", which looked like tsserver not picking up the
-right config. Having Claude run the type check when it finishes a change covers
-this, and that process exits when it's done.
+The plugin did give it some type errors after edits. A few were real, but most
+were things like "Cannot find name 'test'", which looked like tsserver not
+picking up the right config. Having Claude run the type check when it finishes a
+change covers this, and that process exits when it's done.
 
 If you run one session at a time, or have a smaller repo, the plugin may be fine
 for you.
@@ -102,9 +102,9 @@ would still get one server per session, and Claude may still just use grep.
 
 ## How to find leftover dev servers
 
-Also look for dev servers that agents left running. I had 9 Astro servers from
-git worktrees that had already been deleted. On Linux this lists processes whose
-folder is gone:
+While you're cleaning up, look for dev servers that agents left running too. I
+had 9 Astro servers from git worktrees that had already been deleted. On Linux
+this lists processes whose folder is gone:
 
 ```bash
 ls -l /proc/[0-9]*/cwd 2>/dev/null | grep '(deleted)'

@@ -7,7 +7,7 @@ A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
 lobste.rs, and what people say the hard part is
 
-## Is it getting more common?
+## The phrase took off in 2025 and 2026
 
 ![Hacker News comments using the phrase, per million posts and comments, by quarter, with the insult thread labelled](/media/codewasneverthehardpart_hn_growth.png)
 
@@ -23,7 +23,7 @@ lobste.rs, and what people say the hard part is
   - [Why does everyone say writing code was not the hard part?](https://redd.it/1xnk3av),
     a reddit question (2026)
 
-## Two different claims
+## "Typing" and "coding" versions of the phrase
 
 ![Hacker News comments per million posts and comments, by year, 'hard part' vs 'bottleneck' wording, excluding the insult thread](/media/codewasneverthehardpart_wording.png)
 
@@ -38,7 +38,7 @@ lobste.rs, and what people say the hard part is
   - "I always heard this as 'typing was never the hard part'"
     ([lobste.rs](https://lobste.rs/c/tt0kgp))
 
-## So what is the hard part?
+## What people say the hard part is
 
 ![What reddit and Hacker News commenters say the hard part is, if not the code, as a share of comments on each site](/media/codewasneverthehardpart_bar.png)
 

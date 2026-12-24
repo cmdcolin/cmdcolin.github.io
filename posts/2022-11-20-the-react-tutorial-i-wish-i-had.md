@@ -213,7 +213,7 @@ react 'easy to learn'. But there can be many roadblocks
   two are equivalent)
 
 - You can be confused by weird concepts like "controlled" components (and how
-  React hooks like useState integrate with these) — see the useState appendix
+  React hooks like useState integrate with these), see the useState appendix
   below for an intro
 
 - You can be bogged down by Typescript or PropTypes - When I was learning React,
