@@ -21,18 +21,21 @@ in_thread <- recent$story_id == insult_thread
 thread_comments <- sum(in_thread)
 recent <- recent[!in_thread, ]
 
-# Comments per month
-recent$month <- as.Date(cut(recent$date, "month"))
+# Comments per month, with months that had none filled in as zero so the smooth sees them.
+# A Poisson smooth suits small counts and can't go below zero
+months <- seq(as.Date("2020-01-01"), max(recent$date), by = "month")
+recent$month <- factor(format(recent$date, "%Y-%m-01"), levels = as.character(months))
 monthly <- as.data.frame(table(month = recent$month, wording = recent$wording))
 monthly$month <- as.Date(monthly$month)
-a <- ggplot(monthly, aes(month + 15, Freq, fill = wording)) +
-  geom_col(width = 27) +
+a <- ggplot(monthly, aes(month + 15, Freq, colour = wording)) +
+  geom_point(size = 2, alpha = 0.45, position = position_dodge(width = 14)) +
+  geom_smooth(method = "gam", formula = y ~ s(x), method.args = list(family = poisson), se = FALSE, linewidth = 1.5) +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
-  scale_y_continuous(breaks = seq(0, 100, 5), minor_breaks = NULL, expand = expansion(mult = c(0, 0.04))) +
-  scale_fill_manual(values = wording_colors, labels = wording_labels) +
-  labs(x = NULL, y = "Comments per month", fill = NULL,
+  scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0.03, 0.04))) +
+  scale_colour_manual(values = wording_colors, labels = wording_labels) +
+  labs(x = NULL, y = "Comments per month", colour = NULL,
     title = "Hacker News comments saying code was never the hard part, by month",
-    subtitle = sprintf("Leaves out %d comments from one August 2026 thread arguing about the phrase", thread_comments)) +
+    subtitle = sprintf("Dots are monthly counts, lines are smoothed. Leaves out one big August 2026 thread (%d comments)", thread_comments)) +
   theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
 
 # Comments per million by year
