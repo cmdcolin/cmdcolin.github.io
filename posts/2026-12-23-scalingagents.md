@@ -44,12 +44,16 @@ that were already deleted
 
 ## Give each agent a git worktree
 
-A [worktree](https://git-scm.com/docs/git-worktree) is a separate folder for a
-branch, so agents don't edit over each other
+A worktree is a separate folder for a branch, so agents don't edit over each
+other. Start Claude Code like this and it makes one for you:
 
-> Add to CLAUDE.md: do code work in a git worktree, and delete it when you're
-> done. Don't symlink node_modules from the main checkout, and don't use git
-> stash, because it is shared between worktrees
+```
+claude --worktree
+```
+
+It goes in `.claude/worktrees`, so add that to your .gitignore. Claude Code
+blocks edits to your main checkout while it's in there, and helps you clean up
+when you exit ([docs][3])
 
 ## Make lint, typecheck and tests fast
 
@@ -112,3 +116,4 @@ aided writing, made with Claude Code from my notes, scripts and commit messages_
 
 [1]: https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html
 [2]: https://code.claude.com/docs/en/plugins/code-intelligence
+[3]: https://code.claude.com/docs/en/worktrees
