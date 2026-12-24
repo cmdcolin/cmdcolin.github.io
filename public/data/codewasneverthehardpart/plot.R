@@ -23,7 +23,6 @@ recent <- recent[!in_thread, ]
 
 # Comments per half month (1st to 15th, 16th on), with empty ones filled in as zero so the
 # smooth sees them. The data stops on Nov 20, so the unfinished half month after Nov 15 is left out.
-# A Poisson smooth suits small counts and can't go below zero
 months <- seq(as.Date("2020-01-01"), as.Date("2026-11-01"), by = "month")
 halves <- sort(c(months, months + 15))
 halves <- halves[halves < as.Date("2026-11-16")]
@@ -33,17 +32,25 @@ counts <- as.data.frame(table(half = in_halves$half, wording = in_halves$wording
 counts$half <- as.Date(counts$half)
 both <- aggregate(Freq ~ half, counts, sum)
 both$wording <- "both"
-a <- ggplot(rbind(counts, both), aes(half + 7, Freq, colour = wording)) +
+# The smooth is a rolling average where closer half months count more (Gaussian weights).
+# Lower smooth_days for a bumpier line
+smooth_days <- 45
+smoothed <- do.call(rbind, lapply(split(rbind(counts, both), ~wording), function(d) {
+  at <- seq(min(d$half), max(d$half), by = 3)
+  freq <- sapply(at, function(t) weighted.mean(d$Freq, dnorm(as.numeric(d$half - t), sd = smooth_days)))
+  data.frame(half = at, Freq = freq, wording = d$wording[1])
+}))
+a <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
   geom_line(data = both, linewidth = 0.4, alpha = 0.6) +
   geom_point(data = counts, size = 1.8, alpha = 0.45, position = position_dodge(width = 7)) +
-  geom_smooth(method = "gam", formula = y ~ s(x), method.args = list(family = poisson), se = FALSE, linewidth = 1.5) +
+  geom_line(linewidth = 1.5) +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
   scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0.03, 0.04))) +
   scale_colour_manual(values = c(both = "grey25", wording_colors), breaks = c("both", names(wording_colors)),
     labels = c("Both combined", wording_labels)) +
   labs(x = NULL, y = "Comments per half month", colour = NULL,
     title = "Hacker News comments saying code was never the hard part, by half month",
-    subtitle = sprintf("Dots and thin line are raw counts, thick lines are smoothed. Leaves out one big August 2026 thread (%d comments)", thread_comments)) +
+    subtitle = sprintf("Dots and thin line are raw counts, thick lines are a rolling average.\nLeaves out one big August 2026 thread (%d comments)", thread_comments)) +
   theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
 
 # What people say the hard part is
