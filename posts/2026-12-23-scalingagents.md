@@ -106,9 +106,9 @@ of this. We often push straight to main, so we use two hooks:
 
 ## Keep backups
 
-It's good to have a copy of your files somewhere else, in case something gets
-deleted by accident. I back up my laptop every night to a Raspberry Pi with a
-big external drive, using [restic](https://restic.net)
+I used to not have good backup hygiene, but I had Claude help me set up a
+Raspberry Pi with some leftover hard drives attached to it, using
+[restic](https://restic.net). Boom. Backups
 
 See also:
 [Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
