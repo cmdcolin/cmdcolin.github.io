@@ -99,7 +99,7 @@ v5, that one boolean turns into four settings:
 
 It's longer, but now you can change one of those and keep the others
 
-## The same words work for more than drawing
+## The grammar covers more than drawing
 
 The same small set of words covers which records you see (`filter`), what order
 they go in (`sort`), how they are split into groups (`facet`), and what it says
@@ -117,10 +117,10 @@ Simple things can also stay short, and unpack into the full version when you
 need more. `"color": "strand"` is short for `"color": { "field": "strand" }`,
 and then you can add a scale or a legend to that
 
-## It helps agents too
+## A systematic design helps agents too
 
 Agents can add booleans very fast, so the maze can grow faster than it used to.
-Having one design helps in a few ways:
+A systematic design helps in a few ways:
 
 - **There is less to learn.** If an agent knows how to color reads by a field,
   it knows how to color genes by one
