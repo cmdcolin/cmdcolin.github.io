@@ -306,6 +306,14 @@ In v5, they are all entries in one list:
 
 A gene track takes the same kind of list, e.g. `{ "field": "score", "gte": 20 }`
 
+You can often translate the old settings into the new ones automatically.
+JBrowse v5 opens a v4 config as is, and rewrites the old names while it loads.
+It's a bit lossy, since some old settings have no equivalent and get dropped
+
+Simple things can also stay short, and unpack into the full version when you
+need more. `"color": "strand"` is short for `"color": { "field": "strand" }`,
+and then you can add a scale or a legend to that
+
 It goes beyond drawing, too. The same small set of words covers which records
 you see (`filter`), what order they go in (`sort`), how they are split into
 groups (`facet`), and what it says when you hover over one (`tooltip`). The
