@@ -25,11 +25,20 @@ the same thing doing both
 
 ## Dying
 
-In 2022 I [started making a music player](/posts/2022-09-05-rustmusicplayer/) to
-learn Rust. I wanted a table that shows the artist, track and album. I couldn't
-find example code for it, so I stumbled around, struggled for a while, and
-finally found a random link that had what I needed. Then I contributed an
-example back to the gtk4-rs repo so there would be one
+I work on genome visualization software. Anyone can create something similar to
+it now using Claude, writing raw HTML. There's no need for an overbuilt
+application, to some extent, because Claude can literally whip it up in one
+shot. And that's literally my livelihood, so it's like watching software die
+
+Of course, software has always been thrown on the garbage heap, but this is
+quite a dramatic way to see it
+
+It's the same with my side projects. In 2022 I
+[started making a music player](/posts/2022-09-05-rustmusicplayer/) to learn
+Rust. I wanted a table that shows the artist, track and album. I couldn't find
+example code for it, so I stumbled around, struggled for a while, and finally
+found a random link that had what I needed. Then I contributed an example back
+to the gtk4-rs repo so there would be one
 
 I also made [ytshuffle](https://github.com/cmdcolin/ytshuffle) by hand, which
 runs in the browser and uses the YouTube API to shuffle all the videos from a
