@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 19:41:15 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 20:03:17 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -113,88 +113,87 @@ aided writing, made with Claude Code from my notes, scripts and commit messages&
 <link>https://cmdcolin.github.io/posts/2026-12-23-mazeofbooleans</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-mazeofbooleans</guid>
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; it's easy to add one more boolean every time someone wants a new
-option, and after a few years your configuration is a maze. Before you add
-another one, check if it is really something else:&lt;/p&gt;
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; configuration tends to grow organically. Someone wants a new option,
+so a boolean gets added, and each one makes sense on its own. After a few years
+there are a lot of them, added by different people in different styles, and the
+system is awkward and inconsistent:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;One choice out of a few&lt;/li&gt;
-&lt;li&gt;A filter&lt;/li&gt;
-&lt;li&gt;A field in your data&lt;/li&gt;
-&lt;li&gt;Several settings at once&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;hideXylophone&lt;/code&gt; sits next to &lt;code&gt;showZebra&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Some booleans only matter when another one is on, and some contradict each
+other
+&lt;/li&gt;
+&lt;li&gt;Little groups of related settings have formed, each with its own conventions&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;If it really is just on or off, name the thing and give it a &lt;code&gt;show&lt;/code&gt; or an
-&lt;code&gt;enabled&lt;/code&gt;, instead of having a mix of &lt;code&gt;hideXylophone&lt;/code&gt; and &lt;code&gt;showZebra&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;My example is &lt;a href="https://jbrowse.org"&gt;JBrowse&lt;/a&gt;, a genome browser I work on. It
-draws DNA data on tracks, and each track has settings. You don't need to know
-any genomics for this. v4 is the old version with the maze, and we redesigned
-the settings for v5, which is still a release candidate&lt;/p&gt;
+&lt;p&gt;A lot of these booleans turn out to be something else: one choice out of a few,
+a filter, a field in the data, or several settings at once. The ones that really
+are just on or off are easier to follow when they all have the same style of
+name&lt;/p&gt;
 &lt;h2 id="some-booleans-are-really-one-choice"&gt;&lt;a href="#some-booleans-are-really-one-choice" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really one choice&lt;/h2&gt;
-&lt;p&gt;JBrowse v4 had &lt;code&gt;useGenomicPositions: true&lt;/code&gt;. The name doesn't tell you what you
-get when it's false, which was to draw everything in columns of equal width. In
-v5 it is &lt;code&gt;variantLayout&lt;/code&gt;, and you pick &lt;code&gt;"genomic"&lt;/code&gt; or &lt;code&gt;"columns"&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;It also had &lt;code&gt;fitToHeight: true&lt;/code&gt;, which is now &lt;code&gt;heightMode: "fit"&lt;/code&gt; or &lt;code&gt;"fixed"&lt;/code&gt;.
-Other tracks can also use &lt;code&gt;"grow"&lt;/code&gt;. With booleans, you'd need a &lt;code&gt;growToHeight&lt;/code&gt;
-too, and then you'd have to work out what happens if both are on&lt;/p&gt;
+&lt;p&gt;An app starts with &lt;code&gt;darkMode: true&lt;/code&gt;. The name doesn't tell you what you get when
+it's false. Then someone needs a high contrast theme, so there is a
+&lt;code&gt;highContrast: true&lt;/code&gt; too, and now you have to work out what happens if both are
+on&lt;/p&gt;
+&lt;p&gt;As one choice, it is &lt;code&gt;theme&lt;/code&gt;, and you pick &lt;code&gt;"light"&lt;/code&gt;, &lt;code&gt;"dark"&lt;/code&gt; or
+&lt;code&gt;"highContrast"&lt;/code&gt;&lt;/p&gt;
 &lt;p&gt;Some things that help when naming the choices:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Name the setting after what you are choosing, and not after one of the
-answers.&lt;/strong&gt; There is no room in &lt;code&gt;fitToHeight&lt;/code&gt; for &lt;code&gt;"grow"&lt;/code&gt;, but &lt;code&gt;heightMode&lt;/code&gt;
-has room
+answers.&lt;/strong&gt; There is no room in &lt;code&gt;darkMode&lt;/code&gt; for a third theme, but &lt;code&gt;theme&lt;/code&gt; has
+room
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Don't make 'off' one of the options.&lt;/strong&gt; v4 had a &lt;code&gt;subfeatureLabels&lt;/code&gt; that was
-&lt;code&gt;"none"&lt;/code&gt;, &lt;code&gt;"below"&lt;/code&gt; or &lt;code&gt;"overlay"&lt;/code&gt;. In v5 it is a &lt;code&gt;show&lt;/code&gt; and a &lt;code&gt;placement&lt;/code&gt;, so
-turning the labels off doesn't lose where you had them
+&lt;li&gt;&lt;strong&gt;Don't make 'off' one of the options.&lt;/strong&gt; If &lt;code&gt;labels&lt;/code&gt; is &lt;code&gt;"none"&lt;/code&gt;, &lt;code&gt;"below"&lt;/code&gt; or
+&lt;code&gt;"overlay"&lt;/code&gt;, then turning the labels off loses where you had them. With a
+&lt;code&gt;show&lt;/code&gt; and a &lt;code&gt;placement&lt;/code&gt;, it doesn't
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Check that nobody wants two of the options at once.&lt;/strong&gt; If they do, it is two
-settings
+&lt;li&gt;&lt;strong&gt;Keep it as two settings if people want two of the options at once.&lt;/strong&gt; Bold
+and italic are not one choice
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="some-booleans-are-really-filters"&gt;&lt;a href="#some-booleans-are-really-filters" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really filters&lt;/h2&gt;
-&lt;p&gt;These three settings from v4 were on three different ways of drawing the same
-DNA data, each with its own name and its own code:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;drawInter: false        // hide links to other chromosomes
-drawSingletons: false   // hide pieces of DNA with no partner
-minArcScore: 5          // hide arcs with a score under 5&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The last one is a number, but all three say which records you want to see. In
-v5, they are entries in one list:&lt;/p&gt;
+&lt;p&gt;These tend to get added one at a time, each with its own name and its own code:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;hideArchived: true     // hide old items
+showDrafts: false      // hide unfinished items
+minPriority: 3         // hide items with a priority under 3&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The last one is a number, but all three say which items you want to see. They
+can be entries in one list:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-json"&gt;{
   &lt;a-s&gt;&amp;quot;filter&amp;quot;&lt;/a-s&gt;: [
-    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;connection.interchrom&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
-    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;alone&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
-    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;junction.reads&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;gte&amp;quot;&lt;/a-s&gt;: &lt;a-n&gt;5&lt;/a-n&gt; }
+    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;archived&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
+    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;draft&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
+    { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;priority&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;gte&amp;quot;&lt;/a-s&gt;: &lt;a-n&gt;3&lt;/a-n&gt; }
   ]
 }&lt;/code&gt;&lt;/pre&gt;
 &lt;h2 id="some-booleans-are-really-a-field-in-your-data"&gt;&lt;a href="#some-booleans-are-really-a-field-in-your-data" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really a field in your data&lt;/h2&gt;
-&lt;p&gt;It's tempting to add a &lt;code&gt;colorByStrand&lt;/code&gt;, and then a &lt;code&gt;colorByScore&lt;/code&gt;, and so on.
-But they are all saying that the color comes from a field in the data, so you
-can just name the field:&lt;/p&gt;
+&lt;p&gt;A chart gets a &lt;code&gt;colorByStatus&lt;/code&gt;, and then a &lt;code&gt;colorByPriority&lt;/code&gt;, and so on. But
+they are all saying that the color comes from a field in the data, so you can
+just name the field:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-json"&gt;{
-  &lt;a-s&gt;&amp;quot;encoding&amp;quot;&lt;/a-s&gt;: {
-    &lt;a-s&gt;&amp;quot;color&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;strand&amp;quot;&lt;/a-s&gt; }
-  }
+  &lt;a-s&gt;&amp;quot;color&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;status&amp;quot;&lt;/a-s&gt; }
 }&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;You can also write the short version, &lt;code&gt;"color": "strand"&lt;/code&gt;, and turn it into the
+&lt;p&gt;You can also allow a short version, &lt;code&gt;"color": "status"&lt;/code&gt;, and turn it into the
 full version when you want to add a scale or a legend&lt;/p&gt;
 &lt;h2 id="some-booleans-are-really-several-settings"&gt;&lt;a href="#some-booleans-are-really-several-settings" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really several settings&lt;/h2&gt;
-&lt;p&gt;v4 had &lt;code&gt;drawCloud: true&lt;/code&gt;, which switched to a different kind of plot. In v5, you
-get about the same plot from three settings (a &lt;code&gt;rule&lt;/code&gt; is just a line):&lt;/p&gt;
+&lt;p&gt;A &lt;code&gt;compactMode: true&lt;/code&gt; might hide the sidebar, shrink the text and tighten the
+rows, all at once. Written out, it is three settings:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-json"&gt;{
-  &lt;a-s&gt;&amp;quot;pileup&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;show&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
-  &lt;a-s&gt;&amp;quot;readConnections&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;show&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;true&lt;/a-co&gt;, &lt;a-s&gt;&amp;quot;mark&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;rule&amp;quot;&lt;/a-s&gt; }
+  &lt;a-s&gt;&amp;quot;sidebar&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;show&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
+  &lt;a-s&gt;&amp;quot;text&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;size&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;small&amp;quot;&lt;/a-s&gt; },
+  &lt;a-s&gt;&amp;quot;rows&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;spacing&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;tight&amp;quot;&lt;/a-s&gt; }
 }&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;It's fine to have a shortcut for this, and our menu still has one. The problem
-is when the shortcut is all you have, and you can't change one of the parts&lt;/p&gt;
-&lt;h2 id="for-the-rest-name-the-thing-and-give-it-a-show"&gt;&lt;a href="#for-the-rest-name-the-thing-and-give-it-a-show" style="margin-right: 10px"&gt;#&lt;/a&gt;For the rest, name the thing and give it a &lt;code&gt;show&lt;/code&gt;&lt;/h2&gt;
+&lt;p&gt;It's fine to have a shortcut for this. The problem is when the shortcut is all
+you have, and you can't change one of the parts&lt;/p&gt;
+&lt;h2 id="for-plain-onoff-settings-name-the-thing-and-give-it-a-show"&gt;&lt;a href="#for-plain-onoff-settings-name-the-thing-and-give-it-a-show" style="margin-right: 10px"&gt;#&lt;/a&gt;For plain on/off settings, name the thing and give it a &lt;code&gt;show&lt;/code&gt;&lt;/h2&gt;
 &lt;p&gt;Some things really are just on or off, and a boolean is fine for those. Then the
-problem is just the names. In v4, one view had a &lt;code&gt;hideHeader&lt;/code&gt;, and another view
-had a &lt;code&gt;showHeader&lt;/code&gt;. You have to remember which is which, and &lt;code&gt;hideHeader: false&lt;/code&gt;
-is a double negative&lt;/p&gt;
-&lt;p&gt;In v5, the things we draw have names, and you turn them on and off with &lt;code&gt;show&lt;/code&gt;:&lt;/p&gt;
+problem is just the names. When one screen has a &lt;code&gt;hideHeader&lt;/code&gt; and another has a
+&lt;code&gt;showHeader&lt;/code&gt;, you have to remember which is which, and &lt;code&gt;hideHeader: false&lt;/code&gt; is a
+double negative&lt;/p&gt;
+&lt;p&gt;If the things on the screen have names, you can turn them all on and off the
+same way:&lt;/p&gt;
 &lt;table&gt;
 &lt;thead&gt;
 &lt;tr&gt;
-&lt;th&gt;v4&lt;/th&gt;
-&lt;th&gt;v5&lt;/th&gt;
+&lt;th&gt;Before&lt;/th&gt;
+&lt;th&gt;After&lt;/th&gt;
 &lt;/tr&gt;
 &lt;/thead&gt;
 &lt;tbody&gt;
@@ -203,33 +202,31 @@ is a double negative&lt;/p&gt;
 &lt;td&gt;&lt;code&gt;header.show: false&lt;/code&gt;&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;code&gt;showSoftClipping: true&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;&lt;code&gt;pileup.softclips.show: true&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;showGridLines: true&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;gridLines.show: true&lt;/code&gt;&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;code&gt;drawCigar: false&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;&lt;code&gt;indels.show: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;drawLegend: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;legend.show: false&lt;/code&gt;&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;code&gt;displayDirectionalChevrons: false&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;&lt;code&gt;chevrons.show: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;displayTooltips: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;tooltips.show: false&lt;/code&gt;&lt;/td&gt;
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;This also gives you a place to put the next option. The header can have an
-&lt;code&gt;overview&lt;/code&gt; inside of it with its own &lt;code&gt;show&lt;/code&gt;, where v4 had a second boolean named
-&lt;code&gt;hideHeaderOverview&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;This also gives you a place to put the next option. The header can have a
+&lt;code&gt;search&lt;/code&gt; inside of it with its own &lt;code&gt;show&lt;/code&gt;, instead of a second boolean named
+&lt;code&gt;hideHeaderSearch&lt;/code&gt;&lt;/p&gt;
 &lt;p&gt;Outside of drawing, &lt;code&gt;enabled&lt;/code&gt; works the same way. If a program has a &lt;code&gt;noCache&lt;/code&gt;
 and an &lt;code&gt;enableRetry&lt;/code&gt;, those could be &lt;code&gt;cache.enabled&lt;/code&gt; and &lt;code&gt;retry.enabled&lt;/code&gt;&lt;/p&gt;
 &lt;h2 id="look-for-a-language-that-already-exists"&gt;&lt;a href="#look-for-a-language-that-already-exists" style="margin-right: 10px"&gt;#&lt;/a&gt;Look for a language that already exists&lt;/h2&gt;
 &lt;p&gt;Someone may have already worked out the words for your kind of problem. For
 plots, that is the grammar of graphics, where you say which field in your data
-sets the position, the color and so on. We mostly use the words from
-&lt;a href="https://vega.github.io/vega-lite/"&gt;Vega-Lite&lt;/a&gt;, and also took inspiration from
-&lt;a href="https://genomespy.app"&gt;GenomeSpy&lt;/a&gt;, &lt;a href="https://gosling-lang.org"&gt;Gosling&lt;/a&gt; and
-&lt;a href="https://ggplot2.tidyverse.org"&gt;ggplot2&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;You can borrow the words without building the whole engine. Each kind of track
-in JBrowse still has its own drawing code&lt;/p&gt;
+sets the position, the color and so on.
+&lt;a href="https://vega.github.io/vega-lite/"&gt;Vega-Lite&lt;/a&gt; and
+&lt;a href="https://ggplot2.tidyverse.org"&gt;ggplot2&lt;/a&gt; both work this way&lt;/p&gt;
+&lt;p&gt;You can borrow the words without building the whole engine&lt;/p&gt;
 &lt;p&gt;If your options are mostly about which records you get, look at how query
 languages do filters. If they are mostly timeouts and file paths, there might
 not be a language for that, and then it's just the naming that will help you&lt;/p&gt;
@@ -243,14 +240,15 @@ guess, type and search for. VS Code has something in between, with keys like
 &lt;code&gt;editor.minimap.enabled&lt;/code&gt;, which are flat but still say what they belong to
 &lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Lists and nested objects are harder to override.&lt;/strong&gt; You need rules for how
-they combine with the defaults. When we first did the filter list, writing
-your own filter threw away all of the default ones without telling you. Now it
-only replaces the defaults for the fields you wrote
+they combine with the defaults. For example, if someone writes their own
+filter, it could replace all of the default ones, or only the ones for the
+same field
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;It's a lot of work, and other people have to change too.&lt;/strong&gt; It took us more
-than a month. JBrowse v5 rewrites the old names when it opens a v4 config, but
-a few old settings had no equivalent, and we can't rewrite other people's
-plugins
+&lt;li&gt;&lt;strong&gt;It's a lot of work, and other people have to change too.&lt;/strong&gt; We did this for
+&lt;a href="https://jbrowse.org"&gt;JBrowse&lt;/a&gt;, a genome browser I work on, and it took more
+than a month. The new version rewrites the old names when it opens an old
+config, but a few old settings had no equivalent, and we can't rewrite other
+people's plugins
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;I still think it's better. You can express a lot more with it, and the
