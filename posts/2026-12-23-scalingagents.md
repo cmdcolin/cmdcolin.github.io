@@ -90,15 +90,19 @@ there over ssh. Turn on ssh on that computer, run
 Reusing the connection matters because some servers will block you if you
 connect too many times
 
-## Check code before each push
+## Check CI before and after each push
 
-It's hard to review everything by hand, so it helps to have the basic checks run
-automatically. Checking CI first also keeps new changes from piling up on top of
-a broken main
+If you use pull requests and only merge when CI is green, you already have most
+of this. We often push straight to main, so we use two hooks:
 
-> Add a git pre-push hook that runs lint, format and typecheck. If CI is broken
-> on main, only let the fix through. Then add a Claude Code hook that waits for
-> CI after a push, and tells you if it fails so you can fix it
+- **Before a push:** run lint, format and typecheck, and check that main isn't
+  already red, so new changes don't pile up on top of a broken build
+- **After a push:** wait for CI to finish and tell Claude if it fails. Otherwise
+  it's easy to never find out
+
+> Add a git pre-push hook that runs lint, format and typecheck. If CI is red on
+> main, only let the fix through. Then add a Claude Code hook that waits for CI
+> after a push, and tells you if it fails so you can fix it
 
 ## Keep backups
 
