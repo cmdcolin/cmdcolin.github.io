@@ -10,9 +10,10 @@ paste the prompt into Claude and it will do it for you
 
 ## Keep /tmp from filling up on Ubuntu
 
-Recent Ubuntu keeps /tmp in memory instead of on your disk ([source][1]). Claude
-Code and your tests save files there, so it can fill up and give you 'No space
-left on device' errors. There are two ways to avoid this:
+I kept getting 'No space left on device' errors even though my disk had plenty
+of room. It turns out that recent Ubuntu keeps /tmp in memory instead of on your
+disk ([source][1]), and Claude Code and my tests were filling it up. There are
+two ways to avoid this:
 
 - **Have Ubuntu keep /tmp on your disk.** This is what I did. Run
   `sudo systemctl mask tmp.mount` and reboot
@@ -23,9 +24,10 @@ left on device' errors. There are two ways to avoid this:
 
 ## Check if you need the TypeScript plugin
 
-The [typescript-lsp plugin][2] starts a separate TypeScript server for every
-session, which can add up to a lot of memory. Mine were using 24GB of my 32GB,
-and when I looked through my logs, Claude hadn't used the plugin at all
+I turned on the [typescript-lsp plugin][2] as an experiment, to see if it would
+save tokens. It starts a separate TypeScript server for every session, and a few
+days later they were using 24GB of my 32GB of memory. Then I looked through my
+logs, and Claude hadn't used it once. Oops
 
 You can run `/plugin` to see if you have it. If you don't need it, this turns it
 off:
@@ -36,16 +38,17 @@ off:
 
 ## Clean up old dev servers automatically
 
-Dev servers that Claude starts can keep running after you are done with them.
-This cleans up the ones whose folder is already gone:
+I found 9 dev servers still running on my computer, for folders that I had
+already deleted. A hook can clean those up for you:
 
 > Add a SessionStart hook that stops any node process whose working directory
 > has been deleted. Show me what it would stop before you turn it on
 
 ## Give each session a git worktree
 
-A worktree is a separate folder for a branch, so your sessions don't edit the
-same files. Claude Code can make one for you:
+I used to keep several clones of the same repo so my sessions didn't edit the
+same files. A worktree does the same thing with less hassle: it's a separate
+folder for a branch, and Claude Code can make one for you:
 
 ```
 claude --worktree
@@ -79,7 +82,8 @@ down. Letting them take turns avoids that, and is often faster overall
 ## Run tests on another computer
 
 If you have another computer, even an old laptop, Claude can run your tests
-there over ssh. Turn on ssh on that computer, run
+there over ssh. I set this up with my other laptop, and now my main one doesn't
+have to do it all. Turn on ssh on that computer, run
 `ssh-copy-id you@othercomputer.local` on yours, and then:
 
 > I can ssh to you@othercomputer.local. Make a script that copies my code there,
@@ -87,8 +91,8 @@ there over ssh. Turn on ssh on that computer, run
 > folder, and never delete anything outside of those folders. Limit how many
 > jobs run there, and reuse one ssh connection
 
-Reusing the connection matters because some servers will block you if you
-connect too many times
+I added the part about reusing one connection because we connected to our server
+so many times that it blocked us
 
 ## Check CI before and after each push
 
@@ -98,7 +102,7 @@ of this. We often push straight to main, so we use two hooks:
 - **Before a push:** run lint, format and typecheck, and check that main isn't
   already red, so new changes don't pile up on top of a broken build
 - **After a push:** wait for CI to finish and tell Claude if it fails. Otherwise
-  it's easy to never find out
+  it's easy to never find out, which happened to us
 
 > Add a git pre-push hook that runs lint, format and typecheck. If CI is red on
 > main, only let the fix through. Then add a Claude Code hook that waits for CI
