@@ -53,23 +53,25 @@ smoothed <- do.call(rbind, lapply(split(counts, ~wording), function(d) {
 moon <- counts[counts$half == as.Date("2026-08-01") & counts$wording != "bottleneck", ]
 moon$total <- moon$Freq + ifelse(moon$wording == "both", thread_comments, sum(thread_wording == "hard part"))
 moon$top <- 18
+moon$label <- ifelse(moon$wording == "both",
+  paste0(moon$total, " with the thread\n\"Code was never the hard part\"\nis an insult to all programmers"),
+  paste(moon$total, "with that thread"))
 
 trend <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
   geom_line(data = counts, linewidth = 0.4, alpha = 0.6) +
   geom_line(linewidth = 1.5) +
   geom_segment(data = moon, aes(xend = half + 7, yend = top), linetype = "22", linewidth = 0.6) +
   geom_point(data = moon, aes(y = top), shape = 24, size = 3.5, fill = "white", stroke = 1.2) +
-  geom_text(data = moon, aes(y = top, label = paste(total, "with the\nbig thread")), hjust = 1, nudge_x = -90,
-    vjust = 0.8, size = 4.2, lineheight = 0.95, show.legend = FALSE) +
+  geom_text(data = moon, aes(y = top, label = label), hjust = 1, nudge_x = -90, nudge_y = 0.45,
+    vjust = 1, size = 4.2, lineheight = 0.95, show.legend = FALSE) +
   facet_wrap(~wording, nrow = 1, labeller = as_labeller(wording_labels)) +
   scale_x_date(breaks = as.Date(c("2020-01-01", "2022-01-01", "2024-01-01", "2026-01-01")), date_labels = "%Y",
     date_minor_breaks = "1 year", expand = expansion(mult = 0.04)) +
   scale_y_continuous(breaks = seq(0, 100, 5), minor_breaks = NULL) +
   scale_colour_manual(values = wording_colors, guide = "none") +
   labs(x = NULL, y = "Comments per half month",
-    title = "Hacker News comments saying code was never the hard part, by half month",
-    subtitle = sprintf("Thin lines are raw counts, thick lines are a rolling average.\nThe lines leave out one big August 2026 thread (%d comments), marked with a triangle", thread_comments),
-    caption = "Through Nov 15, 2026")
+    title = "\"Code was never the hard part\" on Hacker News",
+    caption = "Thin line: raw count. Thick line: rolling average. Both leave out the marked thread. Through Nov 15, 2026")
 ggsave(file.path(out, "codewasneverthehardpart-trend.png"), trend, width = 11, height = 5, dpi = 150)
 
 # What people say the hard part is
