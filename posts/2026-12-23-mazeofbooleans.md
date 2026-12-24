@@ -5,8 +5,7 @@ date: 2026-12-23
 
 **TL;DR:** configuration tends to grow organically. Someone wants a new option,
 so a boolean gets added, and each one makes sense on its own. After a few years
-there are a lot of them, added by different people in different styles, and the
-system is awkward and inconsistent:
+the system is awkward and inconsistent:
 
 - `hideXylophone` sits next to `showZebra`
 - Some booleans only matter when another one is on, and some contradict each
@@ -14,10 +13,9 @@ system is awkward and inconsistent:
 - Little groups of settings have formed, each with its own conventions, like
   `enableRetry` in one place and `noCache` in another
 
-A lot of these booleans turn out to be something else: one choice out of a few,
-a filter, a field in the data, or several settings at once. The ones that really
-are just on or off are easier to follow when they all have the same style of
-name
+Many of these booleans are really something else: one choice out of a few, a
+filter, a field in the data, or several settings at once. The rest are easier to
+follow when they are all named the same way
 
 ## Some booleans are really one choice
 
@@ -152,7 +150,7 @@ not be a language for that, and then it's just the naming that will help you
   config, but a few old settings had no equivalent, and we can't rewrite other
   people's plugins
 
-I still think it's better. You can express a lot more with it, and the
+I still think a redesign is better. You can express a lot more, and the
 configuration is one cohesive design instead of whatever has grown there over
 the years
 
