@@ -48,6 +48,10 @@ That was a normal way to spend your time. The struggling was how you got the
 software, and it's also how you learned to make it. I invested years of my life
 into React that way. A lot of that is a prompt away now
 
+LLMs also absolutely destroyed the commons of question and answer forums. The
+random link I found, and the example I contributed back, were part of how people
+used to help each other with this stuff
+
 Later I used Claude to enhance the two and combine them. Now
 [the music player](https://github.com/cmdcolin/fml9000) has YouTube in it, and
 it works in the browser, so you can browse your local music and YouTube together
@@ -78,7 +82,9 @@ first two were:
 - You should be hating agentic coding
 - You should be enjoying agentic coding
 
-I was joking, but that's the devils and the angels
+I was joking, but that's the duality of it. It's very empowering for anyone to
+be able to make something like this, but it also rips away the expertise you
+developed from working on something for a long time
 
 The twist in the movie is that Jacob has been dying the entire time. All the
 demons he sees are from him fighting it. In the end he stops fighting, and his
