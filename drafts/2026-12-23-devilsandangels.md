@@ -35,10 +35,17 @@ That was a normal way to spend your time. The struggling was how you got the
 software, and it's also how you became a person who knew how to make it. I
 invested years of my life into React that way
 
-<!-- TODO colin: how does it feel to look back at that now? which of your projects would be a prompt today, and which wouldn't? -->
-
 When something like that is a prompt away, that's the part that burns. The
 memories and the attachments
+
+Unfortunately the music player is now unused, because I just listen to music on
+YouTube. I don't think it ever really recapitulated what I wanted it to be. But
+then again, I don't know if it could have, because I was already quite used to
+the YouTube experience, which is unfortunate. I just don't download MP3s like I
+used to
+
+I could probably prompt my way to a better music player now, but that wouldn't
+make me a person who downloads MP3s again
 
 ## Being saved
 
