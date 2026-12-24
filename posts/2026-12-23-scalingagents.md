@@ -19,7 +19,7 @@ These are the things that have helped, using
 [jbrowse-components](https://github.com/GMOD/jbrowse-components) (about 8,600
 TypeScript files) as the main example
 
-## Move temp files off /tmp so your sessions don't fill it up
+## Move temp files off /tmp and clean them up so sessions don't fill it
 
 If your terminal keeps throwing weird errors ending in 'No space left on
 device', even though your disk has plenty of room, it's probably /tmp:
@@ -56,6 +56,32 @@ effect the next time you reboot, and you can undo it with `unmask`:
 sudo systemctl mask tmp.mount
 ```
 
+Either way, old scratchpads pile up. A
+[hook](https://code.claude.com/docs/en/hooks) is a command that Claude Code runs
+for you at certain moments, and this one deletes scratchpad files that haven't
+changed in 2 days, every time a session starts. It goes in
+`~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "find /tmp/claude-$(id -u) -type f -ctime +2 -delete",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+If you went with option (a), point it at `~/.cache/claude-tmp` instead
+
 ## Turn off the TypeScript plugin to save memory in every session
 
 The [typescript-lsp plugin][3] for Claude Code starts a separate TypeScript
@@ -74,17 +100,34 @@ turn it off:
 `ps` and `top` can hide this problem, because their RES/RSS column leaves out
 swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out
 
-## Kill leftover dev servers to get memory back
+## Stop leftover dev servers with a hook to get memory back
 
 Agents start dev servers and forget about them. I had 9 Astro servers running
-from git worktrees that had already been deleted. On Linux, this lists processes
-whose folder is gone:
+from git worktrees that had already been deleted. Stopping those and the
+TypeScript servers took my swap from 34GB to 12GB
+
+You can have a hook do this. This script stops any node process whose folder has
+been deleted (Linux only):
 
 ```bash
-ls -l /proc/[0-9]*/cwd 2>/dev/null | grep '(deleted)'
+#!/bin/bash
+for proc in /proc/[0-9]*; do
+  if [[ $(readlink $proc/exe) == */node && $(readlink $proc/cwd) == *' (deleted)' ]]; then
+    kill ${proc#/proc/}
+  fi
+done 2>/dev/null
+exit 0
 ```
 
-Stopping those and the TypeScript servers took my swap from 34GB to 12GB
+Save it as `~/.claude/kill-orphans.sh`, run `chmod +x` on it, and add it next to
+the command in the `SessionStart` hook above:
+
+```json
+{ "type": "command", "command": "~/.claude/kill-orphans.sh" }
+```
+
+It leaves servers in folders that still exist alone, so delete your worktrees
+when you're done with them
 
 ## Make lint, typecheck and tests fast because agents run them constantly
 
@@ -134,9 +177,8 @@ scripts, e.g. `"typecheck": "heavy tsc --noEmit"`. It uses `flock`, which comes
 with Linux but not macOS
 
 Claude will sometimes ignore your script and run `npx tsc` directly. You can ask
-it not to in CLAUDE.md, but a [hook](https://code.claude.com/docs/en/hooks)
-actually stops it. This one blocks the command and tells Claude what to run
-instead:
+it not to in CLAUDE.md, but a hook actually stops it. This one blocks the
+command and tells Claude what to run instead:
 
 ```bash
 #!/bin/bash
