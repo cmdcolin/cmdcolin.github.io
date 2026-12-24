@@ -3,10 +3,10 @@ title: Notes on scaling up agentic coding
 date: 2026-12-23
 ---
 
-**TL;DR:** running a few Claude Codes at once is really useful, but it can use
-up your computer's memory, and it gets harder to check all the code. Here are
-some things you can set up ahead of time to help with that. For most of them,
-you can paste the prompt into Claude and it will do it for you
+**TL;DR:** running a few Claude Codes at once is really useful, but it can slow
+your computer down, and it gets harder to check all the code. Here are some
+things you can set up ahead of time to help with that. For most of them, you can
+paste the prompt into Claude and it will do it for you
 
 ## Keep /tmp from filling up on Ubuntu
 
@@ -68,9 +68,9 @@ Claude runs these a lot, so making them faster helps every session
 
 ## Limit how many heavy jobs run at once
 
-If several sessions run a typecheck or tests at the same time, your computer can
-run out of memory. Letting them take turns avoids that, and is often faster
-overall
+Test runners often use all of your CPU cores by default, and typechecks can use
+a lot of memory. If several sessions run them at the same time, everything slows
+down. Letting them take turns avoids that, and is often faster overall
 
 > Make a script that only lets 2 heavy commands run at a time on this computer,
 > across all worktrees, and use it for the typecheck and tests. Add a hook that
