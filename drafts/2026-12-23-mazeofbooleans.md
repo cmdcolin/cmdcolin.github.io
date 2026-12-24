@@ -3,11 +3,12 @@ title: Escape the maze of booleans
 date: 2026-12-23
 ---
 
-**TL;DR:** before you add another boolean, check if it is really something else,
-and if someone has already worked out a language for that kind of problem. This
-goes for any kind of program. A lot of booleans are really:
+**TL;DR:** this is about designing the configuration for a program. Before you
+add another boolean to it, check if it is really something else, and if someone
+has already worked out a language for that kind of problem. A lot of booleans
+are really:
 
-- One choice, like a `variant`
+- One choice out of a few
 - A filter
 - A field in your data
 - Several settings at once
@@ -26,25 +27,19 @@ of them. Each kind of data is drawn on its own track
 
 ## Some booleans are really one choice
 
-You might have seen this one in a web app:
+JBrowse v4 had `useGenomicPositions: true` on one kind of track. The name
+doesn't tell you what you get when it's false, which was to draw everything in
+columns of equal width. In v5 it is `variantLayout`, and you pick `"genomic"` or
+`"columns"`
 
-```jsx
-<Button primary />
-<Button danger />
-<Button primary danger />
-```
-
-It's not clear what the last one should look like, and every new boolean doubles
-the number of combinations. It's easier as one option, e.g.
-`<Button variant="danger" />`
-
-The same thing happens inside the code, where `isLoading`, `isError` and
-`isSuccess` are really one `status`
+It also had `fitToHeight: true`, which is now `heightMode: "fit"` or `"fixed"`.
+Other tracks have a third one, `"grow"`. With booleans, that would have been
+another boolean, and then you'd have to work out what happens if both are on
 
 ## Some booleans are really filters
 
-These are three settings from JBrowse v4. They were on three different ways of
-drawing the same reads, each with its own name and its own code:
+These are three settings from v4. They were on three different ways of drawing
+the same reads, each with its own name and its own code:
 
 ```
 drawInter: false        // read arcs: hide links to other chromosomes
@@ -65,10 +60,6 @@ They all say which records you want to see. In v5, they are entries in one list:
 ```
 
 A gene track takes the same kind of list, e.g. `{ "field": "score", "gte": 20 }`
-
-An API can end up in the same place, with
-`?includeArchived=true&hideDrafts=true` when what you want is a filter on
-`status`
 
 ## Some booleans are really a field in your data
 
@@ -173,10 +164,8 @@ position, the color and so on. ggplot2 and Vega-Lite had already worked that
 out, and we mostly use Vega-Lite's words. I wrote about how that came about in
 [my post on steering Claude](/posts/2026-12-21-steering)
 
-Other kinds of problems have languages too. If your booleans are about which
-records you get, like `includeArchived` and `hideDrafts`, look at how query
-languages do filters. If they are about what state something is in, look at
-state machines
+It doesn't have to be about graphics. For example, if a lot of your options are
+about which records you get, look at how query languages do filters
 
 If there isn't one for your problem, you can still fix the names, but you'd have
 to invent the rest yourself, and that is a lot harder
