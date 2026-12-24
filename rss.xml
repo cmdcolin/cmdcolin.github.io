@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 05:36:02 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 06:25:23 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -404,137 +404,6 @@ things, so the order of the bars means more than the gaps between sites
 &lt;/ul&gt;
 &lt;p&gt;&lt;em&gt;First drafted on November 20, 2026. I started this by hand a little, but it is
 mostly written by Claude, which also collected the comments and made the charts&lt;/em&gt;&lt;/p&gt;</description>
-</item><item>
-<title>Beware local minima</title>
-<link>https://cmdcolin.github.io/posts/2026-12-22-minima</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-22-minima</guid>
-<pubDate>Tue, 22 Dec 2026 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if the AI's first output is built on the wrong idea, more prompting
-just gets you a slightly better version of the wrong thing. Tell it the goal
-instead of the details, and if the first output is wrong, keep the goal, delete
-the output and start over&lt;/p&gt;
-&lt;p&gt;Earlier this year the Software Should Work conference
-(&lt;a href="https://softwareshould.work/"&gt;https://softwareshould.work/&lt;/a&gt;) took place in Columbia MO and they subsequently
-posted a number of great talks to their youtube.&lt;/p&gt;
-&lt;p&gt;There was one talk called 'System Daydreams and Logarithmic Colored Glasses'
-&lt;a href="https://www.youtube.com/watch?v=Q4y0xNFoW00&amp;amp;t=468s"&gt;https://www.youtube.com/watch?v=Q4y0xNFoW00&amp;amp;t=468s&lt;/a&gt; which suggests that engineers
-aren't very good at seeing exponentials emerging in their work. It's a fun talk
-but I am going to flip the script and point out another bias that can be fatal&lt;/p&gt;
-&lt;p&gt;Engineers should be really careful not to settle for what I'll call "local
-minima". That is a spot where every small change makes things worse, so it looks
-like the best you can do, but there is something much better somewhere else and
-you can't get to it by small changes.&lt;/p&gt;
-&lt;p&gt;And by this I mean, for example, the AI outputs some stuff, it kind of works.
-And you are sort of ok with this solution but you keep prompting it and
-prompting it to try to shape the results. This is a dangerous pattern, because
-every one of those prompts is a small change to that first solution, and you may
-have a hard time getting out of it (that is, if you can even tell you are in
-one)&lt;/p&gt;
-&lt;p&gt;Here are a couple tales about trying to get the best results from your vibe
-coding. Maybe it is just storytelling or not a very generalizable lesson but I
-wanted to share&lt;/p&gt;
-&lt;h2 id="my-webgpu-video-synthesizer"&gt;&lt;a href="#my-webgpu-video-synthesizer" style="margin-right: 10px"&gt;#&lt;/a&gt;My WebGPU video synthesizer&lt;/h2&gt;
-&lt;p&gt;In the past, I used to make analog video glitch art by alligator clipping
-composite video cables together, and seeing what would pop up on a CRT screen.
-It was often absolutely insane. I loved it. Unfortunately, after having to move
-like 5 times over the years I just don't have the equipment anymore.&lt;/p&gt;
-&lt;p&gt;It could be seen as a massive and disappointing cheapening of analog video but I
-asked Claude one day: Can you use WebGPU to make a realistic analog video mixing
-system? I want to emulate effects like dirty video mixing.&lt;/p&gt;
-&lt;p&gt;I used Claude Fable and it absolutely nailed the project from the very first
-prompt in a blank directory. Everything subsequent to that was fine tuning and
-fun adjustments to what it laid down.&lt;/p&gt;
-&lt;p&gt;Fable used WebGPU compute shaders to realistically compute the composite video
-waveform signal, and this creates extremely realistic analog glitch effects. The
-visual effects are effectively the same that you get from an analog system.&lt;/p&gt;
-&lt;p&gt;I have seen other people's projects making (clearly vibecoded) video synths that
-try to simulate some analog effects and you can see that they are "glitch
-overlays" that paint rainbows and vhs style glitches on top of the footage&lt;/p&gt;
-&lt;p&gt;The system that I created, or that Claude created, is the real deal.&lt;/p&gt;
-&lt;p&gt;It is worth saying that before this, I had tried to get Opus to do a similar
-project. At that time it tried using
-&lt;a href="https://github.com/zhuker/ntsc/blob/master/ntsc.py"&gt;https://github.com/zhuker/ntsc/blob/master/ntsc.py&lt;/a&gt; and I settled for just
-creating still images then every subsequent prompt I made just resulted in it
-painting "analog effects on top of the photo". This completely failed to make
-the analog style glitches that I wanted.&lt;/p&gt;
-&lt;p&gt;It was only by establishing the proper basis of simulating the composite video
-waveform that we were able to proceed with the proper solution. Potentially if I
-had prompted Opus a little better I could have gotten a better result, but it is
-just a tale that laying down the proper solution from the start is vital.&lt;/p&gt;
-&lt;h2 id="trying-to-write-a-paper-using-claude"&gt;&lt;a href="#trying-to-write-a-paper-using-claude" style="margin-right: 10px"&gt;#&lt;/a&gt;Trying to write a paper using Claude&lt;/h2&gt;
-&lt;p&gt;This is an example of a very bad experience. For better or worse, I started
-trying to write an entire paper using Claude. I wanted to just bounce some ideas
-off of it, and try to get the 'shape' of the paper. I didn't even intend to turn
-it in as is. But what followed was a real lesson in local minima I think. It
-very quickly was able to spit out an entire essay, that relatively completely
-satisfied the shape of the paper I wanted written, but the tone was so bad, and
-so robotic, that no amount of prompting could fix it.&lt;/p&gt;
-&lt;p&gt;I tried to fix it by hand writing a couple pages, and I would give these
-hand-written parts to claude, then say "this is a sample of my writing, try to
-use this style of writing", but it would not work to patch up the text.
-Everything was extremely staccato and 'telegraphic' short sentences that made no
-sense when taken in isolation. Claude seemed to have also gotten very fixated on
-a specific word count that I suggested early on, but was probably stored in a
-Claude 'memory' file rather than explicitly written anywhere. In any case, it
-was just generating pages upon pages of stuff where the paragraphs would be
-impossible to understand without reading the previous one (essays are often best
-when you can just skim them and jump to a particular section or paragraph
-without reading the entire previous one).&lt;/p&gt;
-&lt;p&gt;Maybe I wasn't using the right prompts to spruce it up.&lt;/p&gt;
-&lt;p&gt;But the fact of the matter is that I felt I had fallen into a very bad local
-minimum. And there was no getting out of it.&lt;/p&gt;
-&lt;p&gt;So I proceeded to hand-write the paper, like I should have done in the first
-place, but I couldn't even refer to the AI generated paper as a guide, because
-it was so unreadable it poisoned my own brain against it&lt;/p&gt;
-&lt;h2 id="the-first-output-decides-what-comes-after-it"&gt;&lt;a href="#the-first-output-decides-what-comes-after-it" style="margin-right: 10px"&gt;#&lt;/a&gt;The first output decides what comes after it&lt;/h2&gt;
-&lt;p&gt;The synth started from the right foundation (simulate the actual composite video
-waveform), so every later prompt was a refinement of something real. The paper
-started from the wrong one (a finished-looking essay in the wrong voice), so
-every later prompt was an attempt to patch something that was never going to be
-right&lt;/p&gt;
-&lt;p&gt;The Opus attempt at the synth went the same way as the paper. Painting effects
-on top of a photo looked fine at first, and each prompt after that just made a
-slightly better version of the wrong thing&lt;/p&gt;
-&lt;h2 id="tell-it-the-goal-instead-of-the-details"&gt;&lt;a href="#tell-it-the-goal-instead-of-the-details" style="margin-right: 10px"&gt;#&lt;/a&gt;Tell it the goal instead of the details&lt;/h2&gt;
-&lt;p&gt;Look at what I actually asked for with the synth: a realistic analog video
-mixing system that does dirty video mixing. I didn't say anything about
-simulating a waveform. That was Fable's idea&lt;/p&gt;
-&lt;p&gt;With the Opus version, I let the goal shrink to fit what I was getting. I wanted
-a video synth, I settled for still images, and after that I was just prompting
-about the still images&lt;/p&gt;
-&lt;p&gt;With the paper, I asked for details. I wanted the 'shape' of a paper and I
-suggested a word count, and I got exactly that: something with the shape of a
-paper and a word count it wouldn't let go of. What I really wanted was a paper
-that someone could skim, jump into at any paragraph, and understand&lt;/p&gt;
-&lt;p&gt;A better model helps too, and a goal is no guarantee. But if you give it the
-goal, it at least has a chance to come up with a better approach than yours, and
-you have something to hold the output up against besides "it kind of works"&lt;/p&gt;
-&lt;h2 id="signs-of-a-local-minimum"&gt;&lt;a href="#signs-of-a-local-minimum" style="margin-right: 10px"&gt;#&lt;/a&gt;Signs of a local minimum&lt;/h2&gt;
-&lt;p&gt;None of this is rigorous, but these are the warning signs I've picked up:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;I'm on my fifth prompt trying to fix the same thing ("make it less robotic",
-"make it look more analog") and it is only getting a little bit better, or
-trading one problem for another
-&lt;/li&gt;
-&lt;li&gt;I can't explain why the solution works, only that it kind of looks right&lt;/li&gt;
-&lt;li&gt;I'm editing around the output instead of building on it&lt;/li&gt;
-&lt;li&gt;I start to dread opening the thing&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;When this happens, what has worked for me is to stop prompting and ask whether
-the first decision was wrong&lt;/p&gt;
-&lt;h2 id="let-go-of-the-output-and-start-over"&gt;&lt;a href="#let-go-of-the-output-and-start-over" style="margin-right: 10px"&gt;#&lt;/a&gt;Let go of the output and start over&lt;/h2&gt;
-&lt;p&gt;If you are holding on to the output because you've spent hours on it, you will
-keep prompting to try to save it. It gets a lot easier once you are ok with
-deleting it&lt;/p&gt;
-&lt;p&gt;The thing to hold on to is the goal. The failed attempt usually teaches you
-something about it, so put that in the first prompt of a fresh session. For the
-synth, that could be "it should glitch the way it does when you clip two
-composite cables together, not like an effect painted on top of the video".
-Regenerating the output takes a lot less time than steering a bad starting point
-for hours&lt;/p&gt;
-&lt;p&gt;&lt;em&gt;First drafted on August 21, 2026. I wrote the original by hand, including the
-two stories. In December, Claude helped edit it and wrote most of the sections
-after the stories, from my notes&lt;/em&gt;&lt;/p&gt;</description>
 </item><item>
 <title>Things you should be doing</title>
 <link>https://cmdcolin.github.io/posts/2026-09-15-youshould</link>
@@ -3332,6 +3201,49 @@ realized I just listen to a lot of youtube anyways now&lt;/p&gt;
 because they give you quite a limited number of API requests, so unless I want
 other users of my app to supply their own key, it seems prudent to get it
 approved&lt;/p&gt;</description>
+</item><item>
+<title>Things typescript didn't catch that should probably be lint rules</title>
+<link>https://cmdcolin.github.io/posts/2023-02-05-typescript-gotchas</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2023-02-05-typescript-gotchas</guid>
+<pubDate>Sun, 05 Feb 2023 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;This is a short list of silly things that I wish Typescript would have caught
+for me, but are silly logic errors&lt;/p&gt;
+&lt;h2 id="using-objectentries-accidentally-instead-of-objectfromentries"&gt;&lt;a href="#using-objectentries-accidentally-instead-of-objectfromentries" style="margin-right: 10px"&gt;#&lt;/a&gt;Using &lt;code&gt;Object.entries&lt;/code&gt; accidentally instead of &lt;code&gt;Object.fromEntries&lt;/code&gt;&lt;/h2&gt;
+&lt;p&gt;Typescript will not complain if you use &lt;code&gt;Object.entries&lt;/code&gt; instead of
+&lt;code&gt;Object.fromEntries&lt;/code&gt;&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;stuff&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;3&lt;/a-n&gt;&lt;a-p&gt;]&lt;/a-p&gt;
+
+&lt;a-c&gt;// woops, meant to use Object.fromEntries&lt;/a-c&gt;
+&lt;a-t&gt;Object&lt;/a-t&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;entries&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;stuff&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;entry&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;entry&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;id&lt;/a-pr&gt;: &lt;a-v&gt;entry&lt;/a-v&gt; &lt;a-p&gt;}]))&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;a href="https://www.typescriptlang.org/play?#code/FAYw9gdgzgLgBLArgM2QXgNoEYA0AmHAZgF1gB5AIwCsBTEGAOhohgCcBLGqACiVQYC2AQwAO3ZmwCeaAHwYJrSTjgBvdgBMAXAskBfYgEoDQA"&gt;playground&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Summary: should probably be a lint rule (a "types required" lint rule, a la
+@typescript-eslint) not to accept arrays for Object.entries&lt;/p&gt;
+&lt;p&gt;Update 02-27-23: Proposing this rule here
+&lt;a href="https://github.com/typescript-eslint/typescript-eslint/issues/6537"&gt;https://github.com/typescript-eslint/typescript-eslint/issues/6537&lt;/a&gt; (it was
+rejected)&lt;/p&gt;
+&lt;h2 id="passing-garbage-to-the-second-argument-of-arrayprototypemap-accidentally"&gt;&lt;a href="#passing-garbage-to-the-second-argument-of-arrayprototypemap-accidentally" style="margin-right: 10px"&gt;#&lt;/a&gt;Passing garbage to the second argument of Array.prototype.map accidentally&lt;/h2&gt;
+&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;arr&lt;/a-v&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;[],&lt;/a-p&gt; &lt;a-v&gt;extra&lt;/a-v&gt;?: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;: &lt;a-t&gt;boolean&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+  &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;extra&lt;/a-v&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
+    &lt;a-v&gt;console&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;log&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;Hi mom&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
+  &lt;a-p&gt;}&lt;/a-p&gt;
+  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;arr&lt;/a-v&gt;
+&lt;a-p&gt;}&lt;/a-p&gt;
+
+&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;stuff&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;3&lt;/a-n&gt;&lt;a-p&gt;]&lt;/a-p&gt;
+
+&lt;a-c&gt;// woops, meant to pass that as second argument to doStuff&lt;/a-c&gt;
+&lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;stuff&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;a&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-v&gt;a&lt;/a-v&gt; &lt;a-o&gt;*&lt;/a-o&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;: &lt;a-co&gt;true&lt;/a-co&gt; &lt;a-p&gt;}))&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;a href="https://www.typescriptlang.org/play?#code/FAMwrgdgxgLglgewgAgCYIMozCEAKAQwCciAuCMAWwCMBTIgbQF0AaZWgDxiIIH5SA3gGcCATwAScACoIAsgkqlqCBABtaBCAF8AlMgHBkyOPk7c+AOhETpchXoNGjUJELW0LqhAHM8AcklkSgU-HUNkLXCiWmwiFGIiYEjgFwghGGR0nBAAXgYARhYAJhYAZiZgdCxsvCzcC0oCAAdCHIA+AgAqEuExSRl5RW4wWl0dIA"&gt;playground&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;This one would be difficult for typescript to catch, the second arg is
+"thisArg", what the callback refers to as &lt;code&gt;this&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Summary: should probably be a lint rule to avoid this second arg, as it is
+obscure&lt;/p&gt;
+&lt;p&gt;Update 02-27-23: This lint rule exists already :)
+&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods&lt;/a&gt;&lt;/p&gt;
+&lt;h2 id="suggestions-welcome"&gt;&lt;a href="#suggestions-welcome" style="margin-right: 10px"&gt;#&lt;/a&gt;Suggestions welcome&lt;/h2&gt;
+&lt;p&gt;Any other ones that you find in your work? This is just from the past week for
+me :)&lt;/p&gt;
+&lt;p&gt;I will need to learn how to make eslint rules!&lt;/p&gt;</description>
 </item>
 </channel>
 </rss>
