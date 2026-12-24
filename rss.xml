@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 20:17:46 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 20:20:31 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -115,8 +115,7 @@ aided writing, made with Claude Code from my notes, scripts and commit messages&
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
 <description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; configuration tends to grow organically. Someone wants a new option,
 so a boolean gets added, and each one makes sense on its own. After a few years
-there are a lot of them, added by different people in different styles, and the
-system is awkward and inconsistent:&lt;/p&gt;
+the system is awkward and inconsistent:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;hideXylophone&lt;/code&gt; sits next to &lt;code&gt;showZebra&lt;/code&gt;&lt;/li&gt;
 &lt;li&gt;Some booleans only matter when another one is on, and some contradict each
@@ -126,10 +125,9 @@ other
 &lt;code&gt;enableRetry&lt;/code&gt; in one place and &lt;code&gt;noCache&lt;/code&gt; in another
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;A lot of these booleans turn out to be something else: one choice out of a few,
-a filter, a field in the data, or several settings at once. The ones that really
-are just on or off are easier to follow when they all have the same style of
-name&lt;/p&gt;
+&lt;p&gt;Many of these booleans are really something else: one choice out of a few, a
+filter, a field in the data, or several settings at once. The rest are easier to
+follow when they are all named the same way&lt;/p&gt;
 &lt;h2 id="some-booleans-are-really-one-choice"&gt;&lt;a href="#some-booleans-are-really-one-choice" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really one choice&lt;/h2&gt;
 &lt;p&gt;An app starts with a &lt;code&gt;darkMode&lt;/code&gt; boolean. Then someone needs a high contrast
 theme, so there is a &lt;code&gt;highContrast&lt;/code&gt; boolean too, and now you have to work out
@@ -142,14 +140,13 @@ what happens if both are on&lt;/p&gt;
 answers.&lt;/strong&gt; There is no room in &lt;code&gt;darkMode&lt;/code&gt; for a third theme, but &lt;code&gt;theme&lt;/code&gt; has
 room
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;If people will turn it off and on again, keep the on/off separate.&lt;/strong&gt; Say
-&lt;code&gt;labels&lt;/code&gt; can be &lt;code&gt;"none"&lt;/code&gt;, &lt;code&gt;"below"&lt;/code&gt; or &lt;code&gt;"overlay"&lt;/code&gt;. Changing &lt;code&gt;"overlay"&lt;/code&gt; to
-&lt;code&gt;"none"&lt;/code&gt; hides the labels, but now nothing remembers that you had picked
-&lt;code&gt;"overlay"&lt;/code&gt;. With &lt;code&gt;labels.show&lt;/code&gt; and &lt;code&gt;labels.placement&lt;/code&gt;, you can hide them and
-bring them back the same way. If nobody needs that, &lt;code&gt;"none"&lt;/code&gt; is fine
+&lt;li&gt;&lt;strong&gt;If people will turn it off and on again, keep the on/off separate.&lt;/strong&gt; If you
+hide labels by changing &lt;code&gt;labels&lt;/code&gt; from &lt;code&gt;"overlay"&lt;/code&gt; to &lt;code&gt;"none"&lt;/code&gt;, the &lt;code&gt;"overlay"&lt;/code&gt;
+part is forgotten. With &lt;code&gt;labels.show&lt;/code&gt; and &lt;code&gt;labels.placement&lt;/code&gt;, it is still
+there when you turn them back on. If nobody needs that, &lt;code&gt;"none"&lt;/code&gt; is fine
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Keep it as two settings if people want two of the options at once.&lt;/strong&gt; Bold
-and italic are not one choice
+&lt;li&gt;&lt;strong&gt;Don't combine settings that people want on at the same time.&lt;/strong&gt; Text can be
+bold and italic at once, so those stay as two booleans
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="some-booleans-are-really-filters"&gt;&lt;a href="#some-booleans-are-really-filters" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really filters&lt;/h2&gt;
@@ -159,7 +156,8 @@ code:&lt;/p&gt;
 showDrafts: false      // hide unfinished items
 minPriority: 3         // hide items with a priority under 3&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;The last one is a number, but all three say which items you want to see. They
-can be entries in one list:&lt;/p&gt;
+can be entries in one list, and then filtering on another field doesn't need a
+new setting:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-json"&gt;{
   &lt;a-s&gt;&amp;quot;filter&amp;quot;&lt;/a-s&gt;: [
     { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;archived&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;equal&amp;quot;&lt;/a-s&gt;: &lt;a-co&gt;false&lt;/a-co&gt; },
@@ -174,8 +172,6 @@ just name the field:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-json"&gt;{
   &lt;a-s&gt;&amp;quot;color&amp;quot;&lt;/a-s&gt;: { &lt;a-s&gt;&amp;quot;field&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;status&amp;quot;&lt;/a-s&gt; }
 }&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;You can also allow a short version, &lt;code&gt;"color": "status"&lt;/code&gt;, and turn it into the
-full version when you want to add a scale or a legend&lt;/p&gt;
 &lt;h2 id="some-booleans-are-really-several-settings"&gt;&lt;a href="#some-booleans-are-really-several-settings" style="margin-right: 10px"&gt;#&lt;/a&gt;Some booleans are really several settings&lt;/h2&gt;
 &lt;p&gt;A &lt;code&gt;compactMode: true&lt;/code&gt; might hide the sidebar, shrink the text and tighten the
 rows, all at once. Written out, it is three settings:&lt;/p&gt;
@@ -222,9 +218,9 @@ same way:&lt;/p&gt;
 &lt;p&gt;Naming the things also gives you a place to put the next option. The header can
 have a &lt;code&gt;search&lt;/code&gt; inside of it with its own &lt;code&gt;show&lt;/code&gt;, instead of a second boolean
 named &lt;code&gt;hideHeaderSearch&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;For things that aren't on the screen, &lt;code&gt;enabled&lt;/code&gt; works the same way. If a program
-has a &lt;code&gt;noCache&lt;/code&gt; and an &lt;code&gt;enableRetry&lt;/code&gt;, those could be &lt;code&gt;cache.enabled&lt;/code&gt; and
-&lt;code&gt;retry.enabled&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Settings that have nothing to do with visualization can benefit from this too,
+with &lt;code&gt;enabled&lt;/code&gt; as the word instead of &lt;code&gt;show&lt;/code&gt;. If a program has a &lt;code&gt;noCache&lt;/code&gt; and
+an &lt;code&gt;enableRetry&lt;/code&gt;, those could be &lt;code&gt;cache.enabled&lt;/code&gt; and &lt;code&gt;retry.enabled&lt;/code&gt;&lt;/p&gt;
 &lt;h2 id="look-for-a-language-that-already-exists"&gt;&lt;a href="#look-for-a-language-that-already-exists" style="margin-right: 10px"&gt;#&lt;/a&gt;Look for a language that already exists&lt;/h2&gt;
 &lt;p&gt;Someone may have already worked out the words for your kind of problem. For
 plots, that is the grammar of graphics, where you say which field in your data
@@ -256,7 +252,7 @@ config, but a few old settings had no equivalent, and we can't rewrite other
 people's plugins
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;I still think it's better. You can express a lot more with it, and the
+&lt;p&gt;I still think a redesign is better. You can express a lot more, and the
 configuration is one cohesive design instead of whatever has grown there over
 the years&lt;/p&gt;
 &lt;p&gt;Coding agents might change the equation too. The best thing about flat settings
