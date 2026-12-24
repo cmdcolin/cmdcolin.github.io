@@ -51,23 +51,6 @@ The phrase gets used from every side:
   never worked on anything remotely complex"
   ([reddit](https://reddit.com/comments/1xnk3av/_/19s4gz51bn8f8))
 
-## My take
-
-Frankly, I think code is hard. But I expected other people to say the hard part
-is people, since I often hear that "software is a people problem"
-
-The tally only half backs that up. On Hacker News, 76 of the 216 comments name
-people or requirements, and 74 name design, correctness or understanding the
-existing system, with 32 naming both. I'd count that second group as code, since
-coding is more than typing. On reddit, "People, product, leadership" is second
-to last of the named answers
-
-When I looked back through my own prompts to Claude Code, the ones that changed
-the outcome were mostly about what the person at the screen needs to see and
-what the data really looks like, and hardly ever about how to write the code.
-But an agent writes most of my code now, so that shows what's left for me to do,
-not that the code was easy
-
 ## Data
 
 - reddit: Arctic Shift archive, 5 programming subreddits, 2024 to Nov 2026. A
