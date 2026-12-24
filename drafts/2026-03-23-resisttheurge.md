@@ -85,8 +85,32 @@ just to brainstorm, and it was just so bad. It was simply not the voice we would
 use at all, and it wasn't even the ANGLE we were trying to write about. When I
 gave it samples of my own writing afterwards, it couldn't fix it.
 
-So I wrote it myself, and even the editing was done with pen and paper. I had to
-go sit outside in the yard, amongst a pile of fall leaves, to edit it
+So I wrote it myself, but then I went and edited it with Claude, and probably
+wasted thousands of dollars worth of API tokens doing it. It's astounding how
+flawed the edits were, to the point of being almost pointless. I went back
+through my logs, and from August to December there were:
+
+- about 3,200 prompts from me, over 338 sessions (some of this was for figures
+  and benchmarks, not just the text)
+- 1,063 commits
+- about 24,000 lines added to the paper and 23,000 lines deleted from it, for a
+  file that is 769 lines long
+
+And here is me in those logs:
+
+> this text sounds extremely robotic just fyi
+
+> the earlier restructure yesterday used tons of terrible salmesman-y language i
+> had to revert nearly 100% of it
+
+> I keep saying not to use this exact sentence and it keeps being reintroduced
+
+We even wrote whole guides to try to fix the writing: a checklist of AI writing
+tropes (https://github.com/cmdcolin/claudish) and a scientific writing guide
+(https://github.com/cmdcolin/scientific-paper-craft). Still not good
+
+What I had to do was go sit outside in the yard, amongst a pile of fall leaves,
+and edit it with pen and paper
 
 If you write the shitty first draft, then at least the voice and the angle came
 from you
