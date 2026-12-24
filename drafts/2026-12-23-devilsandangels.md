@@ -54,6 +54,10 @@ question answerer than a questioner. I would ask questions, but often they'd be
 highly, highly technical and get no reply anyways, which forced me to dig in
 deep and question what I was doing
 
+A weird part of LLMs being so obedient is that they'll make nearly anything kind
+of work, so nothing forces you to question it. I don't know the implications of
+this
+
 Later I used Claude to enhance the music player and ytshuffle and combine them.
 Now [the app](https://github.com/cmdcolin/fml9000) has YouTube in it, and it
 works in the browser, so you can browse your local music and YouTube together
