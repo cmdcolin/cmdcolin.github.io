@@ -16,12 +16,9 @@ lobste.rs, and what people say the hard part is
 - It was rare for years, then took off in 2025 and again in 2026, even leaving
   out the one big thread arguing about it
 - Posts and threads about it:
-  - [Generating code was never the hard part](https://nick.scialli.me/blog/generating-code-was-never-the-hard-part/),
-    a blog post (2024)
-  - ["Code was never the hard part" is an insult to all programmers](https://news.ycombinator.com/item?id=49222189),
-    the HN discussion of a blog post, and the big thread above (2026)
-  - [Why does everyone say writing code was not the hard part?](https://redd.it/1xnk3av),
-    a reddit question (2026)
+  - [Generating code was never the hard part](https://nick.scialli.me/blog/generating-code-was-never-the-hard-part/)
+  - ["Code was never the hard part" is an insult to all programmers](https://news.ycombinator.com/item?id=49222189)
+  - [Why does everyone say writing code was not the hard part?](https://redd.it/1xnk3av)
 
 ## "Typing" and "coding" versions of the phrase
 
