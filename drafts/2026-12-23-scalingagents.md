@@ -1,0 +1,192 @@
+---
+title: Strategies for scaling up agentic coding
+date: 2026-12-23
+---
+
+**TL;DR:** if you run a bunch of Claude Codes at once, your computer becomes the
+bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
+memory, make your lint and typecheck fast, let only a couple of heavy jobs run
+at a time, send the tests to another computer, and add checks that stop an agent
+from pushing broken code
+
+I often have several Claude Code sessions going on my laptop, which has 32GB of
+RAM and 8 cores. Claude mostly waits on the network, but each session also runs
+its own lint, typecheck, tests and dev servers. As I write this, the load
+average is 35 on a computer that can run 16 threads
+
+These are the things that have helped, using
+[jbrowse-components](https://github.com/GMOD/jbrowse-components) (about 8,600
+TypeScript files) as the main example
+
+## Move temp files off /tmp
+
+On recent Ubuntu, /tmp is a small RAM disk, and a few sessions can fill it up.
+Then everything fails with 'No space left on device'. You can set `TMPDIR` for
+Claude Code, or make Ubuntu keep /tmp on disk. I wrote up both in
+[How to stop Claude Code from filling up /tmp on Ubuntu](/posts/2026-12-21-claudecodetmpfs)
+
+## Turn off the TypeScript plugin
+
+The `typescript-lsp` plugin for Claude Code starts a separate TypeScript server
+for every session. I had 7 of them using 24GB between them, and my computer was
+swapping badly. In about 500 session logs, Claude had never once called the tool
+that the plugin adds. It just used grep
+
+It isn't on by default, but Claude Code can offer to install it, so check
+`/plugin` to see if you have it
+
+## Kill leftover dev servers
+
+Agents start dev servers and forget about them. I had 9 Astro servers running
+from git worktrees that had already been deleted. On Linux, this lists processes
+whose folder is gone:
+
+```bash
+ls -l /proc/[0-9]*/cwd 2>/dev/null | grep '(deleted)'
+```
+
+Stopping those and the TypeScript servers took my swap from 34GB to 12GB
+
+## Make lint, typecheck and tests fast
+
+A person might run the typecheck a few times a day. Agents run it after almost
+every change, and several of them do it at the same time, so a slow one hurts a
+lot more than it used to
+
+- **Typecheck:** we switched from tsgo (the Go version of TypeScript) to
+  [tsrs](https://github.com/oxc-project/tsrs) (a Rust port). On our repo,
+  measured on a 24-core server, it went from 8.7 seconds and 5.7GB of memory to
+  1.8 seconds and 1.6GB. The memory matters as much as the time when a few of
+  them run at once
+- **Lint:** we use [oxlint](https://oxc.rs/docs/guide/usage/linter), which is
+  also written in Rust
+- **Tests:** we only run the test files that are affected by a change. Jest has
+  `--findRelatedTests` for this, and vitest has `vitest related`. We also moved
+  our slowest test files to run only on CI
+
+You can also ask Claude to find your slowest tests and speed them up. It got
+five of ours from 6.7 seconds down to 1.9, and it broke the code on purpose to
+check that the faster tests still failed
+
+## Only let a couple of heavy jobs run at once
+
+Even with a faster typecheck, a dozen agents running one at the same time can
+make your computer swap. It is faster overall if they wait in line. This script
+runs any command, but only lets two of them run at a time:
+
+```bash
+#!/bin/bash
+# Run a command, but only let 2 of them run at a time on this computer
+mkdir -p /tmp/heavy-slots
+while true; do
+  for i in 1 2; do
+    exec 9>/tmp/heavy-slots/$i
+    if flock -n 9; then
+      "$@" 9>&-
+      exit $?
+    fi
+  done
+  sleep 1
+done
+```
+
+Save it as `heavy` somewhere on your PATH, and put it in your package.json
+scripts, e.g. `"typecheck": "heavy tsc --noEmit"`. It uses `flock`, which comes
+with Linux but not macOS
+
+Claude will sometimes ignore your script and run `npx tsc` directly. You can ask
+it not to in CLAUDE.md, but a [hook](https://code.claude.com/docs/en/hooks)
+actually stops it. This one blocks the command and tells Claude what to run
+instead:
+
+```bash
+#!/bin/bash
+cmd=$(jq -r '.tool_input.command')
+if [[ $cmd =~ ^(npx |pnpm )?tsc ]]; then
+  echo "Don't run tsc directly. Run: pnpm typecheck" >&2
+  exit 2
+fi
+```
+
+And in `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "~/.claude/refuse-tsc.sh" }]
+      }
+    ]
+  }
+}
+```
+
+## Run the tests on another computer
+
+If you can ssh to it, Claude can use it. I have access to a 24-core server, and
+I also set up my other laptop, an Intel MacBook Pro. It ran about 2,900 of our
+test files in a bit over 5 minutes, and my main laptop didn't have to do any of
+it
+
+I had Claude write a script for this. It copies over the current branch,
+including uncommitted changes, runs the affected tests, and prints the results.
+If the MacBook is asleep or busy, it uses the server instead. The agents just
+run that one command and don't have to think about which computer it uses. We
+have a hook for this too, which blocks big test runs on my laptop
+
+Some things we ran into:
+
+- **Too many ssh connections can get you banned.** Agents like to check on a job
+  by connecting over and over, and the server blocked us for it, which stopped
+  every other agent's work too. Tell them to put everything in one ssh command,
+  and to never retry in a loop
+- **Limit how many jobs run there too.** Otherwise you just move the problem to
+  the other computer. We allow 2 on the MacBook and 4 on the server
+- **A Mac isn't Linux.** Two of our test files fail only on the MacBook, because
+  it has a different temp folder and its disk ignores upper/lower case in
+  filenames
+
+## Add gates so agents can't push broken code
+
+With this many agents, I can't check everything by hand, so the computer has to
+catch the basic stuff:
+
+- **A git pre-push hook** that runs lint, format and typecheck. I have the same
+  one in about 40 repos. If something fails, the push is stopped and the agent
+  sees why
+- **No pushing when main is already broken.** Before we added this, something
+  would break main and then the next 10-15 pushes would land on top of it. Now
+  the hook checks CI first, and only lets the fix through
+- **Watching CI after a push.** A Claude Code hook waits for CI to finish, and
+  wakes the agent up if it fails, so it can fix it
+
+Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
+busy computer after we added more checks, so we later moved the slowest ones to
+CI
+
+## Give each agent a git worktree
+
+A [worktree](https://git-scm.com/docs/git-worktree) is a separate folder for a
+branch, so agents don't edit the same files at the same time. A few traps:
+
+- Don't symlink `node_modules` from your main checkout to save space. With pnpm,
+  an install in the worktree can rewrite the main one, and it breaks when the
+  worktree is deleted
+- Tell agents not to use `git stash`. The stash is shared between all worktrees,
+  so one agent can pop another one's changes
+- Delete worktrees when they're done, and the dev servers that go with them
+
+## Where to start
+
+The /tmp fix and a pre-push hook are the easiest, so I'd do those first. If your
+computer is still slow, look at memory before CPU, because swapping makes
+everything slow. Setting up another computer takes the longest, but it's the one
+that lets you keep adding agents
+
+See also:
+[Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
+
+_First drafted on December 23, 2026. This is LLM aided writing, made with Claude
+Code from my notes, scripts and commit messages_
