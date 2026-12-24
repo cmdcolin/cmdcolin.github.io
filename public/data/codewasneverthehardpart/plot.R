@@ -22,6 +22,7 @@ recent <- hn[hn$date >= "2020-01-01" & hn$counted != "no", ]
 # so the charts over time leave it out
 in_thread <- recent$story_id == insult_thread
 thread_comments <- sum(in_thread)
+thread_wording <- recent$wording[in_thread]
 recent <- recent[!in_thread, ]
 
 # Comments per half month (1st to 15th, 16th on), with empty ones filled in as zero so the
@@ -46,9 +47,20 @@ smoothed <- do.call(rbind, lapply(split(counts, ~wording), function(d) {
   freq <- sapply(at, function(t) weighted.mean(d$Freq, dnorm(as.numeric(d$half - t), sd = smooth_days)))
   data.frame(half = at, Freq = freq, wording = d$wording[1])
 }))
+
+# Where that thread would have gone, drawn at the top edge because it is far off the scale.
+# All of it was in the first half of August 2026. Only 3 of its comments say "bottleneck", so no mark there
+moon <- counts[counts$half == as.Date("2026-08-01") & counts$wording != "bottleneck", ]
+moon$total <- moon$Freq + ifelse(moon$wording == "both", thread_comments, sum(thread_wording == "hard part"))
+moon$top <- 18
+
 trend <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
   geom_line(data = counts, linewidth = 0.4, alpha = 0.6) +
   geom_line(linewidth = 1.5) +
+  geom_segment(data = moon, aes(xend = half + 7, yend = top), linetype = "22", linewidth = 0.6) +
+  geom_point(data = moon, aes(y = top), shape = 24, size = 3.5, fill = "white", stroke = 1.2) +
+  geom_text(data = moon, aes(y = top, label = paste(total, "with the\nbig thread")), hjust = 1, nudge_x = -90,
+    vjust = 0.8, size = 4.2, lineheight = 0.95, show.legend = FALSE) +
   facet_wrap(~wording, nrow = 1, labeller = as_labeller(wording_labels)) +
   scale_x_date(breaks = as.Date(c("2020-01-01", "2022-01-01", "2024-01-01", "2026-01-01")), date_labels = "%Y",
     date_minor_breaks = "1 year", expand = expansion(mult = 0.04)) +
@@ -56,7 +68,7 @@ trend <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
   scale_colour_manual(values = wording_colors, guide = "none") +
   labs(x = NULL, y = "Comments per half month",
     title = "Hacker News comments saying code was never the hard part, by half month",
-    subtitle = sprintf("Thin lines are raw counts, thick lines are a rolling average.\nLeaves out one big August 2026 thread (%d comments)", thread_comments),
+    subtitle = sprintf("Thin lines are raw counts, thick lines are a rolling average.\nThe lines leave out one big August 2026 thread (%d comments), marked with a triangle", thread_comments),
     caption = "Through Nov 15, 2026")
 ggsave(file.path(out, "codewasneverthehardpart-trend.png"), trend, width = 11, height = 5, dpi = 150)
 

@@ -77,10 +77,11 @@ not that the code was easy
   the site getting busier. Claude read each comment since 2024 to sort it into
   the hard part categories. Older ones weren't checked, so a few may be false
   matches
-- The charts over time leave out 45 comments from
+- The lines in the trend charts leave out 45 comments from
   [one thread](https://news.ycombinator.com/item?id=49222189) arguing about the
-  phrase, since it hid the rest of the trend. The hard part tally includes them,
-  and dropping them would move each category by 3 points at most
+  phrase, since it hid the rest of the trend. The triangles show the count with
+  it included, not drawn to scale. The hard part tally includes them, and
+  dropping them would move each category by 3 points at most
 - lobste.rs: site search, too few hits to chart
 - The two sites were tallied separately, and HN comments tend to name more
   things, so the order of the bars means more than the gaps between sites
