@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 06:47:44 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 06:56:35 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -19,9 +19,11 @@ things you can set up ahead of time to help with that. For most of them, you can
 paste the prompt into Claude and it will do it for you&lt;/p&gt;
 &lt;h2 id="keep-tmp-from-filling-up-on-ubuntu"&gt;&lt;a href="#keep-tmp-from-filling-up-on-ubuntu" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep /tmp from filling up on Ubuntu&lt;/h2&gt;
 &lt;p&gt;I kept getting 'No space left on device' errors even though my disk had plenty
-of room. It turns out that recent Ubuntu keeps /tmp in memory instead of on your
-disk (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;), and Claude Code and my tests were filling it up. There are
-two ways to avoid this:&lt;/p&gt;
+of room. It turns out this is a fairly recent change in Ubuntu: /tmp used to be
+on your disk, but since 24.10 it is kept in memory, and can only use up to half
+of it (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;). If you stick to the LTS releases, 26.04 is the first one
+with this change. Claude Code and my tests were filling it up. There are two
+ways to avoid this:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Have Ubuntu keep /tmp on your disk.&lt;/strong&gt; This is what I did. Run
 &lt;code&gt;sudo systemctl mask tmp.mount&lt;/code&gt; and reboot
@@ -58,47 +60,49 @@ faster than tsgo on our code, and used less than a third of the memory
 &lt;li&gt;&lt;strong&gt;Lint:&lt;/strong&gt; &lt;a href="https://oxc.rs/docs/guide/usage/linter"&gt;oxlint&lt;/a&gt; is a fast option&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Tests:&lt;/strong&gt; you can run only the ones affected by a change&lt;/li&gt;
 &lt;/ul&gt;
-&lt;blockquote&gt;
-&lt;p&gt;Find our slowest tests and speed them up. Make sure that the faster tests
-still catch the same bugs&lt;/p&gt;
+&lt;blockquote class="prompt"&gt;
+Find our slowest tests and speed them up. Make sure that the faster tests
+still catch the same bugs
 &lt;/blockquote&gt;
 &lt;h2 id="limit-how-many-heavy-jobs-run-at-once"&gt;&lt;a href="#limit-how-many-heavy-jobs-run-at-once" style="margin-right: 10px"&gt;#&lt;/a&gt;Limit how many heavy jobs run at once&lt;/h2&gt;
 &lt;p&gt;Test runners often use all of your CPU cores by default, and typechecks can use
 a lot of memory. If several sessions run them at the same time, everything slows
 down. Letting them take turns avoids that, and is often faster overall&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;Make a script that only lets 2 heavy commands run at a time on this computer,
+&lt;blockquote class="prompt"&gt;
+Make a script that only lets 2 heavy commands run at a time on this computer,
 across all worktrees, and use it for the typecheck and tests. Add a hook that
-reminds you to use it if you run tsc directly&lt;/p&gt;
+reminds you to use it if you run tsc directly
 &lt;/blockquote&gt;
 &lt;h2 id="run-tests-on-another-computer"&gt;&lt;a href="#run-tests-on-another-computer" style="margin-right: 10px"&gt;#&lt;/a&gt;Run tests on another computer&lt;/h2&gt;
 &lt;p&gt;If you have another computer, even an old laptop, Claude can run your tests
 there over ssh. I set this up with my other laptop, and now my main one doesn't
 have to do it all. Turn on ssh on that computer, run
 &lt;code&gt;ssh-copy-id you@othercomputer.local&lt;/code&gt; on yours, and then:&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;I can ssh to you@othercomputer.local. Make a script that copies my code there,
+&lt;blockquote class="prompt"&gt;
+I can ssh to you@othercomputer.local. Make a script that copies my code there,
 including uncommitted changes, and runs the tests. Give each worktree its own
 folder, and never delete anything outside of those folders. Limit how many
-jobs run there, and reuse one ssh connection&lt;/p&gt;
+jobs run there, and reuse one ssh connection
 &lt;/blockquote&gt;
 &lt;p&gt;I added the part about reusing one connection because we connected to our server
 so many times that it blocked us&lt;/p&gt;
 &lt;h2 id="check-ci-before-and-after-each-push"&gt;&lt;a href="#check-ci-before-and-after-each-push" style="margin-right: 10px"&gt;#&lt;/a&gt;Check CI before and after each push&lt;/h2&gt;
-&lt;p&gt;If you use pull requests and only merge when CI is green, you already have most
-of this. We often push straight to main, so we use two hooks:&lt;/p&gt;
+&lt;p&gt;If you use pull requests and only merge once CI passes, you can mostly skip
+this. We often push straight to main, so we have two hooks that do a similar
+job:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Before a push:&lt;/strong&gt; run lint, format and typecheck, and check that main isn't
-already red, so new changes don't pile up on top of a broken build
+&lt;li&gt;&lt;strong&gt;Before a push:&lt;/strong&gt; run lint, format and typecheck, and check that CI is
+passing on main, so we don't add new changes on top of a broken build
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;After a push:&lt;/strong&gt; wait for CI to finish and tell Claude if it fails. Otherwise
-it's easy to never find out
+&lt;li&gt;&lt;strong&gt;After a push:&lt;/strong&gt; wait for CI to finish, and tell Claude if it failed.
+Otherwise it's easy to miss
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;blockquote&gt;
-&lt;p&gt;Add a git pre-push hook that runs lint, format and typecheck. If CI is red on
-main, only let the fix through. Then add a Claude Code hook that waits for CI
-after a push, and tells you if it fails so you can fix it&lt;/p&gt;
+&lt;blockquote class="prompt"&gt;
+Add a git pre-push hook that runs lint, format and typecheck. It should also
+block the push if CI is failing on main, unless the push is the fix. Then add
+a Claude Code hook that waits for CI after each push and tells you if it
+fails, so you can fix it
 &lt;/blockquote&gt;
 &lt;h2 id="keep-backups"&gt;&lt;a href="#keep-backups" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups&lt;/h2&gt;
 &lt;p&gt;I used to not have good backup hygiene, but I had Claude help me set up a
