@@ -76,7 +76,7 @@ hard part was always something else and typing was just where the time went
   the site getting busier. Claude read each comment since 2024 to sort it into
   the hard part categories. Older ones weren't checked, so a few may be false
   matches
-- The chart over time leaves out 45 comments from
+- The charts over time leave out 45 comments from
   [one thread](https://news.ycombinator.com/item?id=49222189) arguing about the
   phrase, since it hid the rest of the trend. The hard part tally includes them,
   and dropping them would move each category by 3 points at most

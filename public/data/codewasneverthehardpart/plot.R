@@ -5,18 +5,18 @@ library(patchwork)
 
 insult_thread <- 49222189
 hue <- scales::hue_pal()(4)
-wording_colors <- c("hard part" = hue[1], "bottleneck" = hue[3])
+wording_colors <- c("both" = "grey25", "hard part" = hue[1], "bottleneck" = hue[3])
 site_colors <- c("reddit" = hue[4], "Hacker News" = hue[2])
-wording_labels <- c("\"...never the hard part\"", "\"...never the bottleneck\"")
+wording_labels <- c("both" = "Both combined", "hard part" = "\"...never the hard part\"", "bottleneck" = "\"...never the bottleneck\"")
 
 hn <- read.csv("hn_comments.csv")
 hn$date <- as.Date(hn$date)
-hn$wording <- factor(hn$wording, levels = names(wording_colors))
+hn$wording <- factor(hn$wording, levels = c("hard part", "bottleneck"))
 # counted is "no" for false matches, and blank for older comments nobody checked
 recent <- hn[hn$date >= "2020-01-01" & hn$counted != "no", ]
 
 # One thread arguing about the phrase has far more matches than any other,
-# so the chart over time leaves it out
+# so the charts over time leave it out
 in_thread <- recent$story_id == insult_thread
 thread_comments <- sum(in_thread)
 recent <- recent[!in_thread, ]
@@ -32,26 +32,29 @@ counts <- as.data.frame(table(half = in_halves$half, wording = in_halves$wording
 counts$half <- as.Date(counts$half)
 both <- aggregate(Freq ~ half, counts, sum)
 both$wording <- "both"
+counts <- rbind(both, counts)
+counts$wording <- factor(counts$wording, levels = names(wording_labels))
+
 # The smooth is a rolling average where closer half months count more (Gaussian weights).
 # Lower smooth_days for a bumpier line
 smooth_days <- 45
-smoothed <- do.call(rbind, lapply(split(rbind(counts, both), ~wording), function(d) {
+smoothed <- do.call(rbind, lapply(split(counts, ~wording), function(d) {
   at <- seq(min(d$half), max(d$half), by = 3)
   freq <- sapply(at, function(t) weighted.mean(d$Freq, dnorm(as.numeric(d$half - t), sd = smooth_days)))
   data.frame(half = at, Freq = freq, wording = d$wording[1])
 }))
 a <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
-  geom_line(data = both, linewidth = 0.4, alpha = 0.6) +
-  geom_point(data = counts, size = 1.8, alpha = 0.45, position = position_dodge(width = 7)) +
+  geom_line(data = counts, linewidth = 0.4, alpha = 0.6) +
   geom_line(linewidth = 1.5) +
-  scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
-  scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0.03, 0.04))) +
-  scale_colour_manual(values = c(both = "grey25", wording_colors), breaks = c("both", names(wording_colors)),
-    labels = c("Both combined", wording_labels)) +
-  labs(x = NULL, y = "Comments per half month", colour = NULL,
+  facet_wrap(~wording, nrow = 1, labeller = as_labeller(wording_labels)) +
+  scale_x_date(breaks = as.Date(c("2020-01-01", "2022-01-01", "2024-01-01", "2026-01-01")), date_labels = "%Y",
+    date_minor_breaks = "1 year", expand = expansion(mult = 0.04)) +
+  scale_y_continuous(breaks = seq(0, 100, 5), minor_breaks = NULL) +
+  scale_colour_manual(values = wording_colors, guide = "none") +
+  labs(x = NULL, y = "Comments per half month",
     title = "Hacker News comments saying code was never the hard part, by half month",
-    subtitle = sprintf("Dots and thin line are raw counts, thick lines are a rolling average.\nLeaves out one big August 2026 thread (%d comments)", thread_comments)) +
-  theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
+    subtitle = sprintf("Thin lines are raw counts, thick lines are a rolling average.\nLeaves out one big August 2026 thread (%d comments)", thread_comments)) +
+  theme(strip.text = element_text(hjust = 0))
 
 # What people say the hard part is
 reddit <- read.csv("reddit_counts.csv")
@@ -76,7 +79,7 @@ b <- ggplot(said, aes(pct, category, fill = site)) +
 
 # free() lets the top chart use the full width instead of lining up with the long labels below
 p <- free(a) / b + plot_layout(heights = c(1, 0.95)) +
-  plot_annotation(caption = "The top chart is through Nov 15, 2026. Claude sorted the comments into categories, and one comment can be in several") &
+  plot_annotation(caption = "The top charts are through Nov 15, 2026. Claude sorted the comments into categories, and one comment can be in several") &
   theme(text = element_text(size = 14), plot.title = element_text(size = 15), plot.title.position = "plot",
     panel.grid.major.x = element_line())
 ggsave(commandArgs(TRUE)[1], p, width = 11, height = 9.5, dpi = 150)
