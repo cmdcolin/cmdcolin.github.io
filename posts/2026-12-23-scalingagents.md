@@ -270,8 +270,8 @@ about in [my post on steering Claude](/posts/2026-12-21-steering)
 One problem with the maze is that every boolean gets named on the spot, so you
 end up with a `hideXylophone` next to a `showZebra`. Then you have to remember
 which things are 'hide' and which are 'show', and `hideXylophone: false` is a
-double negative. JBrowse v4 really had this, and in v5 it is nearly always
-`show`, on the thing you are showing:
+double negative. JBrowse v4 really had this, and for tracks in v5 it is nearly
+always `show`, on the thing you are showing:
 
 | v4                                  | v5                                          |
 | ----------------------------------- | ------------------------------------------- |
@@ -280,11 +280,13 @@ double negative. JBrowse v4 really had this, and in v5 it is nearly always
 | `drawProperPairs: false`            | `readConnections.ordinaryPairs.show: false` |
 | `displayDirectionalChevrons: false` | `chevrons.show: false`                      |
 
-It can be more verbose, but it is systematic
+It can be more verbose, but it is systematic. We aren't done with it, either.
+While helping me with this post, Claude noticed that our main view still has a
+`hideHeader` next to a `showCenterLine`, and another view has a `showHeader`
 
-Other booleans turned out to be filters. These are three settings from v4, on
-three different displays of the same sequencing reads, each with its own name
-and its own code:
+Other settings turned out to be filters. These are three from v4, on three
+different displays of the same sequencing reads, each with its own name and its
+own code:
 
 ```
 drawInter: false        // read arcs: hide links to other chromosomes
@@ -314,13 +316,13 @@ Simple things can also stay short, and unpack into the full version when you
 need more. `"color": "strand"` is short for `"color": { "field": "strand" }`,
 and then you can add a scale or a legend to that
 
-It goes beyond drawing, too. The same small set of words covers which records
-you see (`filter`), what order they go in (`sort`), how they are split into
-groups (`facet`), and what it says when you hover over one (`tooltip`). The
+The grammar goes beyond drawing, too. The same small set of words covers which
+records you see (`filter`), what order they go in (`sort`), how they are split
+into groups (`facet`), and what it says when you hover over one (`tooltip`). The
 menus, the config file and the share links all read and write the same objects,
 and so does the code that hands our data to R
 
-This helps with agents in a few ways:
+Having one design helps with agents in a few ways:
 
 - **There is less to learn.** If an agent knows how to color reads by a field,
   it knows how to color genes by one
@@ -337,13 +339,9 @@ error: pileup.hideMismatches: unknown slot "hideMismatches"
   softclips, connectors and bases
 ```
 
-We also have a script that prints every setting name and where it is used. If
-two track types spell the same idea differently, the reason has to be written
-down
-
-It was a big refactor, and not every part is shared. Each track type still has
-its own fast drawing code, and what they have in common is how you describe what
-you want
+We also have a script that prints every track setting and where it is used, and
+a test that fails if two track types spell the same idea differently and nobody
+wrote down why
 
 ## Give each agent a git worktree
 
