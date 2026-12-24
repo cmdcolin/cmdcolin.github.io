@@ -7,7 +7,8 @@ date: 2026-12-23
 bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
 memory, make your lint and typecheck fast, let only a couple of heavy jobs run
 at a time, send the tests to a second or third computer over ssh, and add checks
-that stop an agent from pushing broken code
+that stop an agent from pushing broken code. It also helps to give your settings
+one consistent design, so agents aren't adding to a maze of booleans
 
 I often have several Claude Code sessions going on my laptop, which has 32GB of
 RAM and 8 cores. Claude mostly waits on the network, but each session also runs
@@ -256,6 +257,85 @@ catch the basic stuff:
 Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
 busy computer after we added more checks, so we later moved the slowest ones to
 CI
+
+## Replace a maze of booleans with one design
+
+This one is about the code and not the computer. It's easy to add one more
+boolean every time you want a new option, and with agents you can add them very
+fast. JBrowse had built up a maze of these over the years. What got us out of it
+was the grammar of graphics, where you describe a plot by saying which field in
+your data sets the position, the color and so on. I wrote about how that came
+about in [my post on steering Claude](/posts/2026-12-21-steering)
+
+One problem with the maze is that every boolean gets named on the spot, so you
+end up with a `hideXylophone` next to a `showZebra`. Then you have to remember
+which things are 'hide' and which are 'show', and `hideXylophone: false` is a
+double negative. JBrowse v4 really had this, and in v5 it is nearly always
+`show`, on the thing you are showing:
+
+| v4                                  | v5                                          |
+| ----------------------------------- | ------------------------------------------- |
+| `hideMismatches: true`              | `pileup.mismatches.show: false`             |
+| `showSoftClipping: true`            | `pileup.softclips.show: true`               |
+| `drawProperPairs: false`            | `readConnections.ordinaryPairs.show: false` |
+| `displayDirectionalChevrons: false` | `chevrons.show: false`                      |
+
+It can be more verbose, but it is systematic
+
+Other booleans turned out to be filters. These are three settings from v4, on
+three different displays of the same sequencing reads, each with its own name
+and its own code:
+
+```
+drawInter: false        // read arcs: hide links to other chromosomes
+drawSingletons: false   // read cloud: hide reads with no mate
+minArcScore: 5          // coverage: hide splice arcs with under 5 reads
+```
+
+In v5, they are all entries in one list:
+
+```json
+{
+  "filter": [
+    { "field": "connection.interchrom", "equal": false },
+    { "field": "alone", "equal": false },
+    { "field": "junction.reads", "gte": 5 }
+  ]
+}
+```
+
+A gene track takes the same kind of list, e.g. `{ "field": "score", "gte": 20 }`
+
+It goes beyond drawing, too. The same small set of words covers which records
+you see (`filter`), what order they go in (`sort`), how they are split into
+groups (`facet`), and what it says when you hover over one (`tooltip`). The
+menus, the config file and the share links all read and write the same objects,
+and so does the code that hands our data to R
+
+This helps with agents in a few ways:
+
+- **There is less to learn.** If an agent knows how to color reads by a field,
+  it knows how to color genes by one
+- **A new option often doesn't need new code.** It can be another field in the
+  filter, and not another boolean with its own menu item and its own tests
+- **Mistakes can be caught by a program.** If an agent guesses at a name like
+  `hideMismatches`, `jbrowse validate` tells it what to use instead (trimmed a
+  bit here):
+
+```
+error: pileup.hideMismatches: unknown slot "hideMismatches"
+  did you mean "mismatches"?
+  ReadsPileup takes show, collapsed, mark, maxLayoutHeight, mismatches,
+  softclips, connectors and bases
+```
+
+We also have a script that prints every setting name and where it is used. If
+two track types spell the same idea differently, the reason has to be written
+down
+
+It was a big refactor, and not every part is shared. Each track type still has
+its own fast drawing code, and what they have in common is how you describe what
+you want
 
 ## Give each agent a git worktree
 
