@@ -5,6 +5,13 @@ title:
 date: 2025-12-27
 ---
 
+**TL;DR:** if a custom hook takes an object and puts it in a useEffect
+dependency array, a caller that passes `{ role: 'admin' }` inline can cause an
+infinite loop, and eslint-plugin-react-hooks doesn't warn about it. You can (a)
+pull the primitive fields out of the object and depend on those, (b) use a
+fetching library like TanStack Query, or (c) add a small custom lint rule,
+included below, that finds these hooks for you.
+
 I am reporting to you live from the debugging session...A useEffect has
 triggered in an infinite loop in my code.
 
@@ -40,7 +47,8 @@ The critical reader may slap their forehead and say...you may not NEED a
 useEffect! don't you know?
 ([You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect))
 
-Sometimes you just do though. Ok moving on
+Sometimes you just do though (but see the TanStack Query section below). Ok
+moving on
 
 Let's see what eslint-plugin-react-hooks can help catch
 
@@ -104,21 +112,179 @@ export default UserList
 
 This is an infinite loop because `{ role: 'admin', active: true }` creates a new
 object on every render, and we are not informed by the lint rule because the
-dependency is inside a custom hook. The result: your API gets hammered endlessly
+dependency is inside a custom hook. The lint rule sees `[params]` in the hook,
+where it looks fine, and doesn't connect it to the object literal in `UserList`.
+The result: your API gets hammered endlessly
 
-### Conclusion
+## Fix: depend on the primitive fields, not the object
+
+The hook only needs `role` and `active`, so destructure them and put those in
+the dependency array
+
+```tsx
+function useFetchUsers({ role, active }: { role: string; active: boolean }) {
+  const [users, setUsers] = useState<User[]>([])
+  useEffect(() => {
+    fetch(`/api/users?role=${role}&active=${active}`)
+      .then(r => r.json())
+      .then(setUsers)
+  }, [role, active])
+  return users
+}
+```
+
+React compares dependencies with `Object.is`, so two `'admin'` strings are equal
+but two `{ role: 'admin' }` objects are not. The caller can keep passing an
+inline object and doesn't have to know anything about it. With a mocked fetch
+that returns right away, the original component made around 3,000 requests in
+one second, and this one made 1.
+
+The React docs recommend this too, see
+[Read primitive values from objects](https://react.dev/learn/removing-effect-dependencies#read-primitive-values-from-objects)
+
+You could also tell the caller to wrap the object in `useMemo`, but then every
+caller has to remember to do it, and nothing warns the one that forgets.
+
+## For data fetching, TanStack Query avoids the problem
+
+If the effect is just fetching data, you may really not need the effect
+
+```tsx
+function useFetchUsers(params: { role: string; active: boolean }) {
+  const { data = [] } = useQuery<User[]>({
+    queryKey: ['users', params],
+    queryFn: () =>
+      fetch(`/api/users?role=${params.role}&active=${params.active}`).then(r =>
+        r.json(),
+      ),
+  })
+  return data
+}
+```
+
+The `queryKey` is
+[hashed by its contents](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys),
+so a new object with the same values is the same query. This also made 1
+request.
+
+## React Compiler stops the loop, but only if the caller is compiled
+
+Compiling the original component with React Compiler also got it down to 1
+request, because the compiler memoizes the inline object in `UserList`. That
+only helps if the calling component gets compiled though, and the
+[React docs](https://react.dev/learn/react-compiler/introduction) still point to
+`useMemo` as the way to be sure an effect dependency doesn't change.
+
+## A custom lint rule can catch objects passed to custom hooks
 
 Things like typescript eliminate huge classes of bugs via static analysis, and
 typescript-eslint is able to push it even further by adding typed lints, but
-what about this class of bugs? It appears to only be able to be detected via
-heuristics. I was already a bit wary of using custom hooks in my code and this
-will make me think two or three more times about it, since the heuristic, while
-imperfect, can help. There are of course also other reasons this failure case
-could be triggered... a prop being used probably breaks the heuristic as well.
+what about this class of bugs?
 
-Are there other ways we can catch or fix this issue? Feel free to let me know.
-Maybe there are completely different programming paradigms that are needed to
-solve it.
+eslint-plugin-react-hooks 7.1.1 reports nothing for the original component, even
+with the `recommended-latest` config. But with typed lints, a rule can look for
+a useEffect dependency that is (1) a parameter of a custom hook and (2) not a
+primitive
+
+```js
+// hook-param-deps.js
+import { ESLintUtils } from '@typescript-eslint/utils'
+import ts from 'typescript'
+
+const { TypeFlags } = ts
+const primitive =
+  TypeFlags.StringLike |
+  TypeFlags.NumberLike |
+  TypeFlags.BigIntLike |
+  TypeFlags.BooleanLike |
+  TypeFlags.ESSymbolLike |
+  TypeFlags.Null |
+  TypeFlags.Undefined
+
+// refs are objects, but they keep the same identity between renders
+function isSafe(type) {
+  return type.isUnion()
+    ? type.types.every(isSafe)
+    : (type.flags & primitive) !== 0 || type.symbol?.name === 'RefObject'
+}
+
+export default {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      unstable:
+        "'{{name}}' is a non-primitive argument of a custom hook. If the caller creates it during render, this effect runs on every render",
+    },
+  },
+  create(context) {
+    const services = ESLintUtils.getParserServices(context)
+
+    function isHookParam(node) {
+      const ref = context.sourceCode
+        .getScope(node)
+        .references.find(r => r.identifier === node)
+      return ref?.resolved?.defs.some(
+        d => d.type === 'Parameter' && /^use[A-Z]/.test(d.node.id?.name ?? ''),
+      )
+    }
+
+    return {
+      'CallExpression[callee.name=/^use(Layout)?Effect$/]'(node) {
+        for (const dep of node.arguments[1]?.elements ?? []) {
+          if (
+            dep?.type === 'Identifier' &&
+            isHookParam(dep) &&
+            !isSafe(services.getTypeAtLocation(dep))
+          ) {
+            context.report({
+              node: dep,
+              messageId: 'unstable',
+              data: { name: dep.name },
+            })
+          }
+        }
+      },
+    }
+  },
+}
+```
+
+And to turn it on
+
+```js
+// eslint.config.js
+import tseslint from 'typescript-eslint'
+import hookParamDeps from './hook-param-deps.js'
+
+export default [
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { projectService: true },
+    },
+    plugins: { local: { rules: { 'hook-param-deps': hookParamDeps } } },
+    rules: { 'local/hook-param-deps': 'error' },
+  },
+]
+```
+
+On the original component it says
+
+```
+  14:7  error  'params' is a non-primitive argument of a custom hook. If the caller creates it during render, this effect runs on every render  local/hook-param-deps
+```
+
+It checks the hook and not the caller, so it also catches
+`const params = {...}; useFetchUsers(params)`.
+
+It does have false positives, because it can't tell whether a caller really
+passes a new object each time. In the JBrowse codebase it reports 30
+dependencies across about 90 effects, and about half of those are a long-lived
+`model` object that is fine to depend on. Those need an eslint-disable-next-line
+or an exception for that type in `isSafe`. It also misses `React.useEffect`,
+hooks written as arrow functions, and objects that come in as component props.
 
 ## Footnote 1: exhaustive-deps can check some custom hooks
 
@@ -128,9 +294,9 @@ exhaustive-deps with advanced configuration
 https://www.npmjs.com/package/eslint-plugin-react-hooks however it also
 recommends to just not do this
 
-## Footnote 2: Complex objects in useEffect dependencies
+## Footnote 2: Banning all non-primitive dependencies is too noisy
 
-Part of this issue is really the use of complex objects in useEffect hooks. I
-have half a mind to make a type-aware eslint rule that type checks all arguments
-to be primitives, and require an eslint-disable-next-line for any non-primitive
-object
+A simpler rule would be to report every useEffect dependency that isn't a
+primitive, wherever it comes from. That catches this bug too, but in JBrowse it
+makes 92 reports instead of 30, and many of them are refs and functions that
+don't change between renders.
