@@ -1,11 +1,11 @@
 ---
-title: LLMs are taking away all my responsibilities
+title: Any software is a prompt away, and it's like dying
 date: 2026-12-23
 ---
 
-There is a scene in the movie Jacob's Ladder (spoilers for a movie from 1990)
-where Louis the chiropractor is fixing Jacob's back, and he tells him what he
-says Meister Eckhart said about hell:
+In the movie Jacob's Ladder (spoilers for a movie from 1990) Louis the
+chiropractor is fixing Jacob's back, and he tells him what he says Meister
+Eckhart said about hell:
 
 > The only thing that burns in Hell is the part of you that won't let go of your
 > life; your memories, your attachments... they burn them all away. But they're
@@ -14,69 +14,63 @@ says Meister Eckhart said about hell:
 > you've made your peace, then the devils are really angels, freeing you from
 > the earth
 
-I keep thinking about this, but for LLMs
+I keep thinking about this, but for software
 
-They are taking away all my responsibilities. Writing the code, reading the
-code, remembering how it works, deciding what to do next. They're helping me,
-and they're also hurting me, and it's the same thing doing both
+Any software is a prompt away now. Not literally any, and not always a good
+version of it, but it's close enough that it messes with my head. It's like
+dying, but it's like being saved as well, and it's the same thing doing both
 
-## What I have handed over
+## Dying
 
-In May I wrote this in a draft that I never posted:
+In 2022 I [started making a music player](/posts/2022-09-05-rustmusicplayer/) to
+learn Rust. I wanted a table that shows the artist, track and album. I couldn't
+find example code for it, so I stumbled around, struggled for a while, and
+finally found a random link that had what I needed. Then I contributed an
+example back to the gtk4-rs repo so there would be one
 
-> This is where i'm at with coding. I just prompt. And then it comes back with
-> some ideas. And i don't even make a decision. i just say, do whatever you
-> think is best
+That was a normal way to spend your time. The struggling was how you got the
+software, and it's also how you became a person who knew how to make it. I
+invested years of my life into React that way
 
-Then in December I had Claude
-[go through my transcripts](/posts/2026-12-21-steering/), and somewhere between
-15% and 35% of my prompts were just that: continue, ok, do whatever you think is
-best. The rule that shows up the most in
-[the notes it keeps about me](/posts/2026-12-21-rules/) is "don't make me
-arbitrate". So I don't just let it take the decisions, I get annoyed when it
-tries to give one back
+<!-- TODO colin: how does it feel to look back at that now? is there a project
+of yours that would be a prompt today? -->
 
-## The angels
+If software is a prompt away, then that's the part that burns. The memories and
+the attachments
 
-I used to make video glitch art with real analog equipment. After moving like 5
-times I didn't have the equipment anymore. Then I asked Claude for a video
-synth, and [it nailed it from the first prompt](/posts/2026-12-22-minima/). I
-didn't write the shaders. If I had insisted on writing them myself, I probably
-still wouldn't have one
+## Being saved
 
-<!-- TODO colin: what is something you were glad to stop doing? -->
+I used to make analog video glitch art, and after moving like 5 times I didn't
+have the equipment anymore. Then I asked Claude for a video synth, and
+[it nailed it from the first prompt](/posts/2026-12-22-minima/)
 
-## The devils
+When I wrote about that, I said it could be seen as a massive and disappointing
+cheapening of analog video. It could! It also gave me back something I had lost
 
-I also tried to let Claude write a paper for me. It took the writing away, and
-the thinking went with it. What I got back was so unreadable that it poisoned my
-own brain against it, and I had to start over by hand
+<!-- TODO colin: what else exists now that you never would have made? -->
 
-<!-- TODO colin: what do you miss? is there something you used to know how to do,
-or a codebase you used to have in your head, that you don't anymore? -->
+## Devils and angels
 
-## Jacob was dying and I'm not
+Earlier this year I made
+[a list of things you should be doing](/posts/2026-09-15-youshould/), and the
+first two were:
 
-Louis says it's just a matter of how you look at it. That is good advice for
-Jacob, because (here's the spoiler) he's been dying the entire movie. He has
-nothing left to do except let go
+- You should be hating agentic coding
+- You should be enjoying agentic coding
 
-I still have to be here tomorrow. If I make my peace with everything, and let
-them take all of it, the code still has my name on it and somebody still has to
-answer for it when it's wrong
+I was joking, but that's the devils and the angels. If you're holding on to
+software as this precious thing that took you years to learn to make, you see
+devils tearing it away. If you've made your peace with that, they're freeing you
+to go make whatever you want
 
-So I think it matters which part is being torn away. Typing out the code, I can
-let go of that. If it hurts, that's probably just me being attached to being the
-person who types the code. But knowing what I want, and noticing when something
-isn't true, and caring whether it's any good...if those go, I don't think that's
-an angel
+The twist in the movie is that Jacob has been dying the entire time. All the
+demons he sees are from him fighting it. In the end he stops fighting, and his
+son takes him by the hand and they walk up the stairs into the light
 
-The hard part is that it feels the same either way. "Do whatever you think is
-best" is what I would say if I've made my peace, and it's also what I would say
-if I just stopped caring
+I don't know if I've made my peace. Some days it's devils and some days it's
+angels
 
-<!-- TODO colin: do you buy this ending? the other option is to go all the way
-with louis and say let it all go -->
+<!-- TODO colin: is that last bit true? which one is it today? -->
 
 _First drafted on December 23, 2026. This is LLM aided writing: the idea is
 mine, and Claude put together this draft from my notes and older posts_
