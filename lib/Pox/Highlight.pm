@@ -2,6 +2,8 @@ package Pox::Highlight;
 use strict;
 use warnings;
 use Exporter 'import';
+use Digest::SHA qw(sha1_hex);
+use File::Path qw(make_path);
 use File::Temp qw(tempfile);
 use Pox::Util;
 
@@ -35,11 +37,41 @@ sub arborium {
   return $html;
 }
 
+# Starting arborium for every code block dominates build time, so its output is
+# kept in ~/.cache/pox, keyed on the binary, the language and the code.
+my $cache = ($ENV{XDG_CACHE_HOME} || ($ENV{HOME} // '.') . '/.cache') . '/pox/highlight';
+my $binary;
+
+sub binary_id {
+  my ($path) = grep { -f && -x _ } map { "$_/arborium" } split /:/, $ENV{PATH} // '';
+  return '' unless defined $path;
+  return join ':', $path, (stat $path)[7, 9];
+}
+
+sub cached_arborium {
+  my ($code, $lang) = @_;
+  $binary //= binary_id();
+  my $file = "$cache/" . sha1_hex(join "\0", $binary, $lang, $code);
+  if (open my $fh, '<:raw', $file) {
+    local $/;
+    return <$fh> // '';
+  }
+  my $html = arborium($code, $lang);
+  return undef unless defined $html;
+  # Rename into place so a concurrent build never reads a partial entry.
+  eval {
+    make_path($cache);
+    write_file("$file.$$", $html);
+    rename "$file.$$", $file or die "cannot rename $file.$$: $!\n";
+  } or warn "highlight cache: $@";
+  return $html;
+}
+
 sub highlight_block {
   my ($code, $lang) = @_;
   return '<pre><code>' . esc_html($code) . '</code></pre>' if $lang eq '';
   my $name = $lang =~ tr/A-Z/a-z/r;
-  my $html = arborium($code, $ALIASES{$name} // $name) // esc_html($code);
+  my $html = cached_arborium($code, $ALIASES{$name} // $name) // esc_html($code);
   return '<pre><code class="language-' . esc_attr($lang) . "\">$html</code></pre>";
 }
 
