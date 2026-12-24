@@ -68,18 +68,20 @@ no_answer <- c("Says the phrase is cope", "Doesn't say")
 named <- setdiff(names(sort(tapply(said$pct, said$category, mean))), no_answer)
 said$category <- factor(said$category, levels = c(no_answer, named))
 said$site <- factor(said$site, levels = names(site_colors))
+groups <- c("Names a hard part", "Other responses")
+said$group <- factor(ifelse(said$category %in% no_answer, groups[2], groups[1]), levels = groups)
 b <- ggplot(said, aes(pct, category, fill = site)) +
   geom_col(position = position_dodge(reverse = TRUE), width = 0.8) +
-  geom_hline(yintercept = 2.5, linetype = "dashed", colour = "grey40") +
+  facet_wrap(~group, ncol = 1, scales = "free_y", space = "free_y") +
   scale_x_continuous(expand = expansion(mult = c(0, 0.05))) +
   scale_y_discrete(labels = scales::label_wrap(40)) +
   scale_fill_manual(values = site_colors, labels = c("reddit (74 comments)", sprintf("Hacker News (%d)", length(counted)))) +
   labs(x = "% of comments since 2024", y = NULL, fill = NULL, title = "What they say the hard part is") +
-  theme(legend.position = "bottom")
+  theme(legend.position = "bottom", strip.text = element_text(hjust = 0), panel.spacing.y = unit(14, "pt"))
 
 # free() lets the top chart use the full width instead of lining up with the long labels below
-p <- free(a) / b + plot_layout(heights = c(1, 0.95)) +
+p <- free(a) / b + plot_layout(heights = c(1, 1.2)) +
   plot_annotation(caption = "The top charts are through Nov 15, 2026. Claude sorted the comments into categories, and one comment can be in several") &
   theme(text = element_text(size = 14), plot.title = element_text(size = 15), plot.title.position = "plot",
     panel.grid.major.x = element_line())
-ggsave(commandArgs(TRUE)[1], p, width = 11, height = 9.5, dpi = 150)
+ggsave(commandArgs(TRUE)[1], p, width = 11, height = 10.5, dpi = 150)
