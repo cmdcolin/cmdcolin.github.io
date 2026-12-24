@@ -14,34 +14,36 @@ hn$date <- as.Date(hn$date)
 hn$wording <- factor(hn$wording, levels = names(wording_colors))
 recent <- hn[hn$date >= "2020-01-01", ]
 
+# One thread arguing about the phrase has far more matches than any other,
+# so both charts over time leave it out
+in_thread <- recent$story_id == insult_thread
+thread_comments <- sum(in_thread)
+recent <- recent[!in_thread, ]
+
 # Comments per week
 recent$week <- as.Date(cut(recent$date, "week"))
 weekly <- as.data.frame(table(week = recent$week, wording = recent$wording))
 weekly$week <- as.Date(weekly$week)
-spike <- max(table(recent$week))
-spike_week <- as.Date(names(which.max(table(recent$week))))
 a <- ggplot(weekly, aes(week + 3, Freq, fill = wording)) +
   geom_col(width = 7) +
-  annotate("text", x = spike_week - 25, y = spike - 1, hjust = 1, vjust = 1, size = 4.2, lineheight = 0.95,
-    label = "Mostly from one thread:\n\"Code was never the hard part\"\nis an insult to all programmers") +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.04))) +
+  scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0, 0.04))) +
   scale_fill_manual(values = wording_colors, labels = wording_labels) +
   labs(x = NULL, y = "Comments per week", fill = NULL,
-    title = "Hacker News comments saying code was never the hard part, by week") +
+    title = "Hacker News comments saying code was never the hard part, by week",
+    subtitle = sprintf("Leaves out %d comments from one August 2026 thread arguing about the phrase", thread_comments)) +
   theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
 
-# Comments per million by year, without the one big thread
+# Comments per million by year
 totals <- read.csv("hn_totals.csv")
 per_year <- tapply(totals$posts_and_comments, substr(totals$quarter, 1, 4), sum)
-rest <- recent[recent$story_id != insult_thread, ]
-yearly <- as.data.frame(table(year = format(rest$date, "%Y"), wording = rest$wording))
+yearly <- as.data.frame(table(year = format(recent$date, "%Y"), wording = recent$wording))
 yearly$rate <- 1e6 * yearly$Freq / per_year[as.character(yearly$year)]
 b <- ggplot(yearly, aes(year, rate, fill = wording)) +
   geom_col(position = "dodge", show.legend = FALSE) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
   scale_fill_manual(values = wording_colors) +
-  labs(x = NULL, y = "Per million posts and comments", title = "By year, without the big thread")
+  labs(x = NULL, y = "Per million posts and comments", title = "By year, also without that thread")
 
 # What people say the hard part is
 reddit <- read.csv("reddit_counts.csv")
