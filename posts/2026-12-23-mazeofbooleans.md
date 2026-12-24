@@ -3,119 +3,116 @@ title: Escape the maze of booleans
 date: 2026-12-23
 ---
 
-**TL;DR:** it's easy to add one more boolean every time someone wants a new
-option, and after a few years your configuration is a maze. Before you add
-another one, check if it is really something else:
+**TL;DR:** configuration tends to grow organically. Someone wants a new option,
+so a boolean gets added, and each one makes sense on its own. After a few years
+there are a lot of them, added by different people in different styles, and the
+system is awkward and inconsistent:
 
-- One choice out of a few
-- A filter
-- A field in your data
-- Several settings at once
+- `hideXylophone` sits next to `showZebra`
+- Some booleans only matter when another one is on, and some contradict each
+  other
+- Little groups of related settings have formed, each with its own conventions
 
-If it really is just on or off, name the thing and give it a `show` or an
-`enabled`, instead of having a mix of `hideXylophone` and `showZebra`
-
-My example is [JBrowse](https://jbrowse.org), a genome browser I work on. It
-draws DNA data on tracks, and each track has settings. You don't need to know
-any genomics for this. v4 is the old version with the maze, and we redesigned
-the settings for v5, which is still a release candidate
+A lot of these booleans turn out to be something else: one choice out of a few,
+a filter, a field in the data, or several settings at once. The ones that really
+are just on or off are easier to follow when they all have the same style of
+name
 
 ## Some booleans are really one choice
 
-JBrowse v4 had `useGenomicPositions: true`. The name doesn't tell you what you
-get when it's false, which was to draw everything in columns of equal width. In
-v5 it is `variantLayout`, and you pick `"genomic"` or `"columns"`
+An app starts with `darkMode: true`. The name doesn't tell you what you get when
+it's false. Then someone needs a high contrast theme, so there is a
+`highContrast: true` too, and now you have to work out what happens if both are
+on
 
-It also had `fitToHeight: true`, which is now `heightMode: "fit"` or `"fixed"`.
-Other tracks can also use `"grow"`. With booleans, you'd need a `growToHeight`
-too, and then you'd have to work out what happens if both are on
+As one choice, it is `theme`, and you pick `"light"`, `"dark"` or
+`"highContrast"`
 
 Some things that help when naming the choices:
 
 - **Name the setting after what you are choosing, and not after one of the
-  answers.** There is no room in `fitToHeight` for `"grow"`, but `heightMode`
-  has room
-- **Don't make 'off' one of the options.** v4 had a `subfeatureLabels` that was
-  `"none"`, `"below"` or `"overlay"`. In v5 it is a `show` and a `placement`, so
-  turning the labels off doesn't lose where you had them
-- **Check that nobody wants two of the options at once.** If they do, it is two
-  settings
+  answers.** There is no room in `darkMode` for a third theme, but `theme` has
+  room
+- **Don't make 'off' one of the options.** If `labels` is `"none"`, `"below"` or
+  `"overlay"`, then turning the labels off loses where you had them. With a
+  `show` and a `placement`, it doesn't
+- **Keep it as two settings if people want two of the options at once.** Bold
+  and italic are not one choice
 
 ## Some booleans are really filters
 
-These three settings from v4 were on three different ways of drawing the same
-DNA data, each with its own name and its own code:
+These tend to get added one at a time, each with its own name and its own code:
 
 ```
-drawInter: false        // hide links to other chromosomes
-drawSingletons: false   // hide pieces of DNA with no partner
-minArcScore: 5          // hide arcs with a score under 5
+hideArchived: true     // hide old items
+showDrafts: false      // hide unfinished items
+minPriority: 3         // hide items with a priority under 3
 ```
 
-The last one is a number, but all three say which records you want to see. In
-v5, they are entries in one list:
+The last one is a number, but all three say which items you want to see. They
+can be entries in one list:
 
 ```json
 {
   "filter": [
-    { "field": "connection.interchrom", "equal": false },
-    { "field": "alone", "equal": false },
-    { "field": "junction.reads", "gte": 5 }
+    { "field": "archived", "equal": false },
+    { "field": "draft", "equal": false },
+    { "field": "priority", "gte": 3 }
   ]
 }
 ```
 
 ## Some booleans are really a field in your data
 
-It's tempting to add a `colorByStrand`, and then a `colorByScore`, and so on.
-But they are all saying that the color comes from a field in the data, so you
-can just name the field:
+A chart gets a `colorByStatus`, and then a `colorByPriority`, and so on. But
+they are all saying that the color comes from a field in the data, so you can
+just name the field:
 
 ```json
 {
-  "encoding": {
-    "color": { "field": "strand" }
-  }
+  "color": { "field": "status" }
 }
 ```
 
-You can also write the short version, `"color": "strand"`, and turn it into the
+You can also allow a short version, `"color": "status"`, and turn it into the
 full version when you want to add a scale or a legend
 
 ## Some booleans are really several settings
 
-v4 had `drawCloud: true`, which switched to a different kind of plot. In v5, you
-get about the same plot from three settings (a `rule` is just a line):
+A `compactMode: true` might hide the sidebar, shrink the text and tighten the
+rows, all at once. Written out, it is three settings:
 
 ```json
 {
-  "pileup": { "show": false },
-  "readConnections": { "show": true, "mark": "rule" }
+  "sidebar": { "show": false },
+  "text": { "size": "small" },
+  "rows": { "spacing": "tight" }
 }
 ```
 
-It's fine to have a shortcut for this, and our menu still has one. The problem
-is when the shortcut is all you have, and you can't change one of the parts
+It's fine to have a shortcut for this. The problem is when the shortcut is all
+you have, and you can't change one of the parts
 
-## For the rest, name the thing and give it a `show`
+## For plain on/off settings, name the thing and give it a `show`
 
 Some things really are just on or off, and a boolean is fine for those. Then the
-problem is just the names. In v4, one view had a `hideHeader`, and another view
-had a `showHeader`. You have to remember which is which, and `hideHeader: false`
-is a double negative
+problem is just the names. When one screen has a `hideHeader` and another has a
+`showHeader`, you have to remember which is which, and `hideHeader: false` is a
+double negative
 
-In v5, the things we draw have names, and you turn them on and off with `show`:
+If the things on the screen have names, you can turn them all on and off the
+same way:
 
-| v4                                  | v5                            |
-| ----------------------------------- | ----------------------------- |
-| `hideHeader: true`                  | `header.show: false`          |
-| `showSoftClipping: true`            | `pileup.softclips.show: true` |
-| `drawCigar: false`                  | `indels.show: false`          |
-| `displayDirectionalChevrons: false` | `chevrons.show: false`        |
+| Before                   | After                  |
+| ------------------------ | ---------------------- |
+| `hideHeader: true`       | `header.show: false`   |
+| `showGridLines: true`    | `gridLines.show: true` |
+| `drawLegend: false`      | `legend.show: false`   |
+| `displayTooltips: false` | `tooltips.show: false` |
 
-This also gives you a place to put the next option. The header can have an
-`overview` inside of it with its own `show`, where v4 had a second boolean named
-`hideHeaderOverview`
+This also gives you a place to put the next option. The header can have a
+`search` inside of it with its own `show`, instead of a second boolean named
+`hideHeaderSearch`
 
 Outside of drawing, `enabled` works the same way. If a program has a `noCache`
 and an `enableRetry`, those could be `cache.enabled` and `retry.enabled`
@@ -124,13 +121,11 @@ and an `enableRetry`, those could be `cache.enabled` and `retry.enabled`
 
 Someone may have already worked out the words for your kind of problem. For
 plots, that is the grammar of graphics, where you say which field in your data
-sets the position, the color and so on. We mostly use the words from
-[Vega-Lite](https://vega.github.io/vega-lite/), and also took inspiration from
-[GenomeSpy](https://genomespy.app), [Gosling](https://gosling-lang.org) and
-[ggplot2](https://ggplot2.tidyverse.org)
+sets the position, the color and so on.
+[Vega-Lite](https://vega.github.io/vega-lite/) and
+[ggplot2](https://ggplot2.tidyverse.org) both work this way
 
-You can borrow the words without building the whole engine. Each kind of track
-in JBrowse still has its own drawing code
+You can borrow the words without building the whole engine
 
 If your options are mostly about which records you get, look at how query
 languages do filters. If they are mostly timeouts and file paths, there might
@@ -144,13 +139,14 @@ not be a language for that, and then it's just the naming that will help you
   guess, type and search for. VS Code has something in between, with keys like
   `editor.minimap.enabled`, which are flat but still say what they belong to
 - **Lists and nested objects are harder to override.** You need rules for how
-  they combine with the defaults. When we first did the filter list, writing
-  your own filter threw away all of the default ones without telling you. Now it
-  only replaces the defaults for the fields you wrote
-- **It's a lot of work, and other people have to change too.** It took us more
-  than a month. JBrowse v5 rewrites the old names when it opens a v4 config, but
-  a few old settings had no equivalent, and we can't rewrite other people's
-  plugins
+  they combine with the defaults. For example, if someone writes their own
+  filter, it could replace all of the default ones, or only the ones for the
+  same field
+- **It's a lot of work, and other people have to change too.** We did this for
+  [JBrowse](https://jbrowse.org), a genome browser I work on, and it took more
+  than a month. The new version rewrites the old names when it opens an old
+  config, but a few old settings had no equivalent, and we can't rewrite other
+  people's plugins
 
 I still think it's better. You can express a lot more with it, and the
 configuration is one cohesive design, where before it was whatever had grown
