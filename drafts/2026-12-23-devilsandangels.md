@@ -32,20 +32,14 @@ finally found a random link that had what I needed. Then I contributed an
 example back to the gtk4-rs repo so there would be one
 
 That was a normal way to spend your time. The struggling was how you got the
-software, and it's also how you became a person who knew how to make it. I
-invested years of my life into React that way
-
-When something like that is a prompt away, that's the part that burns. The
-memories and the attachments
+software, and it's also how you learned to make it. I invested years of my life
+into React that way. A lot of that is a prompt away now
 
 Unfortunately the music player is now unused, because I just listen to music on
 YouTube. I don't think it ever really recapitulated what I wanted it to be. But
 then again, I don't know if it could have, because I was already quite used to
 the YouTube experience, which is unfortunate. I just don't download MP3s like I
 used to
-
-I could probably prompt my way to a better music player now, but that wouldn't
-make me a person who downloads MP3s again
 
 ## Being saved
 
@@ -72,11 +66,6 @@ I was joking, but that's the devils and the angels
 The twist in the movie is that Jacob has been dying the entire time. All the
 demons he sees are from him fighting it. In the end he stops fighting, and his
 son takes him by the hand and they walk up the stairs into the light
-
-I don't know if I've made my peace. Some days it's devils and some days it's
-angels
-
-<!-- TODO colin: is that last bit true? which one is it today? -->
 
 _First drafted on December 23, 2026. This is LLM aided writing: the idea is
 mine, and Claude put together this draft from my notes and older posts_
