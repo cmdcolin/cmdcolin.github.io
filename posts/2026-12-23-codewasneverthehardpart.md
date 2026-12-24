@@ -3,7 +3,7 @@ title: A data analysis of 'Code was never the hard part'
 date: 2026-12-23
 ---
 
-![Hacker News comments saying code was never the hard part by half month and by year, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
+![Hacker News comments saying code was never the hard part by half month, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
 
 A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
@@ -14,8 +14,9 @@ lobste.rs, and what people say the hard part is
 - The wording is old. On Hacker News, the "hard part" version shows up by
   [2013](https://news.ycombinator.com/item?id=5522990) and the "bottleneck"
   version by [2010](https://news.ycombinator.com/item?id=1415600)
-- It was rare for years, then took off in 2025 and again in 2026, even leaving
-  out the one big thread arguing about it
+- It was rare for years, then took off in 2025 and again in 2026. Even leaving
+  out the one big thread arguing about it, Hacker News went from 4 comments in
+  2024 to 41 in 2025 and 126 in 2026 through Nov 20
 - Posts and threads about it:
   - [Generating code was never the hard part](https://nick.scialli.me/blog/generating-code-was-never-the-hard-part/)
   - ["Code was never the hard part" is an insult to all programmers](https://news.ycombinator.com/item?id=49222189)
@@ -70,11 +71,12 @@ hard part was always something else and typing was just where the time went
 
 - reddit: Arctic Shift archive, 5 programming subreddits, 2024 to Nov 2026. A
   capped sample, checked by Claude for false matches, so not charted over time
-- Hacker News: Algolia exact phrase search for 18 variants, normalized by total
-  posts and comments. Claude read each comment since 2024 to sort it into the
-  hard part categories. Older ones weren't checked, so a few may be false
+- Hacker News: Algolia exact phrase search for 18 variants. The site had 3.7 to
+  4.6 million posts and comments every year since 2020, so the rise isn't from
+  the site getting busier. Claude read each comment since 2024 to sort it into
+  the hard part categories. Older ones weren't checked, so a few may be false
   matches
-- The two charts over time leave out 45 comments from
+- The chart over time leaves out 45 comments from
   [one thread](https://news.ycombinator.com/item?id=49222189) arguing about the
   phrase, since it hid the rest of the trend. The hard part tally includes them,
   and dropping them would move each category by 3 points at most
