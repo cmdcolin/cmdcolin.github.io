@@ -119,8 +119,7 @@ ls -l /proc/[0-9]*/cwd 2>/dev/null | grep '(deleted)'
 After stopping the tsservers and those Astro servers, my swap use went from 34GB
 to 12GB in a few seconds.
 
-See also:
-[Strategies for scaling up agentic coding](/posts/2026-12-23-scalingagents)
+See also: [Notes on scaling up agentic coding](/posts/2026-12-23-scalingagents)
 
 _First drafted on December 22, 2026. This is LLM aided writing, made with Claude
 Code_

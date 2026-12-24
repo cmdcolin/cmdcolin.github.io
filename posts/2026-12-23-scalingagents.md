@@ -258,7 +258,7 @@ Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
 busy computer after we added more checks, so we later moved the slowest ones to
 CI
 
-## Replace a maze of booleans with one design
+## Replace a maze of booleans with one design so agents stop adding more
 
 This one is about the code and not the computer. It's easy to add one more
 boolean every time you want a new option, and agents can add them very fast.
