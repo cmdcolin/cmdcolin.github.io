@@ -61,8 +61,15 @@ option, a busy few days of agents can still fill your disk, so check on it with
 
 The [typescript-lsp plugin][3] for Claude Code starts a separate TypeScript
 server (tsserver) for every session. I had 7 of them using 24GB between them,
-and my computer was swapping badly. In about 500 session logs, Claude had never
-once called the tool that the plugin adds. It just used grep
+and my laptop only has 32GB of RAM. The Claude sessions, dev servers, tests and
+browser need memory too, so all together it was well over 32GB
+
+When that happens, Linux moves some of the memory to swap, which is a file on
+your disk. That keeps programs from crashing, but the disk is a lot slower than
+RAM, so everything gets slow. I had 34GB in swap at one point
+
+I don't think the plugin was helping either. In about 500 session logs, Claude
+had never once called the tool that it adds. It just used grep
 
 It isn't on by default, but Claude Code can offer to install it, so you might
 have said yes and forgotten. Run `/plugin` to see if you have it, and this to
