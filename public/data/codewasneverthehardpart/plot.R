@@ -21,24 +21,29 @@ in_thread <- recent$story_id == insult_thread
 thread_comments <- sum(in_thread)
 recent <- recent[!in_thread, ]
 
-# Comments per month, with months that had none filled in as zero so the smooth sees them.
+# Comments per half month (1st to 15th, 16th on), with empty ones filled in as zero so the
+# smooth sees them. The data stops on Nov 20, so the unfinished half month after Nov 15 is left out.
 # A Poisson smooth suits small counts and can't go below zero
-months <- seq(as.Date("2020-01-01"), max(recent$date), by = "month")
-recent$month <- factor(format(recent$date, "%Y-%m-01"), levels = as.character(months))
-monthly <- as.data.frame(table(month = recent$month, wording = recent$wording))
-monthly$month <- as.Date(monthly$month)
-both <- aggregate(Freq ~ month, monthly, sum)
+months <- seq(as.Date("2020-01-01"), as.Date("2026-11-01"), by = "month")
+halves <- sort(c(months, months + 15))
+halves <- halves[halves < as.Date("2026-11-16")]
+in_halves <- recent[recent$date < as.Date("2026-11-16"), ]
+in_halves$half <- factor(as.character(halves[findInterval(in_halves$date, halves)]), levels = as.character(halves))
+counts <- as.data.frame(table(half = in_halves$half, wording = in_halves$wording))
+counts$half <- as.Date(counts$half)
+both <- aggregate(Freq ~ half, counts, sum)
 both$wording <- "both"
-a <- ggplot(rbind(monthly, both), aes(month + 15, Freq, colour = wording)) +
-  geom_point(data = monthly, size = 2, alpha = 0.45, position = position_dodge(width = 14)) +
+a <- ggplot(rbind(counts, both), aes(half + 7, Freq, colour = wording)) +
+  geom_line(data = both, linewidth = 0.4, alpha = 0.6) +
+  geom_point(data = counts, size = 1.8, alpha = 0.45, position = position_dodge(width = 7)) +
   geom_smooth(method = "gam", formula = y ~ s(x), method.args = list(family = poisson), se = FALSE, linewidth = 1.5) +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
   scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0.03, 0.04))) +
   scale_colour_manual(values = c(both = "grey25", wording_colors), breaks = c("both", names(wording_colors)),
     labels = c("Both combined", wording_labels)) +
-  labs(x = NULL, y = "Comments per month", colour = NULL,
-    title = "Hacker News comments saying code was never the hard part, by month",
-    subtitle = sprintf("Dots are monthly counts, lines are smoothed. Leaves out one big August 2026 thread (%d comments)", thread_comments)) +
+  labs(x = NULL, y = "Comments per half month", colour = NULL,
+    title = "Hacker News comments saying code was never the hard part, by half month",
+    subtitle = sprintf("Dots and thin line are raw counts, thick lines are smoothed. Leaves out one big August 2026 thread (%d comments)", thread_comments)) +
   theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
 
 # Comments per million by year
@@ -74,7 +79,7 @@ c <- ggplot(said, aes(pct, category, fill = site)) +
   theme(legend.position = "bottom")
 
 p <- a / (b | c) + plot_layout(heights = c(1, 1.15)) +
-  plot_annotation(caption = "2026 is through Nov 20. Claude sorted the comments into categories, and one comment can be in several") &
+  plot_annotation(caption = "Data is through Nov 20, 2026 (Nov 15 in the top chart). Claude sorted the comments into categories, and one comment can be in several") &
   theme(text = element_text(size = 14), plot.title = element_text(size = 15), plot.title.position = "plot",
     panel.grid.major.x = element_line())
 ggsave(commandArgs(TRUE)[1], p, width = 11, height = 9.5, dpi = 150)

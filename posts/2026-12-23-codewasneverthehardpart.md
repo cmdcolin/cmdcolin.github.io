@@ -3,7 +3,7 @@ title: A data analysis of 'Code was never the hard part'
 date: 2026-12-23
 ---
 
-![Hacker News comments saying code was never the hard part by month and by year, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
+![Hacker News comments saying code was never the hard part by half month and by year, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
 
 A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
