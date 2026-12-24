@@ -26,9 +26,11 @@ two ways to avoid this:
 
 I saw an infographic that said LSP saves tokens, so I've been testing the
 [typescript-lsp plugin][2] on and off. I don't think it worked for me. When I
-looked through my logs, Claude hadn't used it once, and it starts a separate
-TypeScript server for every session. Those were using 24GB of my 32GB of memory.
-Oops
+looked through my logs, Claude hadn't used it once
+
+It also starts a separate TypeScript server for every session. Those used 24GB
+of my 32GB of memory by themselves, and then the tests, lint and command line
+typechecks ran on top of that. Oops
 
 You can run `/plugin` to see if you have it. If you don't need it, this turns it
 off:
