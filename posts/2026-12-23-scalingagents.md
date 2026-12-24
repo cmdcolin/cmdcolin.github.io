@@ -3,11 +3,16 @@ title: Notes on scaling up agentic coding
 date: 2026-12-23
 ---
 
-**TL;DR:** if you run a bunch of Claude Codes at once, your computer becomes the
-bottleneck. You can make each session use less, or add more computers
+**TL;DR:** if you run a bunch of Claude Codes at once, your computer runs out of
+memory, and there is more code than you can check by hand. These are my notes
+on:
 
-My laptop has 32GB of RAM and 8 cores, and as I write this its load average is
-35
+- Making each session use less memory and CPU
+- Sending the tests to other computers
+- Stopping agents from breaking main, or each other's work
+
+My laptop has 32GB of RAM and 8 cores (16 threads). As I write this its load
+average is 35, about twice what it can run at once
 
 ## Fixing Ubuntu's RAM backed tmpfs with heavy Claude Code usage
 
@@ -20,11 +25,12 @@ Filesystem      Size  Used Avail Use% Mounted on
 tmpfs            16G   16G     0 100% /tmp
 ```
 
-On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a small
-RAM disk, capped at half your RAM ([source][1]). Claude Code keeps a scratchpad
+On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a RAM
+disk, capped at half your RAM ([source][1]). Claude Code keeps a scratchpad
 directory there for each session, and the tests and builds it runs often write
-there too. One of my sessions had a 3.8GB scratchpad. There are two ways to fix
-this
+there too. One of my sessions had a 3.8GB scratchpad, so it doesn't take many
+like that to fill it, and those files use memory that your sessions need. There
+are two ways to fix this
 
 **Option (a): configure Claude Code to not use /tmp.** Make a directory on your
 disk, e.g. `mkdir -p ~/.cache/claude-tmp`, and add an alias to your `~/.bashrc`
@@ -46,33 +52,10 @@ effect the next time you reboot, and you can undo it with `unmask`:
 sudo systemctl mask tmp.mount
 ```
 
-Either way, old scratchpads pile up. A
-[hook](https://code.claude.com/docs/en/hooks) is a command that Claude Code runs
-for you at certain moments, and this one deletes scratchpad files that haven't
-changed in 2 weeks, every time a session starts. It goes in
-`~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "find /tmp/claude-$(id -u) -type f -ctime +13 -delete",
-            "async": true
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-If you resume a session older than that, its scratchpad files are gone, and a
-git clone in there may be broken. If you went with option (a), point it at
-`~/.cache/claude-tmp/claude-$(id -u)` instead
+Ubuntu deletes files in /tmp that haven't been used in 10 days, but it won't do
+that for the folder in option (a), so clean that one up yourself. With either
+option, a busy few days of agents can still fill your disk, so check on it with
+`du -sh /tmp/claude-*` (or `~/.cache/claude-tmp` for option (a))
 
 ## Turn off the TypeScript plugin to save memory in every session
 
@@ -91,6 +74,19 @@ turn it off:
 
 `ps` and `top` can hide this problem, because their RES/RSS column leaves out
 swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out
+
+## Give each agent a git worktree so they don't edit over each other
+
+A [worktree](https://git-scm.com/docs/git-worktree) is a separate folder for a
+branch, so agents don't edit the same files at the same time. A few traps:
+
+- Don't symlink `node_modules` from your main checkout to save space. With pnpm,
+  an install in the worktree can rewrite the main one, and it breaks when the
+  worktree is deleted
+- Tell agents not to use `git stash`. The stash is shared between all worktrees,
+  so one agent can pop another one's changes
+- Delete worktrees when they're done. That also lets the hook below stop their
+  dev servers
 
 ## Stop leftover dev servers with a hook to get memory back
 
@@ -111,15 +107,24 @@ done 2>/dev/null
 exit 0
 ```
 
-Save it as `~/.claude/kill-orphans.sh`, run `chmod +x` on it, and add it next to
-the `find` command, as a second entry in the inner `"hooks"` list:
+Save it as `~/.claude/kill-orphans.sh` and run `chmod +x` on it. A
+[hook](https://code.claude.com/docs/en/hooks) is a command that Claude Code runs
+for you at certain moments, and this one runs the script every time a session
+starts. It goes in `~/.claude/settings.json`:
 
 ```json
-{ "type": "command", "command": "~/.claude/kill-orphans.sh" }
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [{ "type": "command", "command": "~/.claude/kill-orphans.sh" }]
+      }
+    ]
+  }
+}
 ```
 
-It leaves servers in folders that still exist alone, so delete your worktrees
-when you're done with them
+It leaves servers in folders that still exist alone
 
 ## Make lint, typecheck and tests fast because agents run them constantly
 
@@ -145,9 +150,10 @@ check that the faster tests still failed
 
 ## Queue heavy jobs so your computer doesn't swap
 
-Even with a faster typecheck, a dozen agents running one at the same time can
-make your computer swap. It is faster overall if they wait in line. This script
-runs any command, but only lets two of them run at a time:
+Even with a faster typecheck, a dozen agents running one at the same time is
+about 19GB of memory (12 x 1.6GB), which can make your computer swap. It is
+faster overall if they wait in line. This script runs any command, but only lets
+two of them run at a time:
 
 ```bash
 #!/bin/bash
@@ -181,7 +187,7 @@ the command and tells Claude what to run instead. Save it as
 ```bash
 #!/bin/bash
 cmd=$(jq -r '.tool_input.command')
-re='(^|[;&|] *)(npx |pnpm (exec )?)?tsc( |$)'
+re='(^|[;&|] *)(timeout [^ ]+ )?(npx |pnpm (exec )?)?tsc( |$)'
 if [[ $cmd =~ $re ]]; then
   echo "Don't run tsc directly. Run: pnpm typecheck" >&2
   exit 2
@@ -258,13 +264,16 @@ rsync -a --delete --exclude .git --exclude node_modules \
   ssh testbox "cd $dir && pnpm install && pnpm test"
 ```
 
-This includes uncommitted changes, and mostly skips what's in your .gitignore
-(`!` lines don't work). Each worktree gets its own folder, so agents don't
-overwrite each other. It also deletes files there that you don't have locally,
-so only use those folders for this. Put it in a script, and tell Claude about it
-in your CLAUDE.md, e.g. "run the full tests with ./test-remote.sh, not on this
-computer". Claude can do everything your user can do on that computer, so make
-it a separate account if there is anything you care about on there
+- It includes uncommitted changes, and mostly skips what's in your .gitignore
+  (`!` lines don't work)
+- Each worktree gets its own folder, so agents don't overwrite each other
+- It deletes files there that you don't have locally, so only use those folders
+  for this
+- Claude can do everything your user can do on that computer, so make it a
+  separate account if there is anything you care about on there
+
+Put it in a script, and tell Claude about it in your CLAUDE.md, e.g. "run the
+full tests with ./test-remote.sh, not on this computer"
 
 ### Let Claude pick a computer that is free
 
@@ -285,7 +294,7 @@ Some things we ran into:
   it has a different temp folder and its disk ignores upper/lower case in
   filenames
 
-## Add gates so agents can't push broken code
+## Check code around each push so agents don't break main
 
 With this many agents, I can't check everything by hand, so the computer has to
 catch the basic stuff:
@@ -299,9 +308,9 @@ catch the basic stuff:
 - **Watching CI after a push.** A Claude Code hook waits for CI to finish, and
   wakes the agent up if it fails, so it can fix it
 
-Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
-busy computer after we added more checks, so we later moved the slowest ones to
-CI
+The pre-push hook can get slow though. Ours went from about 4 minutes to 6 and a
+half on a busy computer after we added more checks, so we later moved the
+slowest ones to CI
 
 ## Replace a maze of booleans with one design so agents stop adding more
 
@@ -316,18 +325,6 @@ about how that came about in
 [my post on steering Claude](/posts/2026-12-21-steering). Now if an agent knows
 how to filter or color one kind of track, it knows how to do it on the others,
 and a new option is often another field in a filter instead of another boolean
-
-## Give each agent a git worktree so they don't edit over each other
-
-A [worktree](https://git-scm.com/docs/git-worktree) is a separate folder for a
-branch, so agents don't edit the same files at the same time. A few traps:
-
-- Don't symlink `node_modules` from your main checkout to save space. With pnpm,
-  an install in the worktree can rewrite the main one, and it breaks when the
-  worktree is deleted
-- Tell agents not to use `git stash`. The stash is shared between all worktrees,
-  so one agent can pop another one's changes
-- Delete worktrees when they're done, and the dev servers that go with them
 
 ## Keep backups in case an agent deletes something
 
