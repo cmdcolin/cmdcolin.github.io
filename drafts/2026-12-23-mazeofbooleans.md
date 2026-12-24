@@ -250,8 +250,7 @@ will help you
   settings have no equivalent and get dropped, like `hideSmallIndels`, and we
   can't rewrite a plugin that reads a setting by its old name
 - **It's a lot of work.** For JBrowse it took more than a month of upgrading one
-  part after another, and we aren't done. Our main view still has a `hideHeader`
-  next to a `showCenterLine`
+  part after another
 - **You might not need it.** If you only have a few options, fixing the names
   might be all you need, or you can leave them alone
 
