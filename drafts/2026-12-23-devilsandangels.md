@@ -48,7 +48,7 @@ cheapening of analog video. It could! It also gave me back something I had lost
 
 <!-- TODO colin: what else exists now that you never would have made? -->
 
-## Hating and enjoying agentic coding
+## Making peace
 
 Earlier this year I made
 [a list of things you should be doing](/posts/2026-09-15-youshould/), and the
