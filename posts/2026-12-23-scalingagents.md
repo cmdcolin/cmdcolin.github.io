@@ -115,12 +115,6 @@ a Claude Code hook that waits for CI after each push and tells you if it
 fails, so you can fix it
 </blockquote>
 
-## Keep backups
-
-I used to not have good backup hygiene, but I had Claude help me set up a
-Raspberry Pi with some leftover hard drives attached to it, using
-[restic](https://restic.net). Boom. Backups
-
 See also:
 [Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
 
