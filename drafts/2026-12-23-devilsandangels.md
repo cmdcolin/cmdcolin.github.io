@@ -31,18 +31,23 @@ find example code for it, so I stumbled around, struggled for a while, and
 finally found a random link that had what I needed. Then I contributed an
 example back to the gtk4-rs repo so there would be one
 
+I also made [ytshuffle](https://github.com/cmdcolin/ytshuffle) by hand, which
+runs in the browser and uses the YouTube API to shuffle all the videos from a
+channel. That was quite laborious too
+
 That was a normal way to spend your time. The struggling was how you got the
 software, and it's also how you learned to make it. I invested years of my life
 into React that way. A lot of that is a prompt away now
 
-Unfortunately the music player is now unused, because I just listen to music on
-YouTube. I don't think it ever really recapitulated what I wanted it to be. But
-then again, I don't know if it could have, because I was already quite used to
-the YouTube experience, which is unfortunate. I just don't download MP3s like I
-used to
+Later I used Claude to enhance the two and combine them. Now
+[the music player](https://github.com/cmdcolin/fml9000) has YouTube in it, and
+it works in the browser, so you can browse your local music and YouTube together
 
-I even added YouTube to the app, and made it work in the browser, so you can
-browse your local music and YouTube together. It still doesn't interest me
+It still doesn't interest me. Unfortunately the music player is unused, because
+I just listen to music on YouTube. I don't think it ever really recapitulated
+what I wanted it to be. But then again, I don't know if it could have, because I
+was already quite used to the YouTube experience, which is unfortunate. I just
+don't download MP3s like I used to
 
 ## Being saved
 
