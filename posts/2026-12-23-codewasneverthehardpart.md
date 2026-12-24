@@ -1,6 +1,6 @@
 ---
 title: A data analysis of 'Code was never the hard part'
-date: 2026-11-20
+date: 2026-12-23
 ---
 
 A common refrain in debates about AI and programming jobs is "code was never the
