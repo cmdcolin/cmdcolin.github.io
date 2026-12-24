@@ -74,6 +74,9 @@ hard part was always something else and typing was just where the time went
   posts and comments. Claude read each comment since 2024 to sort it into the
   hard part categories. Older ones weren't checked, so a few may be false
   matches
+- The two charts over time leave out 45 comments from
+  [one thread](https://news.ycombinator.com/item?id=49222189) arguing about the
+  phrase, since it hid the rest of the trend. The hard part tally includes them
 - lobste.rs: site search, too few hits to chart
 - The two sites were tallied separately, and HN comments tend to name more
   things, so the order of the bars means more than the gaps between sites
