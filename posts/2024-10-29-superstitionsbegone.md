@@ -7,7 +7,7 @@ date: 2024-10-29
 
 [adapted from](https://creazilla.com/media/emoji/47538/crossed-fingers)
 
-## Very superstitious
+## Superstitious if-statements
 
 As a codebase grows, it often ends up accumulating a lot of what one might call
 'superstitious' if-statements. They might have even 'fixed a bug' a long time
@@ -34,10 +34,8 @@ you can. Even if you have to disable some of the rules from the ruleset, the
 rule packs are full of goodies that are often worth enabling!
 
 Now, I know it's a bit low effort to blog about lint rules as often as I do, but
-I think these rule packs are probably a bit underused by the community, and
-additionally...
-
-I also wanted to cover...the catch
+I think these rule packs are probably a bit underused by the community. This
+rule also has a catch, which is that it needs another setting to work well
 
 ## You should probably make `noUncheckedIndexedAccess:true` to use this rule
 
@@ -56,7 +54,7 @@ made it so that I think it is better if you DO enable it.
 I am a waffler and sometimes yesterday's "simple" is today's gigantic hack that
 I have to fix now
 
-## What should you expect after enabling everything?
+## Code changes you may need to make
 
 After you enable `noUncheckedIndexedAccess` above, you may have to add some well
 placed non-null assertions (e.g. the !, but this is no worse than what your code

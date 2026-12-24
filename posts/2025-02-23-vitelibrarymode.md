@@ -145,7 +145,7 @@ here https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler.
 I also wrote a small article about a bundler-less way to make pure-ESM
 typescript packages here https://cmdcolin.github.io/posts/2025-01-12-pureesm
 
-## Footnote 1
+## Footnote 1: Other library kits likely bundle dependencies too
 
 I am not trying to pick on vite here. They do great work for the community. I
 bet many other quickstart NPM library creation kits have this same trouble (e.g.
@@ -155,7 +155,7 @@ For example, the first one on that list, microbundle, has a full wiki page to
 justify doing things this way, but has even more complex subtle behavior
 https://github.com/developit/microbundle/wiki/How-Microbundle-decides-which-dependencies-to-bundle
 
-## Footnote 2
+## Footnote 2: This post is about libraries published to NPM
 
 I changed the title to explicitly say that I think it is bad for libraries that
 are published to NPM.

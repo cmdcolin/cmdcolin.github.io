@@ -9,7 +9,7 @@ date: 2022-10-10
 > valid. The most important thing is to first ask whether you need an effect at
 > all. Please read
 > [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)
-> from the React docs. It is genuinely required reading.
+> from the React docs. It is required reading.
 >
 > Most of the patterns in this post (manual `useState` resets, `cancelled`
 > flags, throwing inside setter callbacks, etc.) are workarounds for problems
@@ -32,15 +32,14 @@ date: 2022-10-10
 
 If you make a React component with a prop for an item id and a `useEffect` to
 fetch data for that item, you probably also have a `useState` for the result or
-error. The kernel of truth this post is built around is:
+error. The main point of this post is:
 
 **`useState` does not reset when props change.**
 
 The 2022 version of this post said "remember to manually call
 `setError(undefined)` and `setData(undefined)` at the top of your effect." That
-works, but it is a symptom of an architecture that does not compose. The
-recommended fixes are above in the disclaimer. The original walkthrough follows
-below as a cautionary example.
+works, but it is easy to forget. The recommended fixes are above in the
+disclaimer. The original walkthrough follows below as a cautionary example.
 
 ## Part 1: Having component state for API response or error (the cautionary version)
 
@@ -49,8 +48,8 @@ Working codesandbox
 https://codesandbox.io/s/practical-rubin-l2d5el?file=/src/App.tsx:0-2003
 
 When refetching a new item, you need to clear the previous state, otherwise
-you'll show stale results while the new fetch is in flight. The `key` prop gives
-you this for free (see Footnote 5); doing it by hand looks like:
+you'll show stale results while the new fetch is in flight. The `key` prop does
+this for you (see Footnote 5). Doing it by hand looks like:
 
 ```tsx
 import { useState, useEffect } from 'react'
@@ -143,7 +142,7 @@ export default function App() {
 }
 ```
 
-## Part 2: A custom hook?
+## Part 2: Moving the fetching into a custom hook
 
 You can encapsulate the related hooks (`useState` for error and data, plus
 `useEffect`) into a single custom hook. The approach is the same, but callers
@@ -287,8 +286,8 @@ export default function App() {
 ```
 
 Another trick is throwing inside the `useState` setter callback, which lets you
-drop the separate error state entirely — though you'd still need an
-ErrorBoundary to display it nicely.
+drop the separate error state entirely, though you'd still need an ErrorBoundary
+to display it nicely.
 
 ```tsx
 useEffect(() => {
@@ -330,14 +329,14 @@ See https://github.com/reactjs/rfcs/pull/229
 
 https://codesandbox.io/s/condescending-poitras-fiwxym?file=/src/App.tsx
 
-It does a lot more than the simple hooks above, so it carries more baggage, but
-for most use cases the tradeoff is worth it.
+It does a lot more than the simple hooks above, so it is a bigger dependency,
+but it is worth it for most use cases.
 
 ## Footnote 4: Fetching is just one aspect of this blogpost
 
-The broader point is how "sticky" `useState` can be. I run into this beyond just
-fetching — anytime I have a controlled component that needs to reset when its
-props change.
+The broader point is how "sticky" `useState` can be. I also run into this
+outside of fetching, anytime I have a controlled component that needs to reset
+when its props change.
 
 See also
 https://bikeshedd.ing/posts/use_state_should_require_a_dependency_array/
@@ -354,7 +353,7 @@ unmount the previous instance, and mount a new one. This means that all state
 that had existed in the component at the time is completely removed and the
 component is 'reinitialized' for all intents and purposes."
 
-I'm not sure I'd recommend it by default — unmounting has side effects — but
+I'm not sure I'd recommend it by default, since unmounting has side effects, but
 it's useful to know about.
 
 See also
@@ -368,17 +367,17 @@ https://react.dev/reference/react/use
 data-fetching use case is with Server Components: the server creates a Promise,
 passes it as a prop, and the client component calls `use(promise)`, which
 suspends until it resolves (integrated with Suspense and ErrorBoundary). It's
-not really a replacement for the `useEffect` pattern shown in this post — if
-you're doing pure client-side fetching without Server Components, `use` doesn't
-help much here.
+not really a replacement for the `useEffect` pattern shown in this post, since
+`use` doesn't help much if you're doing pure client-side fetching without Server
+Components.
 
 ## Footnote 7: AbortController vs the `cancelled` flag
 
 The examples use a `cancelled` boolean rather than `AbortController`.
-`AbortController` is more correct — it actually cancels the in-flight request —
-but threading an `AbortSignal` through every layer of your call chain,
-especially when the fetch is buried several functions deep, adds real complexity
-and is easy to get wrong. The `cancelled` flag is simpler, covers the part that
-matters (no stale renders), and is easier to reason about. If cancelling the
-request itself matters for your use case (e.g. reducing server load),
-`AbortController` is worth the extra work.
+`AbortController` is more correct, since it cancels the in-flight request, but
+threading an `AbortSignal` through every layer of your call chain, especially
+when the fetch is buried several functions deep, adds real complexity and is
+easy to get wrong. The `cancelled` flag is simpler, covers the part that matters
+(no stale renders), and is easier to reason about. If cancelling the request
+itself matters for your use case (e.g. reducing server load), `AbortController`
+is worth the extra work.

@@ -148,7 +148,7 @@ directly deploy a `dist` folder of `js` files to NPM.
   modern features, but would generally not require your users to babel-ify their
   `node_modules` if they consume your library
 
-## What about testing?
+## Testing without a bundler
 
 Adding testing is not immediately solved by the above, but bundling doesn't
 really help testing anyways. It's just a starter pack feature we can add on.
@@ -212,7 +212,7 @@ I have found this technique can go a long way towards keeping your package
 compatible with nodeJS and bundlers and it does not require "export maps" or
 anything which I have found to be difficult to configure
 
-## Footnote 3: What does it look like when you compile with tsc?
+## Footnote 3: Example output from tsc
 
 When I refer to compiling with tsc above, I compile a `src` directory into a
 `dist` directory
@@ -261,7 +261,7 @@ An interesting thing is you can write in `.js` but still get `typescript` to get
 type checking using `jsdoc`, just use `allowJs`/`checkJs` flags in
 `tsconfig.json`
 
-## Footnote 5: What about if your library is using JSX/React?
+## Footnote 5: Libraries that use JSX/React
 
 What about using React in your library? Bundlers are still not needed, and not
 even babel is needed: you can code your library in `jsx` or `tsx` files and use

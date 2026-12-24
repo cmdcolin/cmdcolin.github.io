@@ -6,10 +6,9 @@ date: 2025-12-27
 ---
 
 I am reporting to you live from the debugging session...A useEffect has
-triggered in an infinite loop in my code. But this doesn't just cause trouble
-for me....
+triggered in an infinite loop in my code.
 
-## A problem for everybody
+## A useEffect bug contributed to a Cloudflare outage
 
 This type of issue is something probably everyone has seen. Even Cloudflare saw
 this bug in Sept 2025, and it caused some big troubles
@@ -35,7 +34,7 @@ visibility". That is fine, every postmortem has a complex set of conditions that
 leads to failure, but could this issue have been caught at compile time? (the
 best time!)
 
-## I have eslint-plugin-react-hooks, it's supposed to warn about this, why is this happening???
+## eslint-plugin-react-hooks misses objects passed to custom hooks
 
 The critical reader may slap their forehead and say...you may not NEED a
 useEffect! don't you know?
@@ -107,7 +106,7 @@ This is an infinite loop because `{ role: 'admin', active: true }` creates a new
 object on every render, and we are not informed by the lint rule because the
 dependency is inside a custom hook. The result: your API gets hammered endlessly
 
-### A thought to leave you with
+### Conclusion
 
 Things like typescript eliminate huge classes of bugs via static analysis, and
 typescript-eslint is able to push it even further by adding typed lints, but
@@ -121,7 +120,7 @@ Are there other ways we can catch or fix this issue? Feel free to let me know.
 Maybe there are completely different programming paradigms that are needed to
 solve it.
 
-## Footnote 1
+## Footnote 1: exhaustive-deps can check some custom hooks
 
 I was alerted to the fact that eslint-plugin-react-hooks actually allows you to
 check custom hooks that take a dependency array (not the case above) with
@@ -129,7 +128,7 @@ exhaustive-deps with advanced configuration
 https://www.npmjs.com/package/eslint-plugin-react-hooks however it also
 recommends to just not do this
 
-## Footnote 2
+## Footnote 2: Complex objects in useEffect dependencies
 
 Part of this issue is really the use of complex objects in useEffect hooks. I
 have half a mind to make a type-aware eslint rule that type checks all arguments

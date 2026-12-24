@@ -24,7 +24,7 @@ effort to redistribute tree-sitter grammars for easy syntax highlighting and was
 described here, with a large effort to add highlighting to even non-rust code on
 docs.rs https://fasterthanli.me/articles/introducing-arborium
 
-## Using the arborium NPM packages?
+## The arborium NPM packages are made for the browser
 
 There are a number of NPM packages that arborium distributes, which might seem
 like they make sense to use because I am using other js based infrastructure for
@@ -379,7 +379,7 @@ path = "src/main.rs"
 I thought this might help users who google "tree sitter blog syntax
 highlighting" and variations like this to have a potential solution
 
-### Footnote 1
+### Footnote 1: Why @arborium/arborium requires `window`
 
 Why does @arborium/arborium not work outside the browser? Or, why does
 @arborium/arborium require `window` and thus not work well in pure node.js

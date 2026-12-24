@@ -287,14 +287,14 @@ Pass
 doSomethingReallyDumb() // cool we're ok now
 ```
 
-## Conclusion?
+## Conclusion
 
 There are many cool eslint rules. I think turning on the
 `@typescript-eslint/recommended-type-checked` rule set is important to try out.
 Try out the unicorn/recommended set also, and let me know if you have any other
 favorites
 
-### Footnote 1. Lint your lint
+### Footnote 1. Report unused eslint-disable comments
 
 Run your eslint with --report-unused-disable-directives --max-warnings 0. Don't
 accept warnings, and auto-remove unused eslint disables!

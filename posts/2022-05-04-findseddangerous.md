@@ -18,7 +18,7 @@ Ignoring the fact that this syntax is very long and hard to type, this command
 is dangerous to use in a git repository. Specifically, this can corrupt your
 .git contents.
 
-## Why?
+## The command also edits files in .git
 
 This command is dangerous because, find . will enumerate dotfiles, including the
 .git directory, and then of course will run the find and replace inside them. We
@@ -61,7 +61,7 @@ error: corrupt loose object '26cfc5964dfa5355a1747eb6eec6250aab5212d5'
 fatal: unable to read 26cfc5964dfa5355a1747eb6eec6250aab5212d5
 ```
 
-## What is better?
+## Use ruplacer or git ls-files instead
 
 My take: Use ruplacer https://github.com/your-tools/ruplacer
 

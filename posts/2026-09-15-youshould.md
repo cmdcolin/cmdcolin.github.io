@@ -30,7 +30,7 @@ are...'worthwhile'.
 - You should be using a custom claude statusbar (mine
   https://github.com/cmdcolin/dotfiles/tree/main/claude)
 
-## Superpowers
+## Running tests on a remote server
 
 - If you have a beefy server that is underutilized, tell claude to ssh into it
   to run your tests and typechecks for your repo. Your laptop fans will spin 99%
@@ -87,14 +87,14 @@ are...'worthwhile'.
 - You should use AI to the extent you feel is true to yourself and know when you
   are becoming fake with it. This is one of the hardest problems of AI
 
-## Leaning in
+## Claude lingo and artifacts
 
 - You should likely be using the same lingo opus likes, however cringy, back to
   it. Tell it to 'spike' a prototype ;)
 - You should be using Claude artifacts extensively...create an artifact to help
   you see screenshots, see results visually, before you land stuff
 
-## Others are saying
+## Advice from others
 
 - "You should be asking way more questions"
   https://www.seangoedecke.com/you-should-all-be-asking-way-more-questions/

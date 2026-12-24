@@ -131,7 +131,7 @@ export async function generateMetadata({
 }
 ```
 
-## Step 4. Fix the cart being ahead of the horse: parse the markdown blogposts
+## Step 4. Parse the markdown blogposts
 
 In the last step, I use functions "getAllPosts" and "getPostById", these are
 functions that I define that parse my markdown blog posts.

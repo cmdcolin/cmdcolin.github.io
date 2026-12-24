@@ -263,7 +263,7 @@ is derivative drivel that rips off what others create.
 
 In any event...good luck out there, and happy holidays.
 
-## Footnote 1
+## Footnote 1: Quitting Reddit and social media
 
 The rabid anti-AI sentiment on Reddit (generally criticizing it for being
 inadequate, which increasingly is not true), combined with increasing
@@ -275,13 +275,13 @@ that I won't be able to help out random strangers that are asking Reddit
 questions, but I have more time and don't have my brain halfway into a random
 internet argument.
 
-## Footnote 2
+## Footnote 2: When the AI is not working
 
 This was also a little bit of a harbinger of things to come. When the AI is not
 working, or you run out of tokens, you don't have the wind in your sails
 anymore.
 
-## Footnote 3
+## Footnote 3: My CLAUDE.md
 
 This post was inspired by
 https://nolanlawson.com/2025/12/22/how-i-use-ai-agents-to-write-code/.
@@ -314,14 +314,14 @@ If we are in the process of debugging an issue, please do not remove debug
 logging unless instructed
 ```
 
-## Footnote 4
+## Footnote 4: Yegge's post on CHOP
 
 I link to Yegge here because his post on CHOP-oriented dev
 (https://sourcegraph.com/blog/the-death-of-the-junior-developer) was one of the
 first posts to make me realize that CHOP aka vibecoding is rapidly changing our
 field.
 
-## Footnote 5
+## Footnote 5: Use the most powerful model you can
 
 If you are an AI skeptic, or someone who complains that they always spit out
 garbage, I can only say: you have to use at least Opus 4.5 (as of writing).

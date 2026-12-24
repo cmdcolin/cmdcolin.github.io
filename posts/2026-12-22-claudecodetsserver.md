@@ -3,15 +3,15 @@ title: Too many Claude Codes, too many tsservers
 date: 2026-12-22
 ---
 
-**TL;DR:** if you run several Claude Codes at once on a big TypeScript repo,
-turn off the `typescript-lsp` plugin. Each session starts its own tsserver, and
-mine grew to 2-4GB each
+**TL;DR:** the `typescript-lsp` plugin for Claude Code starts a separate
+tsserver for every session, and on a big TypeScript repo mine grew to 2-4GB
+each. If you run several sessions at once, turn the plugin off
 
 My computer was crawling today. I have 32GB of RAM, and it was using that plus
 another 33GB of swap. The biggest user was tsserver: 7 of them, one per Claude
 Code session, using 24GB between them.
 
-## Why there are so many
+## Each session starts its own tsserver
 
 The [typescript-lsp plugin][1] gives Claude Code type errors after each edit and
 a tool for things like "find references". It does this by running
@@ -19,7 +19,7 @@ a tool for things like "find references". It does this by running
 even when they are in the same repo, so the memory adds up with each session you
 open.
 
-## Check yours
+## How to check tsserver memory use
 
 `ps` and `top` can mislead you here, because their RES/RSS column leaves out
 swap. One of my tsservers looked like 0.2GB but had another 2.8GB swapped out.
@@ -31,7 +31,7 @@ for p in $(pgrep -f tsserver.js); do
 done
 ```
 
-## Turn it off
+## How to turn off the typescript-lsp plugin
 
 Run `/plugin disable typescript-lsp@claude-plugins-official` in Claude Code, or
 put this in `~/.claude/settings.json`:
@@ -48,12 +48,12 @@ Then restart your sessions, or kill the servers that are already running with
 `pkill -f tsserver.js`. That also kills your editor's tsserver, so you may need
 to restart it there.
 
-## Did I lose anything?
+## Claude never called the LSP tool
 
-Not much that I can see. I had turned the plugin on for four days as an
-experiment, to see if it would save tokens compared to Claude grepping around.
-In about 500 session logs (including subagents), Claude called the LSP tool zero
-times. It just kept using grep.
+I don't think I lost much by turning it off. I had turned the plugin on for four
+days as an experiment, to see if it would save tokens compared to Claude
+grepping around. In about 500 session logs (including subagents), Claude called
+the LSP tool zero times. It just kept using grep.
 
 It did get some type errors after edits. A few were real, but most were things
 like "Cannot find name 'test'", which looked like tsserver not picking up the
@@ -63,10 +63,11 @@ this, and that process exits when it's done.
 If you run one session at a time, or have a smaller repo, the plugin may be fine
 for you.
 
-## Would a faster TypeScript help?
+## Faster TypeScript servers use less memory
 
-Yes, probably. TypeScript 7 (the Go rewrite) has a language server built in, and
-so does [tsrs][3], a Rust port of TypeScript 7. I opened the same 13 files from
+A faster TypeScript would probably help. TypeScript 7 (the Go rewrite) has a
+language server built in, and so does [tsrs][3], a Rust port of TypeScript 7. I
+opened the same 13 files from
 [jbrowse-components](https://github.com/GMOD/jbrowse-components) (about 8,600
 TypeScript files) in each and asked for all references to one function. All
 three gave the same 700 references:
@@ -99,10 +100,10 @@ a small [plugin of your own][4] with a `.lsp.json` like this:
 I tested the servers directly and haven't run them inside Claude Code yet. You
 would still get one server per session, and Claude may still just use grep.
 
-## While you're at it
+## How to find leftover dev servers
 
-Look for dev servers that agents left running. I had 9 Astro servers from git
-worktrees that had already been deleted. On Linux this lists processes whose
+Also look for dev servers that agents left running. I had 9 Astro servers from
+git worktrees that had already been deleted. On Linux this lists processes whose
 folder is gone:
 
 ```bash

@@ -54,7 +54,7 @@ obscure
 Update 02-27-23: This lint rule exists already :)
 https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods
 
-## Any others?
+## Suggestions welcome
 
 Any other ones that you find in your work? This is just from the past week for
 me :)

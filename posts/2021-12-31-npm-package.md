@@ -13,9 +13,9 @@ TLDR: here is a github repo with a template package
 https://github.com/cmdcolin/npm-package-tutorial/
 
 Note: this post uses `npm`/`yarn` interchangeably since that's how it was
-originally written, but these days we suggest `pnpm` instead — it's faster and
-stricter about phantom dependencies. See the
-[trusted publishing](#footnote-3-trusted-publishing-with-pnpm) footnote at the
+originally written, but these days we suggest `pnpm` instead because it's faster
+and stricter about phantom dependencies. See the
+[trusted publishing](#footnote-3---trusted-publishing-with-pnpm) footnote at the
 end for how we publish packages now.
 
 ## Introduction
@@ -468,7 +468,7 @@ so take it with a grain of salt!
 Also see my follow up rant: you may not need a bundler
 https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler
 
-## Footnote 1 - what about monorepos?
+## Footnote 1 - monorepos
 
 There are many high powered "monorepo" setups like lerna, nx, turborepo, etc.
 
@@ -507,13 +507,12 @@ See https://cmdcolin.github.io/posts/2025-01-12-pureesm
 As of 2026, we suggest `pnpm` over `npm`/`yarn` for new packages, and we publish
 with npm's "trusted publishing" instead of a long-lived `NPM_TOKEN`.
 
-### What trusted publishing is
+### How trusted publishing works
 
 npm can treat a specific GitHub Actions workflow as a trusted publisher for your
 package. The workflow authenticates with a short-lived OIDC token that GitHub
-issues at run time instead of a secret you have to store and rotate. There's
-nothing to leak if a repo or CI log is compromised, since there's no long-lived
-credential sitting in your secrets at all.
+issues at run time, so you don't have to store and rotate a secret, and there is
+no long-lived credential to leak if a repo or CI log is compromised.
 
 To set it up:
 
@@ -521,8 +520,8 @@ To set it up:
    and add a GitHub Actions publisher: your GitHub org/repo and the workflow
    filename (e.g. `publish.yml`).
 2. In that workflow, grant the job `permissions: id-token: write` and run
-   `npm publish` (this works even if you use `pnpm` for everything else — it's
-   `npm`'s CLI that speaks the OIDC handshake with the registry).
+   `npm publish` (this works even if you use `pnpm` for everything else, because
+   the OIDC support is in `npm`'s CLI).
 
 ```yaml
 publish:
@@ -544,9 +543,9 @@ publish:
     - run: npm publish --access public
 ```
 
-No `NODE_AUTH_TOKEN` or `secrets.NPM_TOKEN` anywhere in this file.
+This file doesn't need a `NODE_AUTH_TOKEN` or `secrets.NPM_TOKEN`.
 
-### Wiring it up with `pnpm version patch`
+### Making a release with `pnpm version patch`
 
 The rest of the release flow is just `pnpm version`'s built-in lifecycle
 scripts, run locally:
@@ -570,8 +569,8 @@ This runs `preversion` (so you never tag a build that's broken), bumps the
 version and commits it, tags the commit `vX.Y.Z`, then runs `postversion`, which
 pushes the commit and tag. The pushed tag matches the workflow's
 `if: startsWith(github.ref, 'refs/tags/v')` condition, so GitHub Actions picks
-it up, rebuilds, and runs `npm publish` under the trusted-publisher OIDC flow —
-no token, no manual `npm publish` from your laptop.
+it up, rebuilds, and runs `npm publish` under the trusted-publisher OIDC flow,
+so you don't need a token or a manual `npm publish` from your laptop.
 
 See any of the `gmod` packages, e.g.
 https://github.com/GMOD/hclust/blob/main/.github/workflows/publish.yml, for a

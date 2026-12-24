@@ -15,7 +15,7 @@ user provided string is used to index the Record, and it produces undefined? You
 might think, as a typescripter "do I really have to add undefined to the
 signature, shouldn't Typescript check this for me"? Well..
 
-## Introducing: the `noUncheckedIndexedAccess` tsconfig.json setting
+## The `noUncheckedIndexedAccess` tsconfig.json setting
 
 There is actually a built-in Typescript setting called
 [`noUncheckedIndexedAccess`](https://www.typescriptlang.org/tsconfig#noUncheckedIndexedAccess)
@@ -74,6 +74,6 @@ your library don't use the `noUncheckedIndexedAccess` tsconfig.json setting,
 then they will not get the benefit of that undefined condition unless you
 explicitly mark your exported types as `Record<string, T|undefined>`
 
-## Footnote 5: See my updated article
+## Footnote 5: I now recommend enabling `noUncheckedIndexedAccess`
 
 https://cmdcolin.github.io/posts/2024-10-29-superstitionsbegone

@@ -3,7 +3,7 @@ title: Be careful when you rename an optional "prop" in typescript
 date: 2024-09-18
 ---
 
-## Scenario
+## Example: a function with an optional "prop"
 
 The "doStuff" team at your company created a function for you to use
 
@@ -22,7 +22,7 @@ doStuff(obj)
 
 all fine and good
 
-## Later on, the optional "prop" is renamed
+## The optional "prop" is renamed
 
 The `doStuff` team says, well, it's not really a true "z coordinate"...it's more
 of a "z-index" so they change the function definition to be
@@ -33,7 +33,7 @@ function doStuff({ x, y, zIndex }: { x: number; y: number; zIndex?: number }) {
 }
 ```
 
-## Now you might have a bug
+## TypeScript does not warn about the old name
 
 Since `zIndex` is optional, TypeScript will not warn you about `zIndex` not
 being supplied by your existing code. Typescript is also not bothered that you
@@ -44,7 +44,7 @@ const obj = { x: 1, y: 2, z: 3 }
 doStuff(obj) // no typescript error, z is no longer used, zIndex is optional, and you don't get the behavior you want
 ```
 
-## But wait, why didn't TypeScript catch it?
+## TypeScript only catches unknown props in object literals
 
 Here is the funny thing:
 
@@ -71,13 +71,13 @@ often come across it in different contexts.
 My particular take away is to "be careful when you rename optional props". Of
 course, changing any API comes with risks, but this one particularly :)
 
-## More resources
+## TypeScript Deep Dive on "Freshness"
 
 Typescript Deep Dive - "Freshness"
 
 https://basarat.gitbook.io/typescript/type-system/freshness
 
-## Follow up
+## Reactions on reddit
 
 This post was given lots of downvotes in /r/typescript and sarcasm that "no duh,
 breaking changes are breaking".

@@ -45,7 +45,7 @@ but then limit itself to the length of the playlist.wav with `-shortest`
 
 Done!
 
-### Footnote 1: What if you just want a single picture?
+### Footnote 1: Using a single picture
 
 Common for posting an album to youtube, you post the album art and some audio,
 you can try searching from stackoverflow for options related to this

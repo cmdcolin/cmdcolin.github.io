@@ -16,7 +16,7 @@ through making an OAuth client in node.js to post to the twitter API with fairly
 unabstracted code. OAuth still confuses me, but if you follow these steps, you
 can make a bot!
 
-### Step 1
+### Step 1: Get your twitter API keys
 
 Get your keys. I forget the exact procedure for this but go to
 https://developer.twitter.com and sign up, register an "app" with them, and poke
@@ -32,7 +32,7 @@ in twitter terms, this article only requires "Essential" access and not any
 
 ![](https://github.com/cmdcolin/twitter_fractal_bot/blob/master/img/devpanel.png?raw=true)
 
-### Step 2
+### Step 2: Make a repo with the dependencies
 
 Make a repo with a couple dependencies
 
@@ -43,7 +43,7 @@ yarn init
 yarn add node-fetch formdata-node oauth dotenv typescript
 ```
 
-### Step 3
+### Step 3: Set up the typescript build
 
 Update `package.json` with a couple scripts to build these typescript files
 (alternatively use `ts-node` or similar to run the ts files directly)
@@ -90,7 +90,7 @@ And `tsconfig.json` file
 This compiles the `src` folder and outputs js files to the `dist` directory, and
 we can run `node dist/bot.js` to post the tweet
 
-### Step 4
+### Step 4: Put your keys in a .env file
 
 Create a .env file with your keys that you found in the above screenshot
 corresponding to box 1 (which gives you API_KEY/API_SECRET, sometimes also
@@ -107,7 +107,7 @@ ACCESS_TOKEN_SECRET="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 Important: Also add the .env to your .gitignore, you don't want to commit this
 to github!
 
-### Step 5
+### Step 5: Write the bot
 
 Make the bot! Create `src/bot.ts`
 
@@ -194,12 +194,12 @@ function getAuthHeader(oauth: OAuth.OAuth, url: string) {
 })()
 ```
 
-### Step 6
+### Step 6: Run the bot locally
 
 Now that you have the bot, you can run it locally with `yarn post` (runs the
 "post" script in `package.json`) to test it out
 
-### Step 7
+### Step 7: Add your keys to GitHub Actions
 
 Now to create a github action to run the bot.
 
@@ -208,7 +208,7 @@ keys one by one, see below screenshot
 
 ![](https://user-images.githubusercontent.com/6511937/187038172-80b35e34-03dd-4613-b6f6-9f8e25d2fc34.png)
 
-### Step 8
+### Step 8: Create the GitHub Actions workflow
 
 Create a file with the path `.github/workflows/post.yml` in your repo to make
 the post

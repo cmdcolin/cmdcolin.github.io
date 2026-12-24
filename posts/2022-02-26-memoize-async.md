@@ -165,7 +165,7 @@ My team created
 [abortable-promise-cache](https://github.com/GMOD/abortable-promise-cache),
 which tries to help with this scenario with a cleaner abstraction.
 
-## Footnote 4
+## Footnote 4: Interactive memoization examples
 
 This blog post mentioned in a comment thread https://zansh.in/memoizer.html has
 great interactive examples and shows the "invalidate on .catch()" behavior!
