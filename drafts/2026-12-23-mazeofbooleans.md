@@ -3,10 +3,9 @@ title: Escape the maze of booleans
 date: 2026-12-23
 ---
 
-**TL;DR:** this is about designing the configuration for a program. Before you
-add another boolean to it, check if it is really something else, and if someone
-has already worked out a language for that kind of problem. A lot of booleans
-are really:
+**TL;DR:** before you add another boolean to your program's configuration, check
+if it is really something else, and if someone has already worked out a language
+for that kind of problem. A lot of booleans are really:
 
 - One choice out of a few
 - A filter
@@ -16,14 +15,16 @@ are really:
 If it really is just on or off, name the thing and give it a `show` or an
 `enabled`, instead of having a mix of `hideThis` and `showThat`
 
-It's easy to add one more boolean every time you want a new option. Each one
-gets named on the spot, so you end up with a `hideXylophone` next to a
-`showZebra`, and after a few years your settings are a maze
+It's easy to add one more boolean every time someone wants a new option. Each
+one gets named on the spot, so you end up with a `hideXylophone` next to a
+`showZebra`, and after a few years your configuration is a maze
 
-My big example is [JBrowse](https://jbrowse.org), a genome browser I work on.
-You don't need to know any genomics for this. A 'read' is a short piece of DNA
-from a sequencing machine, and one of the things JBrowse does is draw big piles
-of them. Each kind of data is drawn on its own track
+My example is [JBrowse](https://jbrowse.org), a genome browser I work on. You
+don't need to know any genomics for this. A 'read' is a short piece of DNA from
+a sequencing machine, and one of the things JBrowse does is draw big piles of
+them. Each kind of data is drawn on its own track, and each track has settings.
+v4 is the old version with the maze. For v5, we redesigned the settings around
+the grammar of graphics, which is a way of describing plots that ggplot2 uses
 
 ## Some booleans are really one choice
 
@@ -47,7 +48,8 @@ drawSingletons: false   // read cloud: hide reads with no mate
 minArcScore: 5          // coverage: hide splice arcs with under 5 reads
 ```
 
-They all say which records you want to see. In v5, they are entries in one list:
+The last one is a number, but all three are doing the same job, which is to say
+which records you want to see. In v5, they are entries in one list:
 
 ```json
 {
@@ -64,8 +66,9 @@ A gene track takes the same kind of list, e.g. `{ "field": "score", "gte": 20 }`
 ## Some booleans are really a field in your data
 
 v4 had `mismatchAlpha: true`. A mismatch is where a read differs from the
-reference genome, and this faded out the low quality ones. What it really says
-is that the opacity comes from the base quality, so in v5 you say that:
+reference genome, and this faded out the low quality ones. So the opacity really
+comes from a field in the data, the base quality, and in v5 you write it that
+way:
 
 ```json
 {
@@ -99,10 +102,10 @@ turns on a bunch of things that you can't change one at a time
 
 ## For the rest, name the thing and give it a `show`
 
-Some things really are just on or off, and a boolean is fine for those. The
-problem is the names. With `hideXylophone` and `showZebra` you have to remember
-which things are 'hide' and which are 'show', and `hideXylophone: false` is a
-double negative
+Some things really are just on or off, and a boolean is fine for those. Then the
+problem is just the names. With `hideXylophone` and `showZebra` you have to
+remember which things are 'hide' and which are 'show', and
+`hideXylophone: false` is a double negative
 
 JBrowse v4 had hide, show, draw and display. In v5, each thing you can see on a
 track has a name, and you turn it on and off with `show`:
@@ -134,8 +137,8 @@ and then you can add a scale or a legend to that
 
 ## A systematic design helps agents too
 
-Agents can add booleans very fast, so the maze can grow faster than it used to.
-A systematic design helps in a few ways:
+Coding agents can add booleans a lot faster than we can, but a systematic design
+helps them in a few ways:
 
 - **There is less to learn.** If an agent knows how to color reads by a field,
   it knows how to color genes by one
