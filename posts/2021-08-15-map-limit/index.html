@@ -14,10 +14,12 @@
 16700000
 
 Uncaught RangeError: Value undefined out of range for undefined options
-property undefined</code></pre><p>That is a very weird error message. It says "undefined" three times! Much better than your usual <code>TypeError: Can’t find property ‘lol’ of undefined</code>. See <a href="https://bugs.chromium.org/p/v8/issues/detail?id=11852">https://bugs.chromium.org/p/v8/issues/detail?id=11852</a> for a bug filed to help improve the error message perhaps.</p><p>Now, also interestingly enough, if you use an Object instead of a Map</p><pre><code class="language-js"><a-k>const</a-k> <a-v>myObject</a-v> <a-o>=</a-o> <a-p>{};</a-p>
+property undefined</code></pre><p>That is a very weird error message. It says "undefined" three times! Much better than your usual <code>TypeError: Can’t find property ‘lol’ of undefined</code>. See <a href="https://bugs.chromium.org/p/v8/issues/detail?id=11852">https://bugs.chromium.org/p/v8/issues/detail?id=11852</a> for a bug filed to help improve the error message perhaps. Update: current Node says <code>RangeError: Map maximum size exceeded</code>.</p><p>Now, also interestingly enough, if you use an Object instead of a Map</p><pre><code class="language-js"><a-k>const</a-k> <a-v>myObject</a-v> <a-o>=</a-o> <a-p>{}</a-p>
 <a-k>for</a-k> <a-p>(</a-p><a-k>let</a-k> <a-v>i</a-v> <a-o>=</a-o> <a-n>0</a-n><a-p>;</a-p> <a-v>i</a-v> <a-o>&lt;=</a-o> <a-n>50_000_000</a-n><a-p>;</a-p> <a-v>i</a-v><a-o>++</a-o><a-p>)</a-p> <a-p>{</a-p>
-  <a-v>myObject</a-v><a-p>[</a-p>&#39;myobj_’+i]=i;
-  <a-v>if</a-v><a-p>(</a-p><a-v>i</a-v><a-o>%</a-o><a-n>100000</a-n><a-o>==</a-o><a-n>0</a-n><a-p>)</a-p> <a-p>{</a-p> <a-v>console</a-v><a-p>.</a-p><a-f>log</a-f><a-p>(</a-p><a-v>i</a-v><a-p>)</a-p> <a-p>}</a-p>
+  <a-v>myObject</a-v><a-p>[</a-p><a-s>&#39;myobj_&#39;</a-s> <a-o>+</a-o> <a-v>i</a-v><a-p>]</a-p> <a-o>=</a-o> <a-v>i</a-v>
+  <a-k>if</a-k> <a-p>(</a-p><a-v>i</a-v> <a-o>%</a-o> <a-n>100000</a-n> <a-o>==</a-o> <a-n>0</a-n><a-p>)</a-p> <a-p>{</a-p>
+    <a-v>console</a-v><a-p>.</a-p><a-f>log</a-f><a-p>(</a-p><a-v>i</a-v><a-p>)</a-p>
+  <a-p>}</a-p>
 <a-p>}</a-p></code></pre><p>Then it will print...</p><pre><code>0
 100000
 200000

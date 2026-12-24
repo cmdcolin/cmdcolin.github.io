@@ -12,11 +12,7 @@
     <a-f>==</a-f><a-o>&gt;</a-o> Installing hello dependency: glibc
     <a-f>Error:</a-f> glibc cannot be built with any available compilers.
     <a-f>Install</a-f> Clang or brew install gcc</code></pre><p>Using module load Clang does not fix problem &gt;_&lt;</p><h1 id="compiling-things-manually-on-software-machine-does-not-work-on-interactive-machine"><a href="#compiling-things-manually-on-software-machine-does-not-work-on-interactive-machine" style="margin-right: 10px">#</a>Compiling things manually on software machine does not work on interactive machine</h1><pre><code class="language-sh">    <a-o>$</a-o><a-f> </a-f><a-pr>mummer</a-pr>
-    <a-f>Illegal</a-f> instruction (<a-f>core</a-f> dumped)
-
-<a-c># Many modules have a secret dependency on loading other modules</a-c>
-
-    <a-o>$</a-o><a-f> </a-f><a-pr>module</a-pr> load LASTZ
+    <a-f>Illegal</a-f> instruction (<a-f>core</a-f> dumped)</code></pre><h1 id="many-modules-have-a-secret-dependency-on-loading-other-modules"><a href="#many-modules-have-a-secret-dependency-on-loading-other-modules" style="margin-right: 10px">#</a>Many modules have a secret dependency on loading other modules</h1><pre><code class="language-sh">    <a-o>$</a-o><a-f> </a-f><a-pr>module</a-pr> load LASTZ
 
     <a-f>Lmod</a-f> Warning: Did not find: LASTZ
 

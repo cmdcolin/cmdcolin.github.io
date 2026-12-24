@@ -6,9 +6,581 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Mon, 21 Dec 2026 19:08:02 +0000</lastBuildDate>
+<lastBuildDate>Thu, 24 Dec 2026 03:12:35 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
+<title>Strategies for scaling up agentic coding</title>
+<link>https://cmdcolin.github.io/posts/2026-12-23-scalingagents</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-scalingagents</guid>
+<pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if you run a bunch of Claude Codes at once, your computer becomes the
+bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
+memory, make your lint and typecheck fast, let only a couple of heavy jobs run
+at a time, send the tests to a second or third computer over ssh, and add checks
+that stop an agent from pushing broken code&lt;/p&gt;
+&lt;p&gt;I often have several Claude Code sessions going on my laptop, which has 32GB of
+RAM and 8 cores. Claude mostly waits on the network, but each session also runs
+its own lint, typecheck, tests and dev servers. As I write this, the load
+average is 35 on a computer that can run 16 threads&lt;/p&gt;
+&lt;p&gt;These are the things that have helped, using
+&lt;a href="https://github.com/GMOD/jbrowse-components"&gt;jbrowse-components&lt;/a&gt; (about 8,600
+TypeScript files) as the main example&lt;/p&gt;
+&lt;h2 id="move-temp-files-off-tmp"&gt;&lt;a href="#move-temp-files-off-tmp" style="margin-right: 10px"&gt;#&lt;/a&gt;Move temp files off /tmp&lt;/h2&gt;
+&lt;p&gt;If your terminal keeps throwing weird errors ending in 'No space left on
+device', even though your disk has plenty of room, it's probably /tmp:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;$ df -h /tmp
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs            16G   16G     0 100% /tmp&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;On recent Ubuntu (since 24.10, and Debian made the same change), /tmp is a small
+RAM disk, capped at half your RAM (&lt;a href="https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html"&gt;source&lt;/a&gt;). Claude Code keeps a scratchpad
+directory there for each session, and the tests and builds it runs often write
+there too. One of my sessions had a 3.8GB scratchpad. There are two ways to fix
+this&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Option (a): configure Claude Code to not use /tmp.&lt;/strong&gt; Make a directory on your
+disk, e.g. &lt;code&gt;mkdir -p ~/.cache/claude-tmp&lt;/code&gt;, and add an alias to your &lt;code&gt;~/.bashrc&lt;/code&gt;
+or &lt;code&gt;~/.zshrc&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;alias&lt;/a-f&gt; clawd=&lt;a-s&gt;&amp;quot;TMPDIR=~/.cache/claude-tmp claude&amp;quot;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Then run &lt;code&gt;clawd&lt;/code&gt; instead of &lt;code&gt;claude&lt;/code&gt;. This also covers the tests and builds that
+Claude runs, unless a program has /tmp hardcoded. There is a
+&lt;code&gt;CLAUDE_CODE_TMPDIR&lt;/code&gt; setting (&lt;a href="https://code.claude.com/docs/en/env-vars"&gt;docs&lt;/a&gt;) too, but when I tried it, commands that
+Claude ran still used /tmp&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Option (b): make Ubuntu keep /tmp on your disk.&lt;/strong&gt; This is what I did. It takes
+effect the next time you reboot, and you can undo it with &lt;code&gt;unmask&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;sudo&lt;/a-f&gt; systemctl mask tmp.mount&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id="turn-off-the-typescript-plugin"&gt;&lt;a href="#turn-off-the-typescript-plugin" style="margin-right: 10px"&gt;#&lt;/a&gt;Turn off the TypeScript plugin&lt;/h2&gt;
+&lt;p&gt;The &lt;a href="https://code.claude.com/docs/en/plugins/code-intelligence"&gt;typescript-lsp plugin&lt;/a&gt; for Claude Code starts a separate TypeScript
+server (tsserver) for every session. I had 7 of them using 24GB between them,
+and my computer was swapping badly. In about 500 session logs, Claude had never
+once called the tool that the plugin adds. It just used grep&lt;/p&gt;
+&lt;p&gt;It isn't on by default, but Claude Code can offer to install it, so you might
+have said yes and forgotten. Run &lt;code&gt;/plugin&lt;/code&gt; to see if you have it, and this to
+turn it off:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;/plugin disable typescript-lsp@claude-plugins-official&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;ps&lt;/code&gt; and &lt;code&gt;top&lt;/code&gt; can hide this problem, because their RES/RSS column leaves out
+swap. One of my servers looked like 0.2GB but had another 2.8GB swapped out&lt;/p&gt;
+&lt;h2 id="kill-leftover-dev-servers"&gt;&lt;a href="#kill-leftover-dev-servers" style="margin-right: 10px"&gt;#&lt;/a&gt;Kill leftover dev servers&lt;/h2&gt;
+&lt;p&gt;Agents start dev servers and forget about them. I had 9 Astro servers running
+from git worktrees that had already been deleted. On Linux, this lists processes
+whose folder is gone:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;ls&lt;/a-f&gt; &lt;a-co&gt;-l&lt;/a-co&gt; /proc/[0-9]*/cwd &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/dev/null &lt;a-o&gt;|&lt;/a-o&gt; &lt;a-f&gt;grep&lt;/a-f&gt; &lt;a-s&gt;&amp;#39;(deleted)&amp;#39;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Stopping those and the TypeScript servers took my swap from 34GB to 12GB&lt;/p&gt;
+&lt;h2 id="make-lint-typecheck-and-tests-fast"&gt;&lt;a href="#make-lint-typecheck-and-tests-fast" style="margin-right: 10px"&gt;#&lt;/a&gt;Make lint, typecheck and tests fast&lt;/h2&gt;
+&lt;p&gt;A person might run the typecheck a few times a day. Agents run it after almost
+every change, and several of them do it at the same time, so a slow one hurts a
+lot more than it used to&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Typecheck:&lt;/strong&gt; we switched from tsgo (the Go version of TypeScript) to
+&lt;a href="https://github.com/oxc-project/tsrs"&gt;tsrs&lt;/a&gt; (a Rust port). On our repo,
+measured on a 24-core server, it went from 8.7 seconds and 5.7GB of memory to
+1.8 seconds and 1.6GB. The memory matters as much as the time when a few of
+them run at once
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Lint:&lt;/strong&gt; we use &lt;a href="https://oxc.rs/docs/guide/usage/linter"&gt;oxlint&lt;/a&gt;, which is
+also written in Rust
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Tests:&lt;/strong&gt; we only run the test files that are affected by a change. Jest has
+&lt;code&gt;--findRelatedTests&lt;/code&gt; for this, and vitest has &lt;code&gt;vitest related&lt;/code&gt;. We also moved
+our slowest test files to run only on CI
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;You can also ask Claude to find your slowest tests and speed them up. It got
+five of ours from 6.7 seconds down to 1.9, and it broke the code on purpose to
+check that the faster tests still failed&lt;/p&gt;
+&lt;h2 id="only-let-a-couple-of-heavy-jobs-run-at-once"&gt;&lt;a href="#only-let-a-couple-of-heavy-jobs-run-at-once" style="margin-right: 10px"&gt;#&lt;/a&gt;Only let a couple of heavy jobs run at once&lt;/h2&gt;
+&lt;p&gt;Even with a faster typecheck, a dozen agents running one at the same time can
+make your computer swap. It is faster overall if they wait in line. This script
+runs any command, but only lets two of them run at a time:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
+&lt;a-c&gt;# Run a command, but only let 2 of them run at a time on this computer&lt;/a-c&gt;
+&lt;a-f&gt;mkdir&lt;/a-f&gt; &lt;a-co&gt;-p&lt;/a-co&gt; /tmp/heavy-slots
+&lt;a-k&gt;while&lt;/a-k&gt; &lt;a-f&gt;true&lt;/a-f&gt;; &lt;a-k&gt;do&lt;/a-k&gt;
+  &lt;a-k&gt;for&lt;/a-k&gt; &lt;a-pr&gt;i&lt;/a-pr&gt; &lt;a-k&gt;in&lt;/a-k&gt; 1 2; &lt;a-k&gt;do&lt;/a-k&gt;
+    &lt;a-f&gt;exec&lt;/a-f&gt; &lt;a-n&gt;9&lt;/a-n&gt;&lt;a-o&gt;&amp;gt;&lt;/a-o&gt;/tmp/heavy-slots/&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;i&lt;/a-pr&gt;
+    &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-f&gt;flock&lt;/a-f&gt; &lt;a-co&gt;-n&lt;/a-co&gt; 9; &lt;a-k&gt;then&lt;/a-k&gt;
+      &lt;a-f&gt;&amp;quot;&lt;/a-f&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-f&gt;@&amp;quot;&lt;/a-f&gt; &lt;a-n&gt;9&lt;/a-n&gt;&amp;gt;&amp;amp;-
+      &lt;a-f&gt;exit&lt;/a-f&gt; &lt;a-o&gt;$&lt;/a-o&gt;?
+    &lt;a-k&gt;fi&lt;/a-k&gt;
+  &lt;a-k&gt;done&lt;/a-k&gt;
+  &lt;a-f&gt;sleep&lt;/a-f&gt; 1
+&lt;a-k&gt;done&lt;/a-k&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Save it as &lt;code&gt;heavy&lt;/code&gt; somewhere on your PATH, and put it in your package.json
+scripts, e.g. &lt;code&gt;"typecheck": "heavy tsc --noEmit"&lt;/code&gt;. It uses &lt;code&gt;flock&lt;/code&gt;, which comes
+with Linux but not macOS&lt;/p&gt;
+&lt;p&gt;Claude will sometimes ignore your script and run &lt;code&gt;npx tsc&lt;/code&gt; directly. You can ask
+it not to in CLAUDE.md, but a &lt;a href="https://code.claude.com/docs/en/hooks"&gt;hook&lt;/a&gt;
+actually stops it. This one blocks the command and tells Claude what to run
+instead:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-c&gt;#!/bin/bash&lt;/a-c&gt;
+&lt;a-pr&gt;cmd&lt;/a-pr&gt;=&lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;jq&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-co&gt;-r&lt;/a-co&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-s&gt;&amp;#39;.tool_input.command&amp;#39;&lt;/a-s&gt;&lt;a-eb&gt;)&lt;/a-eb&gt;
+&lt;a-k&gt;if&lt;/a-k&gt; [[ &lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;cmd&lt;/a-pr&gt; =~ ^(npx |pnpm )?tsc ]]; &lt;a-k&gt;then&lt;/a-k&gt;
+  &lt;a-f&gt;echo&lt;/a-f&gt; &lt;a-s&gt;&amp;quot;Don&amp;#39;t run tsc directly. Run: pnpm typecheck&amp;quot;&lt;/a-s&gt; &amp;gt;&amp;amp;2
+  &lt;a-f&gt;exit&lt;/a-f&gt; 2
+&lt;a-k&gt;fi&lt;/a-k&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;And in &lt;code&gt;~/.claude/settings.json&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-json"&gt;{
+  &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: {
+    &lt;a-s&gt;&amp;quot;PreToolUse&amp;quot;&lt;/a-s&gt;: [
+      {
+        &lt;a-s&gt;&amp;quot;matcher&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;Bash&amp;quot;&lt;/a-s&gt;,
+        &lt;a-s&gt;&amp;quot;hooks&amp;quot;&lt;/a-s&gt;: [{ &lt;a-s&gt;&amp;quot;type&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;, &lt;a-s&gt;&amp;quot;command&amp;quot;&lt;/a-s&gt;: &lt;a-s&gt;&amp;quot;~/.claude/refuse-tsc.sh&amp;quot;&lt;/a-s&gt; }]
+      }
+    ]
+  }
+}&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id="run-the-tests-on-a-second-or-third-computer"&gt;&lt;a href="#run-the-tests-on-a-second-or-third-computer" style="margin-right: 10px"&gt;#&lt;/a&gt;Run the tests on a second or third computer&lt;/h2&gt;
+&lt;p&gt;If you can ssh to a computer, Claude can use it. You don't need a cloud account
+or anything fancy. An old laptop on your home network works, and plain ssh is
+enough&lt;/p&gt;
+&lt;p&gt;I have access to a 24-core server, and I also set up my other laptop, an Intel
+MacBook Pro. It ran about 2,900 of our test files in a bit over 5 minutes, and
+my main laptop didn't have to do any of it&lt;/p&gt;
+&lt;p&gt;People now criticize Claude for 'overengineering'. It's unclear to me if this is
+a good criticism, but if Claude does write more code and more tests than you
+would have, the extra computers help you run them all&lt;/p&gt;
+&lt;h3 id="set-up-ssh-on-your-home-network"&gt;&lt;a href="#set-up-ssh-on-your-home-network" style="margin-right: 10px"&gt;#&lt;/a&gt;Set up ssh on your home network&lt;/h3&gt;
+&lt;ol&gt;
+&lt;li&gt;On the other computer, turn on ssh. On Ubuntu, run
+&lt;code&gt;sudo apt install openssh-server&lt;/code&gt;. On a Mac, go to System Settings → General
+→ Sharing and turn on Remote Login. Also set it to not go to sleep
+&lt;/li&gt;
+&lt;li&gt;On your main computer, copy your ssh key over so it doesn't ask for a
+password (run &lt;code&gt;ssh-keygen&lt;/code&gt; first if you don't have a key):
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;ssh-copy-id&lt;/a-f&gt; you@othercomputer.local&lt;/code&gt;&lt;/pre&gt;
+&lt;ol start="3"&gt;
+&lt;li&gt;Give it a short name in &lt;code&gt;~/.ssh/config&lt;/code&gt;:&lt;/li&gt;
+&lt;/ol&gt;
+&lt;pre&gt;&lt;code&gt;Host testbox
+  HostName othercomputer.local
+  User you
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%r@%h:%p
+  ControlPersist 10m&lt;/code&gt;&lt;/pre&gt;
+&lt;ol start="4"&gt;
+&lt;li&gt;Check that &lt;code&gt;ssh testbox hostname&lt;/code&gt; works, and install node, git, and whatever
+else your tests need
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;The &lt;code&gt;.local&lt;/code&gt; name usually works on a home network, but you can use the IP
+address if it doesn't. The &lt;code&gt;Control&lt;/code&gt; lines make ssh reuse one connection, which
+helps because agents connect a lot&lt;/p&gt;
+&lt;p&gt;Then you can copy your code over and run the tests with one command:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;rsync&lt;/a-f&gt; &lt;a-co&gt;-a&lt;/a-co&gt; &lt;a-co&gt;--delete&lt;/a-co&gt; &lt;a-co&gt;--exclude&lt;/a-co&gt; .git &lt;a-co&gt;--exclude&lt;/a-co&gt; node_modules \
+  &lt;a-co&gt;--filter=&lt;/a-co&gt;&lt;a-s&gt;&amp;#39;:- .gitignore&amp;#39;&lt;/a-s&gt; ./ testbox:myrepo/ &lt;a-o&gt;&amp;amp;&amp;amp;&lt;/a-o&gt;
+  &lt;a-f&gt;ssh&lt;/a-f&gt; testbox &lt;a-s&gt;&amp;#39;cd myrepo &amp;amp;&amp;amp; pnpm install &amp;amp;&amp;amp; pnpm test&amp;#39;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This includes uncommitted changes, and skips anything in your .gitignore. It
+also deletes files from &lt;code&gt;myrepo&lt;/code&gt; on the other computer that you don't have
+locally, so only use that folder for this. Put it in a script, and tell Claude
+about it in your CLAUDE.md, e.g. "run the full tests with ./test-remote.sh, not
+on this computer". Claude can do everything your user can do on that computer,
+so make it a separate account if there is anything you care about on there&lt;/p&gt;
+&lt;h3 id="let-claude-pick-a-computer-that-is-free"&gt;&lt;a href="#let-claude-pick-a-computer-that-is-free" style="margin-right: 10px"&gt;#&lt;/a&gt;Let Claude pick a computer that is free&lt;/h3&gt;
+&lt;p&gt;Our script does a bit more than that. It only runs the tests affected by the
+change, and if the MacBook is asleep or busy, it uses the server instead. The
+agents just run that one command and don't have to think about which computer it
+uses. We have a hook for this too, which blocks big test runs on my laptop&lt;/p&gt;
+&lt;p&gt;Some things we ran into:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Too many ssh connections can get you banned.&lt;/strong&gt; Agents like to check on a job
+by connecting over and over, and the server blocked us for it, which stopped
+every other agent's work too. Tell them to put everything in one ssh command,
+and to never retry in a loop
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Limit how many jobs run there too.&lt;/strong&gt; Otherwise you just move the problem to
+the other computer. We allow 2 on the MacBook and 4 on the server
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A Mac isn't Linux.&lt;/strong&gt; Two of our test files fail only on the MacBook, because
+it has a different temp folder and its disk ignores upper/lower case in
+filenames
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="add-gates-so-agents-cant-push-broken-code"&gt;&lt;a href="#add-gates-so-agents-cant-push-broken-code" style="margin-right: 10px"&gt;#&lt;/a&gt;Add gates so agents can't push broken code&lt;/h2&gt;
+&lt;p&gt;With this many agents, I can't check everything by hand, so the computer has to
+catch the basic stuff:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;A git pre-push hook&lt;/strong&gt; that runs lint, format and typecheck. I have the same
+one in about 40 repos. If something fails, the push is stopped and the agent
+sees why
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;No pushing when main is already broken.&lt;/strong&gt; Before we added this, something
+would break main and then the next 10-15 pushes would land on top of it. Now
+the hook checks CI first, and only lets the fix through
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Watching CI after a push.&lt;/strong&gt; A Claude Code hook waits for CI to finish, and
+wakes the agent up if it fails, so it can fix it
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Gates can get slow though. Ours went from about 4 minutes to 6 and a half on a
+busy computer after we added more checks, so we later moved the slowest ones to
+CI&lt;/p&gt;
+&lt;h2 id="give-each-agent-a-git-worktree"&gt;&lt;a href="#give-each-agent-a-git-worktree" style="margin-right: 10px"&gt;#&lt;/a&gt;Give each agent a git worktree&lt;/h2&gt;
+&lt;p&gt;A &lt;a href="https://git-scm.com/docs/git-worktree"&gt;worktree&lt;/a&gt; is a separate folder for a
+branch, so agents don't edit the same files at the same time. A few traps:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Don't symlink &lt;code&gt;node_modules&lt;/code&gt; from your main checkout to save space. With pnpm,
+an install in the worktree can rewrite the main one, and it breaks when the
+worktree is deleted
+&lt;/li&gt;
+&lt;li&gt;Tell agents not to use &lt;code&gt;git stash&lt;/code&gt;. The stash is shared between all worktrees,
+so one agent can pop another one's changes
+&lt;/li&gt;
+&lt;li&gt;Delete worktrees when they're done, and the dev servers that go with them&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="keep-backups"&gt;&lt;a href="#keep-backups" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep backups&lt;/h2&gt;
+&lt;p&gt;With this many agents running commands, I want a copy of my files somewhere they
+don't normally touch. I had Claude help me set up a Raspberry Pi 4 with a big
+external drive as storage on my home network, also just over ssh. It's too slow
+to run tests on, but my laptop now backs up to it every night with
+&lt;a href="https://restic.net"&gt;restic&lt;/a&gt;&lt;/p&gt;
+&lt;h2 id="where-to-start"&gt;&lt;a href="#where-to-start" style="margin-right: 10px"&gt;#&lt;/a&gt;Where to start&lt;/h2&gt;
+&lt;p&gt;The /tmp fix and a pre-push hook are the easiest, so I'd do those first. If your
+computer is still slow, look at memory before CPU, because swapping makes
+everything slow. Setting up a second computer takes the longest, but it's the
+one that lets you keep adding agents&lt;/p&gt;
+&lt;p&gt;See also:
+&lt;a href="/posts/2026-03-15-maxagent"&gt;Maximizing agentic coding, or, wtf is a PRD&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;First drafted on December 23, 2026, and the /tmp part on November 20. This is
+LLM aided writing, made with Claude Code from my notes, scripts and commit
+messages&lt;/em&gt;&lt;/p&gt;</description>
+</item><item>
+<title>A data analysis of 'Code was never the hard part'</title>
+<link>https://cmdcolin.github.io/posts/2026-12-23-codewasneverthehardpart</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-codewasneverthehardpart</guid>
+<pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;&lt;img src="/media/codewasneverthehardpart.png" alt="Hacker News comments saying code was never the hard part by week and by year, and what commenters say the hard part is"&gt;&lt;/p&gt;
+&lt;p&gt;A common refrain in debates about AI and programming jobs is "code was never the
+hard part". I had Claude check how often this is said on reddit, Hacker News and
+lobste.rs, and what people say the hard part is&lt;/p&gt;
+&lt;h2 id="the-phrase-took-off-in-2025-and-2026"&gt;&lt;a href="#the-phrase-took-off-in-2025-and-2026" style="margin-right: 10px"&gt;#&lt;/a&gt;The phrase took off in 2025 and 2026&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;The wording is old. On Hacker News, the "hard part" version shows up by
+&lt;a href="https://news.ycombinator.com/item?id=5522990"&gt;2013&lt;/a&gt; and the "bottleneck"
+version by &lt;a href="https://news.ycombinator.com/item?id=1415600"&gt;2010&lt;/a&gt;
+&lt;/li&gt;
+&lt;li&gt;It was rare for years, then took off in 2025 and again in 2026, even leaving
+out the one big thread arguing about it
+&lt;/li&gt;
+&lt;li&gt;Posts and threads about it:
+&lt;ul&gt;
+&lt;li&gt;&lt;a href="https://nick.scialli.me/blog/generating-code-was-never-the-hard-part/"&gt;Generating code was never the hard part&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://news.ycombinator.com/item?id=49222189"&gt;"Code was never the hard part" is an insult to all programmers&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://redd.it/1xnk3av"&gt;Why does everyone say writing code was not the hard part?&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="typing-and-coding-versions-of-the-phrase"&gt;&lt;a href="#typing-and-coding-versions-of-the-phrase" style="margin-right: 10px"&gt;#&lt;/a&gt;"Typing" and "coding" versions of the phrase&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;"Typing was never the bottleneck" is specific and true, and lends the broader
+claim credibility
+&lt;/li&gt;
+&lt;li&gt;"Coding was never the hard part" is broader, and uses "coding" to mean typing&lt;/li&gt;
+&lt;li&gt;The "bottleneck" version caught on first, and both are common now&lt;/li&gt;
+&lt;li&gt;People mix them up, and some point it out:
+&lt;ul&gt;
+&lt;li&gt;"The article is misunderstanding a phrase 'writing code isn't the hard
+part', conflating it with 'coding isn't the hard part'"
+(&lt;a href="https://reddit.com/comments/1vjqvtt/_/p2ne5gg"&gt;reddit&lt;/a&gt;)
+&lt;/li&gt;
+&lt;li&gt;"I always heard this as 'typing was never the hard part'"
+(&lt;a href="https://lobste.rs/c/tt0kgp"&gt;lobste.rs&lt;/a&gt;)
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="what-people-say-the-hard-part-is"&gt;&lt;a href="#what-people-say-the-hard-part-is" style="margin-right: 10px"&gt;#&lt;/a&gt;What people say the hard part is&lt;/h2&gt;
+&lt;p&gt;The phrase gets used from every side:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;AI skeptics: "the bottleneck has moved downstream"
+(&lt;a href="https://reddit.com/comments/1wzhdj4/_/peng3ip"&gt;reddit&lt;/a&gt;)
+&lt;/li&gt;
+&lt;li&gt;AI enthusiasts: "Coding is just tedious work"
+(&lt;a href="https://reddit.com/comments/1pdid2j/_/nsaa5ea"&gt;reddit&lt;/a&gt;)
+&lt;/li&gt;
+&lt;li&gt;By analogy: "mathematical notations is not the hard part of mathematics"
+(&lt;a href="https://reddit.com/comments/1vjqvtt/_/p2nfhq9"&gt;reddit&lt;/a&gt;)
+&lt;/li&gt;
+&lt;li&gt;Against it: "Anytime someone says writing code isn't the hard part I know they
+never worked on anything remotely complex"
+(&lt;a href="https://reddit.com/comments/1xnk3av/_/19s4gz51bn8f8"&gt;reddit&lt;/a&gt;)
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="my-take"&gt;&lt;a href="#my-take" style="margin-right: 10px"&gt;#&lt;/a&gt;My take&lt;/h2&gt;
+&lt;p&gt;I don't have a strong prior here, but my guess before looking was that people
+mean understanding people and the domain: what the user needs, what the
+requirements really are, and the social side of building software. The tally
+points that way. "Requirements / knowing what to build" is the most common named
+answer on both sites. "People, product, leadership" ties it on Hacker News, at
+roughly a fifth of comments each, but is much less common on reddit. No single
+answer dominates. A quarter of the Hacker News comments don't say what the hard
+part is, and about a fifth say the phrase is cope&lt;/p&gt;
+&lt;p&gt;That also matches what I found when I looked back through my own prompts to
+Claude Code. The prompts that changed the outcome were mostly about what the
+person at the screen needs to see and what the data really looks like, and
+hardly ever about how to write the code. I'm not sure that means the code was
+never the hard part, since an agent now writes most of mine. It might mean the
+hard part was always something else and typing was just where the time went&lt;/p&gt;
+&lt;h2 id="data"&gt;&lt;a href="#data" style="margin-right: 10px"&gt;#&lt;/a&gt;Data&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;reddit: Arctic Shift archive, 5 programming subreddits, 2024 to Nov 2026. A
+capped sample, checked by Claude for false matches, so not charted over time
+&lt;/li&gt;
+&lt;li&gt;Hacker News: Algolia exact phrase search for 18 variants, normalized by total
+posts and comments. Claude read each comment since 2024 to sort it into the
+hard part categories. Older ones weren't checked, so a few may be false
+matches
+&lt;/li&gt;
+&lt;li&gt;lobste.rs: site search, too few hits to chart&lt;/li&gt;
+&lt;li&gt;The two sites were tallied separately, and HN comments tend to name more
+things, so the order of the bars means more than the gaps between sites
+&lt;/li&gt;
+&lt;li&gt;CSV files and the R script:
+&lt;a href="/data/codewasneverthehardpart/hn_comments.csv"&gt;Hacker News comments&lt;/a&gt;,
+&lt;a href="/data/codewasneverthehardpart/hn_totals.csv"&gt;Hacker News totals&lt;/a&gt;,
+&lt;a href="/data/codewasneverthehardpart/reddit_counts.csv"&gt;reddit counts&lt;/a&gt;,
+&lt;a href="/data/codewasneverthehardpart/plot.R"&gt;plot.R&lt;/a&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;em&gt;First drafted on November 20, 2026. I started this by hand a little, but it is
+mostly written by Claude, which also collected the comments and made the charts&lt;/em&gt;&lt;/p&gt;</description>
+</item><item>
+<title>Beware local minima</title>
+<link>https://cmdcolin.github.io/posts/2026-12-22-minima</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-22-minima</guid>
+<pubDate>Tue, 22 Dec 2026 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; if the AI's first output is built on the wrong idea, more prompting
+just gets you a slightly better version of the wrong thing. Tell it the goal
+instead of the details, and if the first output is wrong, keep the goal, delete
+the output and start over&lt;/p&gt;
+&lt;p&gt;Earlier this year the Software Should Work conference
+(&lt;a href="https://softwareshould.work/"&gt;https://softwareshould.work/&lt;/a&gt;) took place in Columbia MO and they subsequently
+posted a number of great talks to their youtube.&lt;/p&gt;
+&lt;p&gt;There was one talk called 'System Daydreams and Logarithmic Colored Glasses'
+&lt;a href="https://www.youtube.com/watch?v=Q4y0xNFoW00&amp;amp;t=468s"&gt;https://www.youtube.com/watch?v=Q4y0xNFoW00&amp;amp;t=468s&lt;/a&gt; which suggests that engineers
+aren't very good at seeing exponentials emerging in their work. It's a fun talk
+but I am going to flip the script and point out another bias that can be fatal&lt;/p&gt;
+&lt;p&gt;Engineers should be really careful not to settle for what I'll call "local
+minima". That is a spot where every small change makes things worse, so it looks
+like the best you can do, but there is something much better somewhere else and
+you can't get to it by small changes.&lt;/p&gt;
+&lt;p&gt;And by this I mean, for example, the AI outputs some stuff, it kind of works.
+And you are sort of ok with this solution but you keep prompting it and
+prompting it to try to shape the results. This is a dangerous pattern, because
+every one of those prompts is a small change to that first solution, and you may
+have a hard time getting out of it (that is, if you can even tell you are in
+one)&lt;/p&gt;
+&lt;p&gt;Here are a couple tales about trying to get the best results from your vibe
+coding. Maybe it is just storytelling or not a very generalizable lesson but I
+wanted to share&lt;/p&gt;
+&lt;h2 id="my-webgpu-video-synthesizer"&gt;&lt;a href="#my-webgpu-video-synthesizer" style="margin-right: 10px"&gt;#&lt;/a&gt;My WebGPU video synthesizer&lt;/h2&gt;
+&lt;p&gt;In the past, I used to make analog video glitch art by alligator clipping
+composite video cables together, and seeing what would pop up on a CRT screen.
+It was often absolutely insane. I loved it. Unfortunately, after having to move
+like 5 times over the years I just don't have the equipment anymore.&lt;/p&gt;
+&lt;p&gt;It could be seen as a massive and disappointing cheapening of analog video but I
+asked Claude one day: Can you use WebGPU to make a realistic analog video mixing
+system? I want to emulate effects like dirty video mixing.&lt;/p&gt;
+&lt;p&gt;I used Claude Fable and it absolutely nailed the project from the very first
+prompt in a blank directory. Everything subsequent to that was fine tuning and
+fun adjustments to what it laid down.&lt;/p&gt;
+&lt;p&gt;Fable used WebGPU compute shaders to realistically compute the composite video
+waveform signal, and this creates extremely realistic analog glitch effects. The
+visual effects are effectively the same that you get from an analog system.&lt;/p&gt;
+&lt;p&gt;I have seen other people's projects making (clearly vibecoded) video synths that
+try to simulate some analog effects and you can see that they are "glitch
+overlays" that paint rainbows and vhs style glitches on top of the footage&lt;/p&gt;
+&lt;p&gt;The system that I created, or that Claude created, is the real deal.&lt;/p&gt;
+&lt;p&gt;It is worth saying that before this, I had tried to get Opus to do a similar
+project. At that time it tried using
+&lt;a href="https://github.com/zhuker/ntsc/blob/master/ntsc.py"&gt;https://github.com/zhuker/ntsc/blob/master/ntsc.py&lt;/a&gt; and I settled for just
+creating still images then every subsequent prompt I made just resulted in it
+painting "analog effects on top of the photo". This completely failed to make
+the analog style glitches that I wanted.&lt;/p&gt;
+&lt;p&gt;It was only by establishing the proper basis of simulating the composite video
+waveform that we were able to proceed with the proper solution. Potentially if I
+had prompted Opus a little better I could have gotten a better result, but it is
+just a tale that laying down the proper solution from the start is vital.&lt;/p&gt;
+&lt;h2 id="trying-to-write-a-paper-using-claude"&gt;&lt;a href="#trying-to-write-a-paper-using-claude" style="margin-right: 10px"&gt;#&lt;/a&gt;Trying to write a paper using Claude&lt;/h2&gt;
+&lt;p&gt;This is an example of a very bad experience. For better or worse, I started
+trying to write an entire paper using Claude. I wanted to just bounce some ideas
+off of it, and try to get the 'shape' of the paper. I didn't even intend to turn
+it in as is. But what followed was a real lesson in local minima I think. It
+very quickly was able to spit out an entire essay, that relatively completely
+satisfied the shape of the paper I wanted written, but the tone was so bad, and
+so robotic, that no amount of prompting could fix it.&lt;/p&gt;
+&lt;p&gt;I tried to fix it by hand writing a couple pages, and I would give these
+hand-written parts to claude, then say "this is a sample of my writing, try to
+use this style of writing", but it would not work to patch up the text.
+Everything was extremely staccato and 'telegraphic' short sentences that made no
+sense when taken in isolation. Claude seemed to have also gotten very fixated on
+a specific word count that I suggested early on, but was probably stored in a
+Claude 'memory' file rather than explicitly written anywhere. In any case, it
+was just generating pages upon pages of stuff where the paragraphs would be
+impossible to understand without reading the previous one (essays are often best
+when you can just skim them and jump to a particular section or paragraph
+without reading the entire previous one).&lt;/p&gt;
+&lt;p&gt;Maybe I wasn't using the right prompts to spruce it up.&lt;/p&gt;
+&lt;p&gt;But the fact of the matter is that I felt I had fallen into a very bad local
+minimum. And there was no getting out of it.&lt;/p&gt;
+&lt;p&gt;So I proceeded to hand-write the paper, like I should have done in the first
+place, but I couldn't even refer to the AI generated paper as a guide, because
+it was so unreadable it poisoned my own brain against it&lt;/p&gt;
+&lt;h2 id="the-first-output-decides-what-comes-after-it"&gt;&lt;a href="#the-first-output-decides-what-comes-after-it" style="margin-right: 10px"&gt;#&lt;/a&gt;The first output decides what comes after it&lt;/h2&gt;
+&lt;p&gt;The synth started from the right foundation (simulate the actual composite video
+waveform), so every later prompt was a refinement of something real. The paper
+started from the wrong one (a finished-looking essay in the wrong voice), so
+every later prompt was an attempt to patch something that was never going to be
+right&lt;/p&gt;
+&lt;p&gt;The Opus attempt at the synth went the same way as the paper. Painting effects
+on top of a photo looked fine at first, and each prompt after that just made a
+slightly better version of the wrong thing&lt;/p&gt;
+&lt;h2 id="tell-it-the-goal-instead-of-the-details"&gt;&lt;a href="#tell-it-the-goal-instead-of-the-details" style="margin-right: 10px"&gt;#&lt;/a&gt;Tell it the goal instead of the details&lt;/h2&gt;
+&lt;p&gt;Look at what I actually asked for with the synth: a realistic analog video
+mixing system that does dirty video mixing. I didn't say anything about
+simulating a waveform. That was Fable's idea&lt;/p&gt;
+&lt;p&gt;With the Opus version, I let the goal shrink to fit what I was getting. I wanted
+a video synth, I settled for still images, and after that I was just prompting
+about the still images&lt;/p&gt;
+&lt;p&gt;With the paper, I asked for details. I wanted the 'shape' of a paper and I
+suggested a word count, and I got exactly that: something with the shape of a
+paper and a word count it wouldn't let go of. What I really wanted was a paper
+that someone could skim, jump into at any paragraph, and understand&lt;/p&gt;
+&lt;p&gt;A better model helps too, and a goal is no guarantee. But if you give it the
+goal, it at least has a chance to come up with a better approach than yours, and
+you have something to hold the output up against besides "it kind of works"&lt;/p&gt;
+&lt;h2 id="signs-of-a-local-minimum"&gt;&lt;a href="#signs-of-a-local-minimum" style="margin-right: 10px"&gt;#&lt;/a&gt;Signs of a local minimum&lt;/h2&gt;
+&lt;p&gt;None of this is rigorous, but these are the warning signs I've picked up:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;I'm on my fifth prompt trying to fix the same thing ("make it less robotic",
+"make it look more analog") and it is only getting a little bit better, or
+trading one problem for another
+&lt;/li&gt;
+&lt;li&gt;I can't explain why the solution works, only that it kind of looks right&lt;/li&gt;
+&lt;li&gt;I'm editing around the output instead of building on it&lt;/li&gt;
+&lt;li&gt;I start to dread opening the thing&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;When this happens, what has worked for me is to stop prompting and ask whether
+the first decision was wrong&lt;/p&gt;
+&lt;h2 id="let-go-of-the-output-and-start-over"&gt;&lt;a href="#let-go-of-the-output-and-start-over" style="margin-right: 10px"&gt;#&lt;/a&gt;Let go of the output and start over&lt;/h2&gt;
+&lt;p&gt;If you are holding on to the output because you've spent hours on it, you will
+keep prompting to try to save it. It gets a lot easier once you are ok with
+deleting it&lt;/p&gt;
+&lt;p&gt;The thing to hold on to is the goal. The failed attempt usually teaches you
+something about it, so put that in the first prompt of a fresh session. For the
+synth, that could be "it should glitch the way it does when you clip two
+composite cables together, not like an effect painted on top of the video".
+Regenerating the output takes a lot less time than steering a bad starting point
+for hours&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;First drafted on August 21, 2026. I wrote the original by hand, including the
+two stories. In December, Claude helped edit it and wrote most of the sections
+after the stories, from my notes&lt;/em&gt;&lt;/p&gt;</description>
+</item><item>
+<title>You gotta keep your hands on the wheel for the key moments</title>
+<link>https://cmdcolin.github.io/posts/2026-12-21-steering</link>
+<guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-21-steering</guid>
+<pubDate>Mon, 21 Dec 2026 00:00:00 +0000</pubDate>
+<description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; A lot of my Claude Code prompts just say "continue" or "do whatever
+you think is best". The ones that mattered did one of these:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Kept pushing for a big design that Claude had turned down&lt;/li&gt;
+&lt;li&gt;Asked whether we should be building the thing at all&lt;/li&gt;
+&lt;li&gt;Added context Claude didn't have&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Steering the writing mostly didn't work, no matter how many times I repeated
+myself&lt;/p&gt;
+&lt;p&gt;I had Claude go back through my old prompts to find examples. Most of them are
+from &lt;a href="https://jbrowse.org"&gt;JBrowse&lt;/a&gt;, a genome browser I work on, and some newer
+tools we are making for pangenome graphs. A pangenome graph has many people's
+genomes in it at once, and where they differ, the graph splits into branches and
+joins back up again&lt;/p&gt;
+&lt;p&gt;Anything of mine in quotes is what I typed, trimmed and with typos fixed. The
+rest is paraphrased&lt;/p&gt;
+&lt;h2 id="making-jbrowse-use-a-grammar-of-graphics"&gt;&lt;a href="#making-jbrowse-use-a-grammar-of-graphics" style="margin-right: 10px"&gt;#&lt;/a&gt;Making JBrowse use a grammar of graphics&lt;/h2&gt;
+&lt;p&gt;This is the most notable steer I've ever done. In a grammar of graphics, you
+describe a plot by saying which field in your data sets the position, the color
+and so on, instead of picking from a list of premade plots. ggplot2 works this
+way. I wanted the JBrowse config to work like that, and Claude did not&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;January:&lt;/strong&gt; I said I would like our code "to behave a little more like
+ggplot2 with nice declarative models"
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;April:&lt;/strong&gt; I asked if we needed a grammar of graphics, and said "if we don't
+do this we may drown in complexity". That session ended with me typing "ok so
+basically no outcome"
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;August:&lt;/strong&gt; Claude tried a declarative version of one track type, and wrote up
+a decision rejecting it. The next day I asked about grammar of graphics
+directly, and it turned down the core of that too. A few days later I said "I
+don't really want to just do idea doc, I need concrete plans"
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;September:&lt;/strong&gt; The first version landed, a track that draws bars, points and
+spans from a description of the plot. I said "I want it all to get aligned
+with grammar of graphics to the greatest extent possible"
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;October:&lt;/strong&gt; After more than a month of upgrading one part after another,
+there was a new decision on file: every track type spells its settings the
+same way, in the grammar
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;It was a huge lift, and it made JBrowse a lot more expressive. You can now turn
+a column of a file into a bar chart, or plot the insert sizes of your reads as
+points, from the config and without writing a plugin. The
+&lt;a href="https://jbrowse.org/jb2/docs/config_guides/grammar"&gt;config guide&lt;/a&gt; shows how it
+works&lt;/p&gt;
+&lt;p&gt;Claude's reasons for saying no were detailed and had measurements in them, and
+part of that stuck. Each track type still has its own fast drawing code, and
+what they share is the way you describe the plot&lt;/p&gt;
+&lt;h2 id="asking-whether-we-should-be-building-this-at-all"&gt;&lt;a href="#asking-whether-we-should-be-building-this-at-all" style="margin-right: 10px"&gt;#&lt;/a&gt;Asking whether we should be building this at all&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Are we going to mislead people with this?&lt;/strong&gt; JBrowse had a feature that
+looked at the DNA reads in view and guessed how a rearranged chromosome fits
+together. I had started that session by asking Claude to make it look even
+nicer. Then I asked if we were converging on good outcomes, since a wrong
+answer here is worse than no answer. We deleted it that day, and the rule now
+is that JBrowse shows the evidence and other tools make the call
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;"If we can't do it right we should not present anything at all."&lt;/strong&gt; We have a
+web page that summarizes what a pangenome graph looks like at a gene, and in
+some messy, repetitive regions it was claiming more than we knew. Claude kept
+bringing me new ways to interpret them. Now the page says "Changes here are
+not listed" for those
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="adding-context-claude-didnt-have"&gt;&lt;a href="#adding-context-claude-didnt-have" style="margin-right: 10px"&gt;#&lt;/a&gt;Adding context Claude didn't have&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;"Technically, this is a bubble...and we are forcing it to be linearized...am
+I wrong"&lt;/strong&gt; This was about inversions, where a piece of DNA is flipped around.
+A bubble is where the graph splits and joins back up. Claude had spent a day
+designing subtle marks to show inversions on a straight line, which hides the
+bubble. We changed the design goal
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;"Do we want to 'call deletions'? That is not really our job."&lt;/strong&gt; If a path
+skips part of the reference, you could call it a deletion, but I thought the
+file should just say where the path goes. Claude took the word out, and the
+docs now say "a departure is not a variant call"
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;"That's an igv-ism."&lt;/strong&gt; IGV is another genome browser. Claude had drawn
+deletions as thin lines and said that matches JBrowse, but we draw a deletion
+as a filled box. It redid the drawing and the tests
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="steering-the-writing-did-not-work"&gt;&lt;a href="#steering-the-writing-did-not-work" style="margin-right: 10px"&gt;#&lt;/a&gt;Steering the writing did not work&lt;/h2&gt;
+&lt;p&gt;I have had to repeatedly and forcefully steer the writing too, in papers, docs
+and READMEs, and I can't call that a success. It just always came out inhuman. I
+made a &lt;a href="https://github.com/cmdcolin/claudish"&gt;checklist of AI writing tropes&lt;/a&gt;
+for it to follow, and my prompts still look like this:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;"It's accurate, but not human-like writing that I prefer"&lt;/li&gt;
+&lt;li&gt;"I keep saying not to use this exact sentence and it keeps being reintroduced"&lt;/li&gt;
+&lt;li&gt;"I keep saying to audit for AI tropes and it's not working, what is the issue"&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;With code, Claude has something to check itself against, like a test suite or a
+benchmark. With writing, the only check was me reading it. What I do now is
+write the first draft myself. There is more about trying to write a paper with
+Claude in &lt;a href="/posts/2026-12-22-minima/"&gt;Beware local minima&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;First drafted on December 21, 2026. This is LLM aided writing: Claude went
+through the transcripts and helped write this up&lt;/em&gt;&lt;/p&gt;</description>
+</item><item>
 <title>Things you should be doing</title>
 <link>https://cmdcolin.github.io/posts/2026-09-15-youshould</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-09-15-youshould</guid>
@@ -43,7 +615,7 @@ wasn't using these but now I am
 &lt;a href="https://github.com/cmdcolin/dotfiles/tree/main/claude"&gt;https://github.com/cmdcolin/dotfiles/tree/main/claude&lt;/a&gt;)
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="superpowers"&gt;&lt;a href="#superpowers" style="margin-right: 10px"&gt;#&lt;/a&gt;Superpowers&lt;/h2&gt;
+&lt;h2 id="running-tests-on-a-remote-server"&gt;&lt;a href="#running-tests-on-a-remote-server" style="margin-right: 10px"&gt;#&lt;/a&gt;Running tests on a remote server&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;If you have a beefy server that is underutilized, tell claude to ssh into it
 to run your tests and typechecks for your repo. Your laptop fans will spin 99%
@@ -77,8 +649,8 @@ automatically generated
 &lt;li&gt;You should realize that using agents to write tutorials for your GUI software
 can improve accessibility, since they use accessible selectors
 &lt;/li&gt;
-&lt;li&gt;You should realize that your point-and-click GUI software is a bottleneck
-potentially scalability issue, and make CLI solutions
+&lt;li&gt;You should realize that your point-and-click GUI software is a bottleneck and
+potential scalability issue, and make CLI solutions
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="rewrites-and-refactoring"&gt;&lt;a href="#rewrites-and-refactoring" style="margin-right: 10px"&gt;#&lt;/a&gt;Rewrites and refactoring&lt;/h2&gt;
@@ -112,16 +684,16 @@ can often apply to your work
 are becoming fake with it. This is one of the hardest problems of AI
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="leaning-in"&gt;&lt;a href="#leaning-in" style="margin-right: 10px"&gt;#&lt;/a&gt;Leaning in&lt;/h2&gt;
+&lt;h2 id="claude-lingo-and-artifacts"&gt;&lt;a href="#claude-lingo-and-artifacts" style="margin-right: 10px"&gt;#&lt;/a&gt;Claude lingo and artifacts&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;You should likely be using the same lingo opus likes, however cringy, back to
 it. Tell it to 'spike' a prototype ;)
 &lt;/li&gt;
 &lt;li&gt;You should be using Claude artifacts extensively...create an artifact to help
-you see screenshots, see results visually, before you land stuff:w
+you see screenshots, see results visually, before you land stuff
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="others-are-saying"&gt;&lt;a href="#others-are-saying" style="margin-right: 10px"&gt;#&lt;/a&gt;Others are saying&lt;/h2&gt;
+&lt;h2 id="advice-from-others"&gt;&lt;a href="#advice-from-others" style="margin-right: 10px"&gt;#&lt;/a&gt;Advice from others&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;"You should be asking way more questions"
 &lt;a href="https://www.seangoedecke.com/you-should-all-be-asking-way-more-questions/"&gt;https://www.seangoedecke.com/you-should-all-be-asking-way-more-questions/&lt;/a&gt;
@@ -147,7 +719,7 @@ improvements or optimizations
 sometimes, that's what I'm feeling)
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="after-almost-every-question"&gt;&lt;a href="#after-almost-every-question" style="margin-right: 10px"&gt;#&lt;/a&gt;After almost every question&lt;/h2&gt;
+&lt;h2 id="follow-ups-after-almost-every-question"&gt;&lt;a href="#follow-ups-after-almost-every-question" style="margin-right: 10px"&gt;#&lt;/a&gt;Follow-ups after almost every question&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;Are you happy with this solution?&lt;/li&gt;
 &lt;li&gt;You can also push back if you think there are issues with this&lt;/li&gt;
@@ -193,9 +765,9 @@ markdown. Make it autogenerated from a file
 &lt;li&gt;Please make the screenshots in this repo autogenerated using puppeteer
 &lt;a href="https://cmdcolin.github.io/posts/2026-07-31-autogenscreenshots/"&gt;https://cmdcolin.github.io/posts/2026-07-31-autogenscreenshots/&lt;/a&gt;
 &lt;/li&gt;
-&lt;li&gt;Please make video demo of the app using autogenerated using puppeteer&lt;/li&gt;
+&lt;li&gt;Please make video demo of the app autogenerated using puppeteer&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="reminding-it-that-big-changes-are-possible"&gt;&lt;a href="#reminding-it-that-big-changes-are-possible" style="margin-right: 10px"&gt;#&lt;/a&gt;Reminding it that big changes are possible&lt;/h2&gt;
+&lt;h2 id="telling-claude-that-big-changes-are-allowed"&gt;&lt;a href="#telling-claude-that-big-changes-are-allowed" style="margin-right: 10px"&gt;#&lt;/a&gt;Telling Claude that big changes are allowed&lt;/h2&gt;
 &lt;p&gt;Just after each question:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;You have broad leverage to make changes. There are no backwards compatibility
@@ -206,7 +778,7 @@ make breaking changes at this stage
 &lt;/li&gt;
 &lt;li&gt;Don't be afraid of churn and you can be ambitious&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="asking-it-to-grade-its-own-work"&gt;&lt;a href="#asking-it-to-grade-its-own-work" style="margin-right: 10px"&gt;#&lt;/a&gt;Asking it to grade its own work&lt;/h2&gt;
+&lt;h2 id="asking-claude-to-review-its-own-work"&gt;&lt;a href="#asking-claude-to-review-its-own-work" style="margin-right: 10px"&gt;#&lt;/a&gt;Asking Claude to review its own work&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;Critically analyze your above notes and if needed make any additional changes.&lt;/li&gt;
 &lt;li&gt;You can prove it with screenshots if it helps&lt;/li&gt;
@@ -244,7 +816,7 @@ learning how to write a for loop. it feels stupidly simple, but it scales. See
 also...my article on the ralph loop
 &lt;a href="https://cmdcolin.github.io/posts/2026-03-15-maxagent/"&gt;https://cmdcolin.github.io/posts/2026-03-15-maxagent/&lt;/a&gt; the use of /goal in claude
 code is similar in a way to just make it keep going&lt;/p&gt;
-&lt;h2 id="reviewing-the-previous-agent-with-fresh-eyes"&gt;&lt;a href="#reviewing-the-previous-agent-with-fresh-eyes" style="margin-right: 10px"&gt;#&lt;/a&gt;Reviewing the previous agent with fresh eyes&lt;/h2&gt;
+&lt;h2 id="reviewing-a-previous-agents-work"&gt;&lt;a href="#reviewing-a-previous-agents-work" style="margin-right: 10px"&gt;#&lt;/a&gt;Reviewing a previous agent's work&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;Please review previous agent's work: &lt;code&gt;&amp;lt;paste their summary&amp;gt;&lt;/code&gt;&lt;/li&gt;
 &lt;/ul&gt;
@@ -281,7 +853,7 @@ better, and generate SVG from it
 &lt;p&gt;I try to also tell Claude to write out the 'secret sauce' decisions from our
 repo. these can drift over time potentially without care, but it is useful to
 see it all laid out.&lt;/p&gt;
-&lt;h2 id="rules-that-keep-agent-docs-from-rotting"&gt;&lt;a href="#rules-that-keep-agent-docs-from-rotting" style="margin-right: 10px"&gt;#&lt;/a&gt;Rules that keep agent-docs from rotting&lt;/h2&gt;
+&lt;h2 id="keeping-agent-docs-up-to-date"&gt;&lt;a href="#keeping-agent-docs-up-to-date" style="margin-right: 10px"&gt;#&lt;/a&gt;Keeping agent-docs up to date&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;Convert CLAUDE.md preferences into hard rules over time for smaller things.
 This will start to 'ossify' your preferences but can be worthwhile. Add custom
@@ -302,7 +874,7 @@ etc.&lt;/p&gt;
 though. Knowing small little keywords can really get the agent to key in on a
 particular mode of operation though. Lemme know in ye olde comments what you
 think or what techniques you use&lt;/p&gt;
-&lt;h2 id="footnote"&gt;&lt;a href="#footnote" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote&lt;/h2&gt;
+&lt;h2 id="footnote-using-fable-for-bioinformatics"&gt;&lt;a href="#footnote-using-fable-for-bioinformatics" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote: Using Fable for bioinformatics&lt;/h2&gt;
 &lt;p&gt;I was very happy to see that I can now use Fable for many bioinformatics tasks,
 following their Aug 7 post here
 &lt;a href="https://www.anthropic.com/news/improving-fable-5-s-biology-safeguards"&gt;https://www.anthropic.com/news/improving-fable-5-s-biology-safeguards&lt;/a&gt;&lt;/p&gt;</description>
@@ -318,11 +890,11 @@ their boss to say “Look at this cool feature we have!”&lt;/p&gt;
 the exact steps you took to achieve this with your app, and making complex,
 multi-step tutorials is hard to maintain over time as the app changes.
 Oftentimes, a tutorial isn't even written, leaving the knowledge bank of how to
-do things in your brain..&lt;/p&gt;
+do things in your brain.&lt;/p&gt;
 &lt;p&gt;To externalize this brain-only content, you should make your documentation
 system more automated. Specifically: you should aim to make the screenshots in
 your documentation 100% automatically generated&lt;/p&gt;
-&lt;h2 id="how"&gt;&lt;a href="#how" style="margin-right: 10px"&gt;#&lt;/a&gt;How&lt;/h2&gt;
+&lt;h2 id="write-puppeteer-scripts-for-your-screenshots"&gt;&lt;a href="#write-puppeteer-scripts-for-your-screenshots" style="margin-right: 10px"&gt;#&lt;/a&gt;Write puppeteer scripts for your screenshots&lt;/h2&gt;
 &lt;p&gt;I recommend making puppeteer scripts for this. You can make AI agents write
 puppeteer scripts pretty effectively&lt;/p&gt;
 &lt;h2 id="make-a-small-review-webapp-to-help-review-screenshots"&gt;&lt;a href="#make-a-small-review-webapp-to-help-review-screenshots" style="margin-right: 10px"&gt;#&lt;/a&gt;Make a small 'review' webapp to help review screenshots&lt;/h2&gt;
@@ -334,7 +906,7 @@ file named reviews.json.&lt;/p&gt;
 &lt;p&gt;Then, I just periodically ask Claude 'please read bad items in reviews.json and
 continue making fixes'.&lt;/p&gt;
 &lt;p&gt;&lt;img src="/screenshot-reviews.png" alt=""&gt;&lt;/p&gt;
-&lt;h2 id="nitty-gritty-considerations"&gt;&lt;a href="#nitty-gritty-considerations" style="margin-right: 10px"&gt;#&lt;/a&gt;Nitty-gritty considerations&lt;/h2&gt;
+&lt;h2 id="pixel-tolerance-and-ci-runs"&gt;&lt;a href="#pixel-tolerance-and-ci-runs" style="margin-right: 10px"&gt;#&lt;/a&gt;Pixel tolerance and CI runs&lt;/h2&gt;
 &lt;p&gt;You can also add things like a pixel tolerance threshold (e.g., flag only if &amp;gt;1%
 of pixels changed) if you encounter minor test flakiness. I don't necessarily
 regenerate all figures on every CI run, but periodic runs should be fully
@@ -345,7 +917,7 @@ automated.&lt;/p&gt;
 mspaint to do this...that is a huge deterrent to continuously updating your
 docs. Make the annotations on your images automated too! Making accessible
 selectors on your webpages helps to locate elements on the page.&lt;/p&gt;
-&lt;h2 id="there-are-many-benefits-to-this-type-of-workflow"&gt;&lt;a href="#there-are-many-benefits-to-this-type-of-workflow" style="margin-right: 10px"&gt;#&lt;/a&gt;There are many benefits to this type of workflow&lt;/h2&gt;
+&lt;h2 id="benefits-of-autogenerated-screenshots"&gt;&lt;a href="#benefits-of-autogenerated-screenshots" style="margin-right: 10px"&gt;#&lt;/a&gt;Benefits of autogenerated screenshots&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;It forces you to exercise real high-value end-to-end user workflows that you
 want people to use. Similar to the
@@ -369,12 +941,12 @@ in a way that I really think is going to help users.
 &lt;h2 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h2&gt;
 &lt;p&gt;There is no real excuse not to do this now! Now go out there and automate those
 screenshots&lt;/p&gt;
-&lt;h2 id="similar-notion"&gt;&lt;a href="#similar-notion" style="margin-right: 10px"&gt;#&lt;/a&gt;Similar notion&lt;/h2&gt;
+&lt;h2 id="related-ideas"&gt;&lt;a href="#related-ideas" style="margin-right: 10px"&gt;#&lt;/a&gt;Related ideas&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;Reproducible research &lt;a href="https://hbiostat.org/rr/"&gt;https://hbiostat.org/rr/&lt;/a&gt;&lt;/li&gt;
 &lt;li&gt;Literate programming &lt;a href="https://en.wikipedia.org/wiki/Literate_programming"&gt;https://en.wikipedia.org/wiki/Literate_programming&lt;/a&gt;&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="footnote"&gt;&lt;a href="#footnote" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote&lt;/h2&gt;
+&lt;h2 id="footnote-small-teams-demo-links-and-storybooks"&gt;&lt;a href="#footnote-small-teams-demo-links-and-storybooks" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote: Small teams, demo links and storybooks&lt;/h2&gt;
 &lt;p&gt;This is written from the perspective of someone who works on a small open-source
 product team consisting of basically, well, just me. Different types of teams
 may have different considerations, though I think any team should consider this&lt;/p&gt;
@@ -410,9 +982,9 @@ normal TODO list:&lt;/p&gt;
 &lt;a-p&gt;- &lt;/a-p&gt;Show priority badge on task cards
 &lt;a-p&gt;- &lt;/a-p&gt;Add priority selector to task edit modal
 &lt;a-p&gt;- &lt;/a-p&gt;Filter tasks by priority, persist in URL&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;But here is the key: you are going to let the AI both read and write your TODO
+&lt;p&gt;The difference is that you are going to let the AI both read and write your TODO
 list.&lt;/p&gt;
-&lt;h2 id="you-be-the-ralph"&gt;&lt;a href="#you-be-the-ralph" style="margin-right: 10px"&gt;#&lt;/a&gt;You be the Ralph&lt;/h2&gt;
+&lt;h2 id="you-can-run-the-loop-by-hand"&gt;&lt;a href="#you-can-run-the-loop-by-hand" style="margin-right: 10px"&gt;#&lt;/a&gt;You can run the loop by hand&lt;/h2&gt;
 &lt;p&gt;The Ralph concept, as originally proposed, uses an autonomous loop that keeps
 running to solve all the todo items.&lt;/p&gt;
 &lt;p&gt;However, you don't have to use this to get a lot of the benefits.&lt;/p&gt;
@@ -420,7 +992,7 @@ running to solve all the todo items.&lt;/p&gt;
 &lt;blockquote&gt;
 &lt;p&gt;read PRD.md, and continue working on tasks. update PRD.md when done&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;h2 id="variations"&gt;&lt;a href="#variations" style="margin-right: 10px"&gt;#&lt;/a&gt;Variations&lt;/h2&gt;
+&lt;h2 id="variations-on-the-todo-list"&gt;&lt;a href="#variations-on-the-todo-list" style="margin-right: 10px"&gt;#&lt;/a&gt;Variations on the TODO list&lt;/h2&gt;
 &lt;p&gt;I used the TODO concept because it is dead simple, but you can also&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;ask the AI to 'whip the todo list into shape'&lt;/li&gt;
@@ -444,7 +1016,7 @@ mysterious behind the idea of the Ralph loop, and you don't have to 'use their
 repo' to do most of what it does. Just make a TODO list and tell Claude about
 it.&lt;/p&gt;
 &lt;p&gt;If I'm missing something let me know. Enjoy :)&lt;/p&gt;
-&lt;h2 id="footnote-1---why-use-this-at-all"&gt;&lt;a href="#footnote-1---why-use-this-at-all" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1 - Why use this at all&lt;/h2&gt;
+&lt;h2 id="footnote-1---keeping-track-of-many-parallel-tasks"&gt;&lt;a href="#footnote-1---keeping-track-of-many-parallel-tasks" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1 - Keeping track of many parallel tasks&lt;/h2&gt;
 &lt;p&gt;I recently told myself that I need to be even more ambitious in my use of Claude
 for coding.&lt;/p&gt;
 &lt;p&gt;However, once you are trying to tackle very large tasks, you can end up having a
@@ -475,10 +1047,10 @@ with a &lt;code&gt;passes&lt;/code&gt; field for tracking completion) and keeps 
 the loop something stable to read and write between iterations, but if you're
 just driving Claude manually you don't need any of it. A plain &lt;code&gt;PRD.md&lt;/code&gt; (or
 &lt;code&gt;todo.md&lt;/code&gt;) is fine.&lt;/p&gt;
-&lt;h2 id="footnote-3"&gt;&lt;a href="#footnote-3" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 3&lt;/h2&gt;
-&lt;p&gt;There are reasons to not pass the entire todo list to the agent everytime so the
-ralph json format can be useful for this, but worth just understanding the basic
-toolkit&lt;/p&gt;</description>
+&lt;h2 id="footnote-3---why-the-ralph-repo-uses-json"&gt;&lt;a href="#footnote-3---why-the-ralph-repo-uses-json" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 3 - Why the Ralph repo uses JSON&lt;/h2&gt;
+&lt;p&gt;There are reasons to not pass the entire todo list to the agent every time so
+the ralph json format can be useful for this, but worth just understanding the
+basic toolkit&lt;/p&gt;</description>
 </item><item>
 <title>Using tree sitter for syntax highlighting on the blog</title>
 <link>https://cmdcolin.github.io/posts/2026-02-08-treesitterblog</link>
@@ -490,6 +1062,8 @@ about things.&lt;/p&gt;
 &lt;p&gt;However, in certain cases, the blog authors can actually make posts about how
 they modified their blog infrastructure in order to fulfill their blog posting
 quota.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;Update: the blog now uses &lt;a href="https://github.com/cmdcolin/pox"&gt;pox&lt;/a&gt; instead of
+Astro. It still highlights with the arborium CLI.&lt;/em&gt;&lt;/p&gt;
 &lt;p&gt;Here, I will describe an effort in this vein where I used arborium to achieve
 tree-sitter based syntax highlighting for posts on this blog&lt;/p&gt;
 &lt;h2 id="what-is-arborium"&gt;&lt;a href="#what-is-arborium" style="margin-right: 10px"&gt;#&lt;/a&gt;What is arborium&lt;/h2&gt;
@@ -497,12 +1071,12 @@ tree-sitter based syntax highlighting for posts on this blog&lt;/p&gt;
 effort to redistribute tree-sitter grammars for easy syntax highlighting and was
 described here, with a large effort to add highlighting to even non-rust code on
 docs.rs &lt;a href="https://fasterthanli.me/articles/introducing-arborium"&gt;https://fasterthanli.me/articles/introducing-arborium&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="using-the-arborium-npm-packages"&gt;&lt;a href="#using-the-arborium-npm-packages" style="margin-right: 10px"&gt;#&lt;/a&gt;Using the arborium NPM packages?&lt;/h2&gt;
+&lt;h2 id="the-arborium-npm-packages-are-made-for-the-browser"&gt;&lt;a href="#the-arborium-npm-packages-are-made-for-the-browser" style="margin-right: 10px"&gt;#&lt;/a&gt;The arborium NPM packages are made for the browser&lt;/h2&gt;
 &lt;p&gt;There are a number of NPM packages that arborium distributes, which might seem
 like they make sense to use because I am using other js based infrastructure for
-this blog, however assume the use of a 'window' object and are made for running
-in the browser, while my goal was to statically generate the highlighted tags in
-order to achieve that minimal javascript and dependencies&lt;/p&gt;
+this blog, however they assume the use of a 'window' object and are made for
+running in the browser, while my goal was to statically generate the highlighted
+tags in order to achieve that minimal javascript and dependencies&lt;/p&gt;
 &lt;h2 id="statically-generating-the-tree-sitter-based-highlighting-from-markdown-with-the-arborium-cli"&gt;&lt;a href="#statically-generating-the-tree-sitter-based-highlighting-from-markdown-with-the-arborium-cli" style="margin-right: 10px"&gt;#&lt;/a&gt;Statically generating the tree-sitter based highlighting from markdown with the arborium CLI&lt;/h2&gt;
 &lt;p&gt;Instead of using the NPM packages, we can use the arborium CLI&lt;/p&gt;
 &lt;p&gt;Note: I had claude code make a rehype (markdown pre-processor) plugin that runs
@@ -799,7 +1373,7 @@ readonly &lt;a-pr&gt;LOG_DIR&lt;/a-pr&gt;=&lt;a-s&gt;&amp;quot;/var/log/myapp&am
 &lt;h2 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h2&gt;
 &lt;p&gt;I thought this might help users who google "tree sitter blog syntax
 highlighting" and variations like this to have a potential solution&lt;/p&gt;
-&lt;h3 id="footnote-1"&gt;&lt;a href="#footnote-1" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1&lt;/h3&gt;
+&lt;h3 id="footnote-1-why-arboriumarborium-requires-window"&gt;&lt;a href="#footnote-1-why-arboriumarborium-requires-window" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1: Why @arborium/arborium requires &lt;code&gt;window&lt;/code&gt;&lt;/h3&gt;
 &lt;p&gt;Why does @arborium/arborium not work outside the browser? Or, why does
 @arborium/arborium require &lt;code&gt;window&lt;/code&gt; and thus not work well in pure node.js
 environments?&lt;/p&gt;
@@ -821,9 +1395,8 @@ are fetched from a CDN at runtime, making it browser-only.
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2025-12-27-bewarehooks</guid>
 <pubDate>Sat, 27 Dec 2025 00:00:00 +0000</pubDate>
 <description>&lt;p&gt;I am reporting to you live from the debugging session...A useEffect has
-triggered in an infinite loop in my code. But this doesn't just cause trouble
-for me....&lt;/p&gt;
-&lt;h2 id="a-problem-for-everybody"&gt;&lt;a href="#a-problem-for-everybody" style="margin-right: 10px"&gt;#&lt;/a&gt;A problem for everybody&lt;/h2&gt;
+triggered in an infinite loop in my code.&lt;/p&gt;
+&lt;h2 id="a-useeffect-bug-contributed-to-a-cloudflare-outage"&gt;&lt;a href="#a-useeffect-bug-contributed-to-a-cloudflare-outage" style="margin-right: 10px"&gt;#&lt;/a&gt;A useEffect bug contributed to a Cloudflare outage&lt;/h2&gt;
 &lt;p&gt;This type of issue is something probably everyone has seen. Even Cloudflare saw
 this bug in Sept 2025, and it caused some big troubles&lt;/p&gt;
 &lt;blockquote&gt;
@@ -846,7 +1419,7 @@ narrow the blast radius of things like this by "Reducing impact" and "Improving
 visibility". That is fine, every postmortem has a complex set of conditions that
 leads to failure, but could this issue have been caught at compile time? (the
 best time!)&lt;/p&gt;
-&lt;h2 id="i-have-eslint-plugin-react-hooks-its-supposed-to-warn-about-this-why-is-this-happening"&gt;&lt;a href="#i-have-eslint-plugin-react-hooks-its-supposed-to-warn-about-this-why-is-this-happening" style="margin-right: 10px"&gt;#&lt;/a&gt;I have eslint-plugin-react-hooks, it's supposed to warn about this, why is this happening???&lt;/h2&gt;
+&lt;h2 id="eslint-plugin-react-hooks-misses-objects-passed-to-custom-hooks"&gt;&lt;a href="#eslint-plugin-react-hooks-misses-objects-passed-to-custom-hooks" style="margin-right: 10px"&gt;#&lt;/a&gt;eslint-plugin-react-hooks misses objects passed to custom hooks&lt;/h2&gt;
 &lt;p&gt;The critical reader may slap their forehead and say...you may not NEED a
 useEffect! don't you know?
 (&lt;a href="https://react.dev/learn/you-might-not-need-an-effect"&gt;You Might Not Need an Effect&lt;/a&gt;)&lt;/p&gt;
@@ -894,7 +1467,7 @@ useEffect! don't you know?
 &lt;p&gt;This is an infinite loop because &lt;code&gt;{ role: 'admin', active: true }&lt;/code&gt; creates a new
 object on every render, and we are not informed by the lint rule because the
 dependency is inside a custom hook. The result: your API gets hammered endlessly&lt;/p&gt;
-&lt;h3 id="a-thought-to-leave-you-with"&gt;&lt;a href="#a-thought-to-leave-you-with" style="margin-right: 10px"&gt;#&lt;/a&gt;A thought to leave you with&lt;/h3&gt;
+&lt;h3 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h3&gt;
 &lt;p&gt;Things like typescript eliminate huge classes of bugs via static analysis, and
 typescript-eslint is able to push it even further by adding typed lints, but
 what about this class of bugs? It appears to only be able to be detected via
@@ -905,16 +1478,17 @@ could be triggered... a prop being used probably breaks the heuristic as well.&l
 &lt;p&gt;Are there other ways we can catch or fix this issue? Feel free to let me know.
 Maybe there are completely different programming paradigms that are needed to
 solve it.&lt;/p&gt;
-&lt;h2 id="footnote-1"&gt;&lt;a href="#footnote-1" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1&lt;/h2&gt;
+&lt;h2 id="footnote-1-exhaustive-deps-can-check-some-custom-hooks"&gt;&lt;a href="#footnote-1-exhaustive-deps-can-check-some-custom-hooks" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1: exhaustive-deps can check some custom hooks&lt;/h2&gt;
 &lt;p&gt;I was alerted to the fact that eslint-plugin-react-hooks actually allows you to
-check custom hooks with exhaustive-deps with advanced configuration
+check custom hooks that take a dependency array (not the case above) with
+exhaustive-deps with advanced configuration
 &lt;a href="https://www.npmjs.com/package/eslint-plugin-react-hooks"&gt;https://www.npmjs.com/package/eslint-plugin-react-hooks&lt;/a&gt; however it also
 recommends to just not do this&lt;/p&gt;
-&lt;h2 id="footnote-2"&gt;&lt;a href="#footnote-2" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2&lt;/h2&gt;
+&lt;h2 id="footnote-2-complex-objects-in-useeffect-dependencies"&gt;&lt;a href="#footnote-2-complex-objects-in-useeffect-dependencies" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2: Complex objects in useEffect dependencies&lt;/h2&gt;
 &lt;p&gt;Part of this issue is really the use of complex objects in useEffect hooks. I
-have half the mind to make a type-aware eslint rule that type checks all
-arguments to be primitives, and require an eslint-disable-next-line for any
-non-primitive object&lt;/p&gt;</description>
+have half a mind to make a type-aware eslint rule that type checks all arguments
+to be primitives, and require an eslint-disable-next-line for any non-primitive
+object&lt;/p&gt;</description>
 </item><item>
 <title>My experiences with AI and Claude Code in 2025</title>
 <link>https://cmdcolin.github.io/posts/2025-12-23-claudecode</link>
@@ -950,9 +1524,9 @@ by hand...and it would spit it out in seconds!&lt;/p&gt;
 &lt;h2 id="early-experience-with-text-editor-integration-avantenvim"&gt;&lt;a href="#early-experience-with-text-editor-integration-avantenvim" style="margin-right: 10px"&gt;#&lt;/a&gt;Early experience with text editor integration: Avante.nvim&lt;/h2&gt;
 &lt;p&gt;My first experience with 'buying' into AI was purchasing $20 of API tokens from
 Anthropic, and using it with
-&lt;a href="https://github.com/yetone/avante.nvim"&gt;Avante.nvim&lt;/a&gt; (tagline: "Use your Neovim
-like using Cursor AI IDE!"). I liked the minimalism of Avante.nvim, and got
-stuck with the keybindings, and didn't really want to try any others like
+&lt;a href="https://github.com/avante-corp/avante.nvim"&gt;Avante.nvim&lt;/a&gt; (tagline: "Use your
+Neovim like using Cursor AI IDE!"). I liked the minimalism of Avante.nvim, and
+got stuck with the keybindings, and didn't really want to try any others like
 CodeCompanion. You could launch a chat sidebar with &lt;code&gt;&amp;lt;leader&amp;gt;aa&lt;/code&gt; or get it to
 edit a block with visual select &lt;code&gt;&amp;lt;leader&amp;gt;ae&lt;/code&gt;.&lt;/p&gt;
 &lt;p&gt;I had some pretty unique successes with Avante.nvim and Claude. It fixed some
@@ -965,7 +1539,7 @@ now a very basic early example of my AI usage.&lt;/p&gt;
 &lt;a href="https://www.anthropic.com/news/claude-3-7-sonnet"&gt;3.7&lt;/a&gt; which added extended
 thinking and improved agentic capabilities. Tool calling itself had been
 available since
-&lt;a href="https://docs.anthropic.com/en/docs/build-with-claude/tool-use"&gt;Claude 3 (March 2024)&lt;/a&gt;,
+&lt;a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview"&gt;Claude 3 (March 2024)&lt;/a&gt;,
 but 3.7 made it more practical for agentic workflows. Avante.nvim integrated
 these tool calling workflows, but they were not super reliable. I was pretty
 unhappy with the tool calling because it seemed like it did not work well. I
@@ -1086,7 +1660,7 @@ TypeScript, remove unused functionality, and more.&lt;/p&gt;
 &lt;p&gt;I read this essay sometime in 2025 and it was influential to me regarding
 vendoring: &lt;a href="https://htmx.org/essays/vendoring/"&gt;https://htmx.org/essays/vendoring/&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;I am a big fan of using libraries, but the open source library ecosystem is
-threatened by giant hacks like Shai-Halud
+threatened by giant hacks like Shai-Hulud
 (&lt;a href="https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem"&gt;https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem&lt;/a&gt;).&lt;/p&gt;
 &lt;p&gt;Vendoring can maybe help, but you also become responsible for maintaining this
 'dependency' yourself. See also
@@ -1119,7 +1693,7 @@ understanding the code.&lt;/p&gt;
 competition can use to leapfrog you and your work. That said, a lot of AI usage
 is derivative drivel that rips off what others create.&lt;/p&gt;
 &lt;p&gt;In any event...good luck out there, and happy holidays.&lt;/p&gt;
-&lt;h2 id="footnote-1"&gt;&lt;a href="#footnote-1" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1&lt;/h2&gt;
+&lt;h2 id="footnote-1-quitting-reddit-and-social-media"&gt;&lt;a href="#footnote-1-quitting-reddit-and-social-media" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1: Quitting Reddit and social media&lt;/h2&gt;
 &lt;p&gt;The rabid anti-AI sentiment on Reddit (generally criticizing it for being
 inadequate, which increasingly is not true), combined with increasing
 AI-generated text and rage/engagement bait, made me quit Reddit and social media
@@ -1128,11 +1702,11 @@ in general in mid 2025.&lt;/p&gt;
 that I won't be able to help out random strangers that are asking Reddit
 questions, but I have more time and don't have my brain halfway into a random
 internet argument.&lt;/p&gt;
-&lt;h2 id="footnote-2"&gt;&lt;a href="#footnote-2" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2&lt;/h2&gt;
+&lt;h2 id="footnote-2-when-the-ai-is-not-working"&gt;&lt;a href="#footnote-2-when-the-ai-is-not-working" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2: When the AI is not working&lt;/h2&gt;
 &lt;p&gt;This was also a little bit of a harbinger of things to come. When the AI is not
 working, or you run out of tokens, you don't have the wind in your sails
 anymore.&lt;/p&gt;
-&lt;h2 id="footnote-3"&gt;&lt;a href="#footnote-3" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 3&lt;/h2&gt;
+&lt;h2 id="footnote-3-my-claudemd"&gt;&lt;a href="#footnote-3-my-claudemd" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 3: My CLAUDE.md&lt;/h2&gt;
 &lt;p&gt;This post was inspired by
 &lt;a href="https://nolanlawson.com/2025/12/22/how-i-use-ai-agents-to-write-code/"&gt;https://nolanlawson.com/2025/12/22/how-i-use-ai-agents-to-write-code/&lt;/a&gt;.&lt;/p&gt;
 &lt;p&gt;His post includes a note about customizing your CLAUDE.md.&lt;/p&gt;
@@ -1158,12 +1732,12 @@ Do not use push(...list), it can cause stack overflow
 
 If we are in the process of debugging an issue, please do not remove debug
 logging unless instructed&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="footnote-4"&gt;&lt;a href="#footnote-4" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 4&lt;/h2&gt;
+&lt;h2 id="footnote-4-yegges-post-on-chop"&gt;&lt;a href="#footnote-4-yegges-post-on-chop" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 4: Yegge's post on CHOP&lt;/h2&gt;
 &lt;p&gt;I link to Yegge here because his post on CHOP-oriented dev
 (&lt;a href="https://sourcegraph.com/blog/the-death-of-the-junior-developer"&gt;https://sourcegraph.com/blog/the-death-of-the-junior-developer&lt;/a&gt;) was one of the
 first posts to make me realize that CHOP aka vibecoding is rapidly changing our
 field.&lt;/p&gt;
-&lt;h2 id="footnote-5"&gt;&lt;a href="#footnote-5" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 5&lt;/h2&gt;
+&lt;h2 id="footnote-5-use-the-most-powerful-model-you-can"&gt;&lt;a href="#footnote-5-use-the-most-powerful-model-you-can" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 5: Use the most powerful model you can&lt;/h2&gt;
 &lt;p&gt;If you are an AI skeptic, or someone who complains that they always spit out
 garbage, I can only say: you have to use at least Opus 4.5 (as of writing).&lt;/p&gt;
 &lt;p&gt;The other models will frequently come up with bad ideas. Sometimes I will
@@ -1200,10 +1774,13 @@ language or scenario&lt;/p&gt;
 &lt;h2 id="part-1-creating-unit-benchmarks-using-vitest-bench"&gt;&lt;a href="#part-1-creating-unit-benchmarks-using-vitest-bench" style="margin-right: 10px"&gt;#&lt;/a&gt;Part 1. Creating 'unit benchmarks' using &lt;code&gt;vitest bench&lt;/code&gt;&lt;/h2&gt;
 &lt;p&gt;If you are already using vitest (it is a very popular test library), you might
 be happy to know that there is a subtool called &lt;code&gt;vitest bench&lt;/code&gt; that is built-in.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;Update: the code below is for Vitest 4. In Vitest 5, &lt;code&gt;bench&lt;/code&gt; comes from the
+test context, see the
+&lt;a href="https://vitest.dev/guide/migration.html"&gt;migration guide&lt;/a&gt;.&lt;/em&gt;&lt;/p&gt;
 &lt;p&gt;Simply make a file like &lt;code&gt;file.bench.ts&lt;/code&gt; and it will be invoked by
-&lt;code&gt;vitest bench&lt;/code&gt;. API ref &lt;a href="https://vitest.dev/api/#bench"&gt;https://vitest.dev/api/#bench&lt;/a&gt;&lt;/p&gt;
+&lt;code&gt;vitest bench&lt;/code&gt;. API ref &lt;a href="https://vitest.dev/guide/benchmarking"&gt;https://vitest.dev/guide/benchmarking&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;But how do you create a &lt;code&gt;vitest bench&lt;/code&gt; setup to compare two branches?&lt;/p&gt;
-&lt;h3 id="a-simple-bash-script-to-help"&gt;&lt;a href="#a-simple-bash-script-to-help" style="margin-right: 10px"&gt;#&lt;/a&gt;A simple bash script to help&lt;/h3&gt;
+&lt;h3 id="bash-script-to-build-both-branches"&gt;&lt;a href="#bash-script-to-build-both-branches" style="margin-right: 10px"&gt;#&lt;/a&gt;Bash script to build both branches&lt;/h3&gt;
 &lt;p&gt;We can create a script to run the build process on two branches, defaulting to
 current branch and main branch. I used bash, and it assumes that &lt;code&gt;yarn build&lt;/code&gt;
 outputs to a folder called "dist" [1] [2].&lt;/p&gt;
@@ -1216,7 +1793,7 @@ benchmark itself to report the branchname in the report output.&lt;/p&gt;
 &lt;a-f&gt;set&lt;/a-f&gt; &lt;a-co&gt;-e&lt;/a-co&gt;
 
 &lt;a-pr&gt;CURRENT_BRANCH&lt;/a-pr&gt;=&lt;a-eb&gt;$(&lt;/a-eb&gt;&lt;a-f&gt;git&lt;/a-f&gt;&lt;a-eb&gt; branch &lt;/a-eb&gt;&lt;a-co&gt;--show-current&lt;/a-co&gt;&lt;a-eb&gt;)&lt;/a-eb&gt;
-&lt;a-pr&gt;BRANCH1&lt;/a-pr&gt;=&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;1&lt;/a-pr&gt;&lt;a-eb&gt;:-master}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;
+&lt;a-pr&gt;BRANCH1&lt;/a-pr&gt;=&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;1&lt;/a-pr&gt;&lt;a-eb&gt;:-main}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;
 &lt;a-pr&gt;BRANCH2&lt;/a-pr&gt;=&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;2&lt;/a-pr&gt;&lt;a-eb&gt;:-&lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;CURRENT_BRANCH&lt;/a-pr&gt;&lt;a-eb&gt;}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;
 
 &lt;a-k&gt;if&lt;/a-k&gt; ! &lt;a-f&gt;git&lt;/a-f&gt; diff &lt;a-co&gt;--quiet&lt;/a-co&gt; || ! &lt;a-f&gt;git&lt;/a-f&gt; diff &lt;a-co&gt;--cached&lt;/a-co&gt; &lt;a-co&gt;--quiet&lt;/a-co&gt;; &lt;a-k&gt;then&lt;/a-k&gt;
@@ -1386,7 +1963,7 @@ declare -a &lt;a-pr&gt;names&lt;/a-pr&gt;=()
   &lt;a-f&gt;echo&lt;/a-f&gt; &lt;a-s&gt;&amp;quot;  - &lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;cmd&lt;/a-pr&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;
 &lt;a-k&gt;done&lt;/a-k&gt;
 
-&lt;a-f&gt;hyperfine&lt;/a-f&gt; &lt;a-co&gt;-i&lt;/a-co&gt; &lt;a-co&gt;--export-json&lt;/a-co&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;output_json&lt;/a-pr&gt;&lt;a-s&gt;.json&amp;quot;&lt;/a-s&gt; &lt;a-co&gt;--warmup&lt;/a-co&gt; 1 &lt;a-co&gt;--runs&lt;/a-co&gt; 8 &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;names&lt;/a-pr&gt;&lt;a-eb&gt;[@]}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;commands&lt;/a-pr&gt;&lt;a-eb&gt;[@]}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;
+&lt;a-f&gt;hyperfine&lt;/a-f&gt; &lt;a-co&gt;-i&lt;/a-co&gt; &lt;a-co&gt;--export-json&lt;/a-co&gt; results/bench.json &lt;a-co&gt;--warmup&lt;/a-co&gt; 1 &lt;a-co&gt;--runs&lt;/a-co&gt; 8 &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;names&lt;/a-pr&gt;&lt;a-eb&gt;[@]}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;commands&lt;/a-pr&gt;&lt;a-eb&gt;[@]}&lt;/a-eb&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt;
 &lt;a-f&gt;echo&lt;/a-f&gt; &lt;a-co&gt;-e&lt;/a-co&gt; &lt;a-s&gt;&amp;quot;\n&amp;quot;&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;Then you can have your puppeteer script&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-c&gt;// profile_app.ts&lt;/a-c&gt;
@@ -1484,7 +2061,8 @@ and you will have to invest a lot of engineering work to even make it passable&l
 &lt;h2 id="tension-where-in-the-system-is-best-to-cache"&gt;&lt;a href="#tension-where-in-the-system-is-best-to-cache" style="margin-right: 10px"&gt;#&lt;/a&gt;Tension where in the system is best to cache&lt;/h2&gt;
 &lt;p&gt;If you cache at too low of a level, how do you know how big the cache can be. If
 you cache at a very high level, you have to wire that through every part of your
-apps code? I don't use redis, I am thinking about caching client side js things.&lt;/p&gt;
+app's code? I don't use redis, I am thinking about caching client side js
+things.&lt;/p&gt;
 &lt;h2 id="tension-where-in-the-system-is-best-to-parallelize-on"&gt;&lt;a href="#tension-where-in-the-system-is-best-to-parallelize-on" style="margin-right: 10px"&gt;#&lt;/a&gt;Tension where in the system is best to parallelize on&lt;/h2&gt;
 &lt;p&gt;I have a system where data items go through a series of N processing steps&lt;/p&gt;
 &lt;p&gt;My first attempt at the system was to make N scripts, each performing the
@@ -1594,7 +2172,7 @@ byte size savings from minification
 &lt;li&gt;They feel deeply connected to memes about node_modules folders being a black
 hole and think minifying might help
 &lt;/li&gt;
-&lt;li&gt;They feel bad for NPMs servers having to serve so much data, and think
+&lt;li&gt;They feel bad for NPM's servers having to serve so much data, and think
 minifying could help save the internet (see articles titled "I saved NPM from
 serving 440gb per week by removing THIS ONE LINER")
 &lt;/li&gt;
@@ -1615,14 +2193,15 @@ bundling, they are not getting the updates
 &lt;li&gt;They may end up with duplicate dependencies, that could even be incompatible
 in insane ways
 &lt;/li&gt;
-&lt;li&gt;The vite library technique only (to my knowledge) has the technique of
-one-by-one externalizing dependencies e.g. only externalize React. Personal
-note: I really don't like this. Why do you think that you externalize React in
-particular? Yes, it is because having multiple versions of React on a page
-causes the most insane error messages the world has ever seen. I only wrote
-this blogpost because of one of these errors. I wasn't able to consume a plain
-old function component that I exported from a package I tried to make with
-vite library mode.
+&lt;li&gt;Vite library mode docs only show one-by-one externalizing of dependencies e.g.
+only externalize React. Personal note: I really don't like this. Why do you
+think that you externalize React in particular? Yes, it is because having
+multiple versions of React on a page causes the most insane error messages the
+world has ever seen. I only wrote this blogpost because of one of these
+errors. I wasn't able to consume a plain old function component that I
+exported from a package I tried to make with vite library mode. (Rollup's
+&lt;code&gt;external&lt;/code&gt; also accepts a regex or a function, so you can externalize
+everything in &lt;code&gt;dependencies&lt;/code&gt;)
 &lt;/li&gt;
 &lt;li&gt;Users of your library will have very little recourse to fix the issue
 (particularly combined with the minification), so they will not be able to use
@@ -1643,20 +2222,20 @@ patched version
 I enjoy getting regular bugfixes and improvements. I like good library hygiene&lt;/p&gt;
 &lt;p&gt;I have previously written about why you may NOT need a bundler for your library
 here &lt;a href="https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler"&gt;https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler&lt;/a&gt;.&lt;/p&gt;
-&lt;p&gt;I also wrote a small article about a bundler-less way to make a pure-ESM
+&lt;p&gt;I also wrote a small article about a bundler-less way to make pure-ESM
 typescript packages here &lt;a href="https://cmdcolin.github.io/posts/2025-01-12-pureesm"&gt;https://cmdcolin.github.io/posts/2025-01-12-pureesm&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="footnote-1"&gt;&lt;a href="#footnote-1" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1&lt;/h2&gt;
+&lt;h2 id="footnote-1-other-library-kits-likely-bundle-dependencies-too"&gt;&lt;a href="#footnote-1-other-library-kits-likely-bundle-dependencies-too" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1: Other library kits likely bundle dependencies too&lt;/h2&gt;
 &lt;p&gt;I am not trying to pick on vite here. They do great work for the community. I
 bet many other quickstart NPM library creation kits have this same trouble (e.g.
 from my list &lt;a href="https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler"&gt;https://cmdcolin.github.io/posts/2022-05-27-youmaynotneedabundler&lt;/a&gt;)&lt;/p&gt;
 &lt;p&gt;For example, the first one on that list, microbundle, has a full wiki page to
 justify doing things this way, but has even more complex subtle behavior
 &lt;a href="https://github.com/developit/microbundle/wiki/How-Microbundle-decides-which-dependencies-to-bundle"&gt;https://github.com/developit/microbundle/wiki/How-Microbundle-decides-which-dependencies-to-bundle&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="footnote-2"&gt;&lt;a href="#footnote-2" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2&lt;/h2&gt;
+&lt;h2 id="footnote-2-this-post-is-about-libraries-published-to-npm"&gt;&lt;a href="#footnote-2-this-post-is-about-libraries-published-to-npm" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2: This post is about libraries published to NPM&lt;/h2&gt;
 &lt;p&gt;I changed the title to explicitly say that I think it is bad for libraries that
 are published to NPM.&lt;/p&gt;
-&lt;p&gt;If you want to make a single file build that people can use in script tag, then
-you can use it&lt;/p&gt;</description>
+&lt;p&gt;If you want to make a single file build that people can use in a script tag,
+then you can use it&lt;/p&gt;</description>
 </item><item>
 <title>Making a pure-ESM package using `tsc`</title>
 <link>https://cmdcolin.github.io/posts/2025-01-12-pureesm</link>
@@ -1670,7 +2249,7 @@ That post focused on the "CJS" build because it was arguably simpler. This one
 covers the "ESM" case.&lt;/p&gt;
 &lt;p&gt;TL;DR, minimal github repo for this post:
 &lt;a href="https://github.com/cmdcolin/minimalpackage"&gt;https://github.com/cmdcolin/minimalpackage&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="why-pure-esm-now"&gt;&lt;a href="#why-pure-esm-now" style="margin-right: 10px"&gt;#&lt;/a&gt;Why pure-ESM now?&lt;/h2&gt;
+&lt;h2 id="pure-esm-needs-file-extensions-in-imports"&gt;&lt;a href="#pure-esm-needs-file-extensions-in-imports" style="margin-right: 10px"&gt;#&lt;/a&gt;Pure ESM needs file extensions in imports&lt;/h2&gt;
 &lt;p&gt;I like a 'bundler-less' approach to library distribution, which means multiple
 files end up in &lt;code&gt;dist&lt;/code&gt; referencing each other. Pure ESM requires those imports
 to include the file extension, which used to be awkward, but now we have some
@@ -1734,8 +2313,9 @@ this behavior. Now you can reference the actual &lt;code&gt;bar.ts&lt;/code&gt; 
 &lt;p&gt;Notes:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;
-&lt;p&gt;I specify both &lt;code&gt;main&lt;/code&gt; and &lt;code&gt;exports&lt;/code&gt;. &lt;code&gt;exports&lt;/code&gt; alone works for consumers on
-&lt;code&gt;moduleResolution: nodenext&lt;/code&gt;, which is still uncommon.&lt;/p&gt;
+&lt;p&gt;I specify both &lt;code&gt;main&lt;/code&gt; and &lt;code&gt;exports&lt;/code&gt;. &lt;code&gt;exports&lt;/code&gt; covers Node and newer
+&lt;code&gt;moduleResolution&lt;/code&gt; settings (&lt;code&gt;node16&lt;/code&gt;, &lt;code&gt;nodenext&lt;/code&gt;, &lt;code&gt;bundler&lt;/code&gt;), and &lt;code&gt;main&lt;/code&gt; is
+the fallback for older tooling.&lt;/p&gt;
 &lt;/li&gt;
 &lt;li&gt;
 &lt;p&gt;No &lt;code&gt;types&lt;/code&gt; field is needed. tsc picks it up from the &lt;code&gt;.d.ts&lt;/code&gt; next to the
@@ -1778,55 +2358,11 @@ Footnote 2.&lt;/p&gt;
 &lt;p&gt;If you need dual ESM/CJS, here is a sketch of how to do it with this method:
 &lt;a href="https://gist.github.com/cmdcolin/c3089a4b37f2ff8c8eabce5ebd3b4082"&gt;https://gist.github.com/cmdcolin/c3089a4b37f2ff8c8eabce5ebd3b4082&lt;/a&gt;&lt;/p&gt;
 &lt;h2 id="footnote-2---setting-up-npm-trusted-publishing"&gt;&lt;a href="#footnote-2---setting-up-npm-trusted-publishing" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2 - Setting up npm trusted publishing&lt;/h2&gt;
-&lt;p&gt;Trusted publishing lets a GitHub Actions workflow publish to NPM via OIDC, so
-you don't have to manage an &lt;code&gt;NPM_TOKEN&lt;/code&gt; secret.&lt;/p&gt;
-&lt;p&gt;Configure the trusted publisher for your package, pointing at your GitHub repo
-and the workflow filename (e.g. &lt;code&gt;publish.yml&lt;/code&gt;). This can be done via the
-npmjs.com web UI under Settings -&amp;gt; Publishing access, or via the &lt;code&gt;npm&lt;/code&gt; CLI on
-v11+.&lt;/p&gt;
-&lt;p&gt;Then add &lt;code&gt;.github/workflows/publish.yml&lt;/code&gt;, triggered on tag pushes (which is what
-&lt;code&gt;pnpm version&lt;/code&gt; produces via &lt;code&gt;postversion&lt;/code&gt;):&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-yaml"&gt;&lt;a-pr&gt;name&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;Publish&lt;/a-s&gt;
-
-&lt;a-pr&gt;on&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-  &lt;a-pr&gt;push&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-    &lt;a-pr&gt;tags&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;v*&amp;#39;&lt;/a-s&gt;
-
-&lt;a-pr&gt;jobs&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-  &lt;a-pr&gt;publish&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-    &lt;a-pr&gt;runs-on&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;ubuntu-latest&lt;/a-s&gt;
-    &lt;a-pr&gt;permissions&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-      &lt;a-pr&gt;id-token&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;write&lt;/a-s&gt;
-      &lt;a-pr&gt;contents&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;read&lt;/a-s&gt;
-    &lt;a-pr&gt;steps&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-pr&gt;uses&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;actions/checkout@v4&lt;/a-s&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-pr&gt;uses&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;pnpm/action-setup@v4&lt;/a-s&gt;
-        &lt;a-pr&gt;with&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-          &lt;a-pr&gt;version&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-n&gt;10&lt;/a-n&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-pr&gt;uses&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;actions/setup-node@v4&lt;/a-s&gt;
-        &lt;a-pr&gt;with&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt;
-          &lt;a-pr&gt;node-version&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;24.x&lt;/a-s&gt;
-          &lt;a-pr&gt;cache&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;pnpm&lt;/a-s&gt;
-          &lt;a-pr&gt;registry-url&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;https://registry.npmjs.org&amp;#39;&lt;/a-s&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-pr&gt;run&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;pnpm install --frozen-lockfile&lt;/a-s&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-pr&gt;run&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;pnpm build&lt;/a-s&gt;
-      &lt;a-p&gt;-&lt;/a-p&gt; &lt;a-pr&gt;run&lt;/a-pr&gt;&lt;a-p&gt;:&lt;/a-p&gt; &lt;a-s&gt;npm publish --access public&lt;/a-s&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;A few load-bearing details:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;code&gt;id-token: write&lt;/code&gt; lets &lt;code&gt;npm publish&lt;/code&gt; exchange a GitHub OIDC token for an npm
-publish credential, so no &lt;code&gt;NPM_TOKEN&lt;/code&gt; is needed.
-&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;registry-url&lt;/code&gt; in &lt;code&gt;setup-node&lt;/code&gt; is what writes the &lt;code&gt;.npmrc&lt;/code&gt; used by the OIDC
-exchange. Don't drop it.
-&lt;/li&gt;
-&lt;li&gt;We use &lt;code&gt;npm publish&lt;/code&gt; instead of &lt;code&gt;pnpm publish&lt;/code&gt; because the OIDC integration
-lives in the npm CLI.
-&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;pnpm install --frozen-lockfile&lt;/code&gt; assumes a &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; is committed.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Full flow: &lt;code&gt;pnpm version patch&lt;/code&gt; locally, &lt;code&gt;postversion&lt;/code&gt; pushes the tag, and
-GitHub Actions sees the &lt;code&gt;v*&lt;/code&gt; tag and publishes.&lt;/p&gt;
+&lt;p&gt;Trusted publishing lets a GitHub Actions workflow publish to NPM, so you don't
+have to manage an &lt;code&gt;NPM_TOKEN&lt;/code&gt; secret. With the scripts above,
+&lt;code&gt;pnpm version patch&lt;/code&gt; pushes a tag, and the workflow publishes it.&lt;/p&gt;
+&lt;p&gt;I keep the full instructions in one place, see
+&lt;a href="/posts/2021-12-31-npm-package#footnote-3---trusted-publishing-with-pnpm"&gt;trusted publishing with pnpm&lt;/a&gt;.&lt;/p&gt;
 &lt;h2 id="footnote-3---add-the-eslint-plugin-import-with-rule-requiring-file-extension-imports"&gt;&lt;a href="#footnote-3---add-the-eslint-plugin-import-with-rule-requiring-file-extension-imports" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 3 - Add the eslint-plugin-import with rule requiring file extension imports&lt;/h2&gt;
 &lt;p&gt;Add this to your eslint config:&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-js"&gt;&lt;a-s&gt;&amp;#39;import/extensions&amp;#39;&lt;/a-s&gt;: &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;error&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;ignorePackages&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;],&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
@@ -1840,7 +2376,7 @@ packages like normal: &lt;code&gt;import { useState } from 'react'&lt;/code&gt;.
 <pubDate>Tue, 29 Oct 2024 00:00:00 +0000</pubDate>
 <description>&lt;p&gt;&lt;img src="/superstitions.png" alt=""&gt;&lt;/p&gt;
 &lt;p&gt;&lt;a href="https://creazilla.com/media/emoji/47538/crossed-fingers"&gt;adapted from&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="very-superstitious"&gt;&lt;a href="#very-superstitious" style="margin-right: 10px"&gt;#&lt;/a&gt;Very superstitious&lt;/h2&gt;
+&lt;h2 id="superstitious-if-statements"&gt;&lt;a href="#superstitious-if-statements" style="margin-right: 10px"&gt;#&lt;/a&gt;Superstitious if-statements&lt;/h2&gt;
 &lt;p&gt;As a codebase grows, it often ends up accumulating a lot of what one might call
 'superstitious' if-statements. They might have even 'fixed a bug' a long time
 ago. But, if your typescript types can tell you that such a condition is not
@@ -1859,9 +2395,8 @@ switched to the strict version randomly one day.&lt;/p&gt;
 you can. Even if you have to disable some of the rules from the ruleset, the
 rule packs are full of goodies that are often worth enabling!&lt;/p&gt;
 &lt;p&gt;Now, I know it's a bit low effort to blog about lint rules as often as I do, but
-I think these rule packs are probably a bit underused by the community, and
-additionally...&lt;/p&gt;
-&lt;p&gt;I also wanted to cover...the catch&lt;/p&gt;
+I think these rule packs are probably a bit underused by the community. This
+rule also has a catch, which is that it needs another setting to work well&lt;/p&gt;
 &lt;h2 id="you-should-probably-make-nouncheckedindexedaccesstrue-to-use-this-rule"&gt;&lt;a href="#you-should-probably-make-nouncheckedindexedaccesstrue-to-use-this-rule" style="margin-right: 10px"&gt;#&lt;/a&gt;You should probably make &lt;code&gt;noUncheckedIndexedAccess:true&lt;/code&gt; to use this rule&lt;/h2&gt;
 &lt;p&gt;To use &lt;code&gt;@typescript-eslint/no-unnecessary-condition&lt;/code&gt; properly in a lot of
 codebases, you may need to make &lt;code&gt;noUncheckedIndexedAccess: true&lt;/code&gt; in your
@@ -1874,14 +2409,14 @@ article, my conclusion was NOT to enable it, but my recent experience now has
 made it so that I think it is better if you DO enable it.&lt;/p&gt;
 &lt;p&gt;I am a waffler and sometimes yesterday's "simple" is today's gigantic hack that
 I have to fix now&lt;/p&gt;
-&lt;h2 id="what-should-you-expect-after-enabling-everything"&gt;&lt;a href="#what-should-you-expect-after-enabling-everything" style="margin-right: 10px"&gt;#&lt;/a&gt;What should you expect after enabling everything?&lt;/h2&gt;
+&lt;h2 id="code-changes-you-may-need-to-make"&gt;&lt;a href="#code-changes-you-may-need-to-make" style="margin-right: 10px"&gt;#&lt;/a&gt;Code changes you may need to make&lt;/h2&gt;
 &lt;p&gt;After you enable &lt;code&gt;noUncheckedIndexedAccess&lt;/code&gt; above, you may have to add some well
 placed non-null assertions (e.g. the !, but this is no worse than what your code
 was before), or alternatively change your code to handle the new undefined part
 of the types.&lt;/p&gt;
 &lt;p&gt;In a small number of cases, I had to keep a couple of superstitious
 if-statements alive with a disable-next-line
-&lt;code&gt;// eslint-disable-next-line for @typescript-eslint/no-unnecessary-condition&lt;/code&gt;&lt;/p&gt;
+&lt;code&gt;// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition&lt;/code&gt;&lt;/p&gt;
 &lt;p&gt;...but these are generally due to poor typescript typing, and are probably a
 signal to refactor!&lt;/p&gt;
 &lt;h2 id="playground"&gt;&lt;a href="#playground" style="margin-right: 10px"&gt;#&lt;/a&gt;Playground&lt;/h2&gt;
@@ -1899,7 +2434,7 @@ visit the subcategories)&lt;/p&gt;</description>
 <link>https://cmdcolin.github.io/posts/2024-09-18-renamingoptional</link>
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2024-09-18-renamingoptional</guid>
 <pubDate>Wed, 18 Sep 2024 00:00:00 +0000</pubDate>
-<description>&lt;h2 id="scenario"&gt;&lt;a href="#scenario" style="margin-right: 10px"&gt;#&lt;/a&gt;Scenario&lt;/h2&gt;
+<description>&lt;h2 id="example-a-function-with-an-optional-prop"&gt;&lt;a href="#example-a-function-with-an-optional-prop" style="margin-right: 10px"&gt;#&lt;/a&gt;Example: a function with an optional "prop"&lt;/h2&gt;
 &lt;p&gt;The "doStuff" team at your company created a function for you to use&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;({&lt;/a-p&gt; x&lt;a-p&gt;,&lt;/a-p&gt; y&lt;a-p&gt;,&lt;/a-p&gt; z &lt;a-p&gt;}&lt;/a-p&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;x&lt;/a-pr&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;;&lt;/a-p&gt; &lt;a-pr&gt;y&lt;/a-pr&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;;&lt;/a-p&gt; &lt;a-pr&gt;z&lt;/a-pr&gt;?: &lt;a-t&gt;number&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
   &lt;a-v&gt;console&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;log&lt;/a-f&gt;&lt;a-p&gt;({&lt;/a-p&gt; x&lt;a-p&gt;,&lt;/a-p&gt; y&lt;a-p&gt;,&lt;/a-p&gt; z &lt;a-p&gt;})&lt;/a-p&gt;
@@ -1908,19 +2443,19 @@ visit the subcategories)&lt;/p&gt;</description>
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;obj&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;x&lt;/a-pr&gt;: &lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-pr&gt;y&lt;/a-pr&gt;: &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-pr&gt;z&lt;/a-pr&gt;: &lt;a-n&gt;3&lt;/a-n&gt; &lt;a-p&gt;}&lt;/a-p&gt;
 &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;obj&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;all fine and good&lt;/p&gt;
-&lt;h2 id="later-on-the-optional-prop-is-renamed"&gt;&lt;a href="#later-on-the-optional-prop-is-renamed" style="margin-right: 10px"&gt;#&lt;/a&gt;Later on, the optional "prop" is renamed&lt;/h2&gt;
+&lt;h2 id="the-optional-prop-is-renamed"&gt;&lt;a href="#the-optional-prop-is-renamed" style="margin-right: 10px"&gt;#&lt;/a&gt;The optional "prop" is renamed&lt;/h2&gt;
 &lt;p&gt;The &lt;code&gt;doStuff&lt;/code&gt; team says, well, it's not really a true "z coordinate"...it's more
 of a "z-index" so they change the function definition to be&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;({&lt;/a-p&gt; x&lt;a-p&gt;,&lt;/a-p&gt; y&lt;a-p&gt;,&lt;/a-p&gt; zIndex &lt;a-p&gt;}&lt;/a-p&gt;: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;x&lt;/a-pr&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;;&lt;/a-p&gt; &lt;a-pr&gt;y&lt;/a-pr&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;;&lt;/a-p&gt; &lt;a-pr&gt;zIndex&lt;/a-pr&gt;?: &lt;a-t&gt;number&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
   &lt;a-v&gt;console&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;log&lt;/a-f&gt;&lt;a-p&gt;({&lt;/a-p&gt; x&lt;a-p&gt;,&lt;/a-p&gt; y&lt;a-p&gt;,&lt;/a-p&gt; zIndex &lt;a-p&gt;})&lt;/a-p&gt;
 &lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="now-you-might-have-a-bug"&gt;&lt;a href="#now-you-might-have-a-bug" style="margin-right: 10px"&gt;#&lt;/a&gt;Now you might have a bug&lt;/h2&gt;
+&lt;h2 id="typescript-does-not-warn-about-the-old-name"&gt;&lt;a href="#typescript-does-not-warn-about-the-old-name" style="margin-right: 10px"&gt;#&lt;/a&gt;TypeScript does not warn about the old name&lt;/h2&gt;
 &lt;p&gt;Since &lt;code&gt;zIndex&lt;/code&gt; is optional, TypeScript will not warn you about &lt;code&gt;zIndex&lt;/code&gt; not
 being supplied by your existing code. Typescript is also not bothered that you
 have this "rider" variable &lt;code&gt;z&lt;/code&gt; that "does nothing" in this case.&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;obj&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;x&lt;/a-pr&gt;: &lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-pr&gt;y&lt;/a-pr&gt;: &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-pr&gt;z&lt;/a-pr&gt;: &lt;a-n&gt;3&lt;/a-n&gt; &lt;a-p&gt;}&lt;/a-p&gt;
 &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;obj&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-c&gt;// no typescript error, z is no longer used, zIndex is optional, and you don&amp;#39;t get the behavior you want&lt;/a-c&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="but-wait-why-didnt-typescript-catch-it"&gt;&lt;a href="#but-wait-why-didnt-typescript-catch-it" style="margin-right: 10px"&gt;#&lt;/a&gt;But wait, why didn't TypeScript catch it?&lt;/h2&gt;
+&lt;h2 id="typescript-only-catches-unknown-props-in-object-literals"&gt;&lt;a href="#typescript-only-catches-unknown-props-in-object-literals" style="margin-right: 10px"&gt;#&lt;/a&gt;TypeScript only catches unknown props in object literals&lt;/h2&gt;
 &lt;p&gt;Here is the funny thing:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;
@@ -1941,10 +2476,10 @@ function (as an "object literal")&lt;/p&gt;
 often come across it in different contexts.&lt;/p&gt;
 &lt;p&gt;My particular take away is to "be careful when you rename optional props". Of
 course, changing any API comes with risks, but this one particularly :)&lt;/p&gt;
-&lt;h2 id="more-resources"&gt;&lt;a href="#more-resources" style="margin-right: 10px"&gt;#&lt;/a&gt;More resources&lt;/h2&gt;
+&lt;h2 id="typescript-deep-dive-on-freshness"&gt;&lt;a href="#typescript-deep-dive-on-freshness" style="margin-right: 10px"&gt;#&lt;/a&gt;TypeScript Deep Dive on "Freshness"&lt;/h2&gt;
 &lt;p&gt;Typescript Deep Dive - "Freshness"&lt;/p&gt;
 &lt;p&gt;&lt;a href="https://basarat.gitbook.io/typescript/type-system/freshness"&gt;https://basarat.gitbook.io/typescript/type-system/freshness&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="follow-up"&gt;&lt;a href="#follow-up" style="margin-right: 10px"&gt;#&lt;/a&gt;Follow up&lt;/h2&gt;
+&lt;h2 id="reactions-on-reddit"&gt;&lt;a href="#reactions-on-reddit" style="margin-right: 10px"&gt;#&lt;/a&gt;Reactions on reddit&lt;/h2&gt;
 &lt;p&gt;This post was given lots of downvotes in /r/typescript and sarcasm that "no duh,
 breaking changes are breaking".&lt;/p&gt;
 &lt;p&gt;However, some helpful comments were made. Read on
@@ -1964,7 +2499,7 @@ store in an object.&lt;/p&gt;
 user provided string is used to index the Record, and it produces undefined? You
 might think, as a typescripter "do I really have to add undefined to the
 signature, shouldn't Typescript check this for me"? Well..&lt;/p&gt;
-&lt;h2 id="introducing-the-nouncheckedindexedaccess-tsconfigjson-setting"&gt;&lt;a href="#introducing-the-nouncheckedindexedaccess-tsconfigjson-setting" style="margin-right: 10px"&gt;#&lt;/a&gt;Introducing: the &lt;code&gt;noUncheckedIndexedAccess&lt;/code&gt; tsconfig.json setting&lt;/h2&gt;
+&lt;h2 id="the-nouncheckedindexedaccess-tsconfigjson-setting"&gt;&lt;a href="#the-nouncheckedindexedaccess-tsconfigjson-setting" style="margin-right: 10px"&gt;#&lt;/a&gt;The &lt;code&gt;noUncheckedIndexedAccess&lt;/code&gt; tsconfig.json setting&lt;/h2&gt;
 &lt;p&gt;There is actually a built-in Typescript setting called
 &lt;a href="https://www.typescriptlang.org/tsconfig#noUncheckedIndexedAccess"&gt;&lt;code&gt;noUncheckedIndexedAccess&lt;/code&gt;&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;This setting makes the return type of accessing any Record or Array into an
@@ -2009,7 +2544,7 @@ in the tsconfig.json of my library, and you feel all safe and cozy using
 your library don't use the &lt;code&gt;noUncheckedIndexedAccess&lt;/code&gt; tsconfig.json setting,
 then they will not get the benefit of that undefined condition unless you
 explicitly mark your exported types as &lt;code&gt;Record&amp;lt;string, T|undefined&amp;gt;&lt;/code&gt;&lt;/p&gt;
-&lt;h2 id="footnote-5-see-my-updated-article"&gt;&lt;a href="#footnote-5-see-my-updated-article" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 5: See my updated article&lt;/h2&gt;
+&lt;h2 id="footnote-5-i-now-recommend-enabling-nouncheckedindexedaccess"&gt;&lt;a href="#footnote-5-i-now-recommend-enabling-nouncheckedindexedaccess" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 5: I now recommend enabling &lt;code&gt;noUncheckedIndexedAccess&lt;/code&gt;&lt;/h2&gt;
 &lt;p&gt;&lt;a href="https://cmdcolin.github.io/posts/2024-10-29-superstitionsbegone"&gt;https://cmdcolin.github.io/posts/2024-10-29-superstitionsbegone&lt;/a&gt;&lt;/p&gt;</description>
 </item><item>
 <title>~7 eslint rules that will tumble the lint right off your lil sockies</title>
@@ -2077,14 +2612,13 @@ better than insidious type &lt;code&gt;any&lt;/code&gt; flowing through your typ
 a bad mess for so long that you will have to incrementally work towards
 enabling, if it even is possible at this point (smdh)&lt;/p&gt;
 &lt;h3 id="typescript-eslintno-explicit-any"&gt;&lt;a href="#typescript-eslintno-explicit-any" style="margin-right: 10px"&gt;#&lt;/a&gt;@typescript-eslint/no-explicit-any&lt;/h3&gt;
-&lt;p&gt;Link:
-&lt;a href="https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-explicit-any.md"&gt;https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-explicit-any.md&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Link: &lt;a href="https://typescript-eslint.io/rules/no-explicit-any/"&gt;https://typescript-eslint.io/rules/no-explicit-any/&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;This rule is a true typescript classic if I do say so myself&lt;/p&gt;
 &lt;p&gt;If you ever explicitly write the type &lt;code&gt;any&lt;/code&gt;, you have to additionally,
-SHAEMFULLY, write out
+SHAMEFULLY, write out
 &lt;code&gt;// eslint-disable-next-line @typescript-eslint/no-explicit-any&lt;/code&gt; to allow it to
-continue living on living as a line of code in your codebase. I happen to have
-done this many times.&lt;/p&gt;
+continue living on as a line of code in your codebase. I happen to have done
+this many times.&lt;/p&gt;
 &lt;p&gt;Fail&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;x&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;param&lt;/a-v&gt;: &lt;a-t&gt;any&lt;/a-t&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
   &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;param&lt;/a-v&gt; &lt;a-o&gt;+&lt;/a-o&gt; &lt;a-n&gt;1&lt;/a-n&gt;
@@ -2096,10 +2630,9 @@ done this many times.&lt;/p&gt;
   &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;param&lt;/a-v&gt; &lt;a-o&gt;+&lt;/a-o&gt; &lt;a-n&gt;1&lt;/a-n&gt;
 &lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;h3 id="typescript-eslintno-floating-promises"&gt;&lt;a href="#typescript-eslintno-floating-promises" style="margin-right: 10px"&gt;#&lt;/a&gt;@typescript-eslint/no-floating-promises&lt;/h3&gt;
-&lt;p&gt;Link:
-&lt;a href="https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-floating-promises.md"&gt;https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/docs/rules/no-floating-promises.md&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;Do you ever look in your web console and see a "Uncaught (in promise)" error? Do
-you sheepishly blush, knowing your code is a terrible amalgamation of chaos?
+&lt;p&gt;Link: &lt;a href="https://typescript-eslint.io/rules/no-floating-promises/"&gt;https://typescript-eslint.io/rules/no-floating-promises/&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Do you ever look in your web console and see an "Uncaught (in promise)" error?
+Do you sheepishly blush, knowing your code is a terrible amalgamation of chaos?
 Well you SHOULD.&lt;/p&gt;
 &lt;p&gt;But a shining light could come to you from this lint rule...you can turn on
 &lt;code&gt;@typescript-eslint/no-floating-promises&lt;/code&gt; and it will actually alert you when
@@ -2169,7 +2702,8 @@ few "stylistic" rules I like eslint performing, because prettier won't do it&lt;
 but we can't have nice things&lt;/p&gt;
 &lt;h3 id="unicornno-array-for-each-and-typescript-eslintprefer-for-of"&gt;&lt;a href="#unicornno-array-for-each-and-typescript-eslintprefer-for-of" style="margin-right: 10px"&gt;#&lt;/a&gt;unicorn/no-array-for-each (and @typescript-eslint/prefer-for-of)&lt;/h3&gt;
 &lt;p&gt;Link 1:
-&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-for-each.md"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-for-each.md&lt;/a&gt;&lt;/p&gt;
+&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-for-each.md"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-for-each.md&lt;/a&gt;
+(the rule is now called &lt;code&gt;unicorn/no-for-each&lt;/code&gt;)&lt;/p&gt;
 &lt;p&gt;Link 2: see also &lt;a href="https://typescript-eslint.io/rules/prefer-for-of/"&gt;https://typescript-eslint.io/rules/prefer-for-of/&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;This is perhaps a controversial one, but this rule bans use of
 Array.prototype.forEach and calls JS programmers back 'round to the fire of the
@@ -2184,10 +2718,12 @@ is sometimes a non-trivial-amount-faster&lt;/p&gt;
   &lt;a-v&gt;console&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;log&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;elt&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
 &lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;There is also an explanation at the rule link
-(&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-for-each.md"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-for-each.md&lt;/a&gt;)
+(&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-for-each.md"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-for-each.md&lt;/a&gt;)
 that there is improved "type narrowing" and better detection of unused variables
 with the for-loop for typescript users.&lt;/p&gt;
 &lt;h3 id="typescript-eslintprefer-ts-expect-error"&gt;&lt;a href="#typescript-eslintprefer-ts-expect-error" style="margin-right: 10px"&gt;#&lt;/a&gt;@typescript-eslint/prefer-ts-expect-error&lt;/h3&gt;
+&lt;p&gt;&lt;em&gt;Update: deprecated, use &lt;code&gt;@typescript-eslint/ban-ts-comment&lt;/code&gt;, which is in the
+recommended set.&lt;/em&gt;&lt;/p&gt;
 &lt;p&gt;Link: &lt;a href="https://typescript-eslint.io/rules/prefer-ts-expect-error/"&gt;https://typescript-eslint.io/rules/prefer-ts-expect-error/&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;This is one for you machete wielding hackers of the javascript jungle who add,
 despite the best of your intentions, one or more ill-advised &lt;code&gt;// @ts-ignore&lt;/code&gt;
@@ -2196,17 +2732,17 @@ statements to their code.&lt;/p&gt;
 can feel slightly cozier in that bed of yours. The wilderness of your javascript
 jungle might one day change, causing that comment to one day be unneeded.&lt;/p&gt;
 &lt;p&gt;Fail&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-c&gt;// ts-ignore&lt;/a-c&gt;
+&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-c&gt;// @ts-ignore&lt;/a-c&gt;
 &lt;a-f&gt;doSomethingReallyDumb&lt;/a-f&gt;&lt;a-p&gt;()&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;Pass&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-c&gt;// ts-expect-error&lt;/a-c&gt;
+&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-c&gt;// @ts-expect-error&lt;/a-c&gt;
 &lt;a-f&gt;doSomethingReallyDumb&lt;/a-f&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-c&gt;// cool we&amp;#39;re ok now&lt;/a-c&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion?&lt;/h2&gt;
+&lt;h2 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h2&gt;
 &lt;p&gt;There are many cool eslint rules. I think turning on the
 &lt;code&gt;@typescript-eslint/recommended-type-checked&lt;/code&gt; rule set is important to try out.
 Try out the unicorn/recommended set also, and let me know if you have any other
 favorites&lt;/p&gt;
-&lt;h3 id="footnote-1-lint-your-lint"&gt;&lt;a href="#footnote-1-lint-your-lint" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1. Lint your lint&lt;/h3&gt;
+&lt;h3 id="footnote-1-report-unused-eslint-disable-comments"&gt;&lt;a href="#footnote-1-report-unused-eslint-disable-comments" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 1. Report unused eslint-disable comments&lt;/h3&gt;
 &lt;p&gt;Run your eslint with --report-unused-disable-directives --max-warnings 0. Don't
 accept warnings, and auto-remove unused eslint disables!&lt;/p&gt;
 &lt;h3 id="footnote-2-in-older-typescript-eslint-versions"&gt;&lt;a href="#footnote-2-in-older-typescript-eslint-versions" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 2. In older @typescript-eslint versions&lt;/h3&gt;
@@ -2274,7 +2810,8 @@ show how you can make your own static site with it. Static export of the Next.js
 'app' directory was added in version 13.3
 &lt;a href="https://nextjs.org/blog/next-13-3#static-export-for-app-router"&gt;https://nextjs.org/blog/next-13-3#static-export-for-app-router&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;Update 2025: converted the blog to use astro. The next.js rollercoaster was fun
-while it lasted&lt;/p&gt;
+while it lasted. Update 2026: now &lt;a href="https://github.com/cmdcolin/pox"&gt;pox&lt;/a&gt;. Note
+that from Next 15, &lt;code&gt;params&lt;/code&gt; is a Promise you need to &lt;code&gt;await&lt;/code&gt;&lt;/p&gt;
 &lt;h2 id="tldr"&gt;&lt;a href="#tldr" style="margin-right: 10px"&gt;#&lt;/a&gt;TL;DR&lt;/h2&gt;
 &lt;p&gt;See here&lt;/p&gt;
 &lt;p&gt;&lt;a href="https://github.com/cmdcolin/nextjs-appdir-blog"&gt;https://github.com/cmdcolin/nextjs-appdir-blog&lt;/a&gt;&lt;/p&gt;
@@ -2373,13 +2910,13 @@ brackets in the directory name&lt;/p&gt;
     title&lt;a-p&gt;,&lt;/a-p&gt;
   &lt;a-p&gt;}&lt;/a-p&gt;
 &lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="step-4-fix-the-cart-being-ahead-of-the-horse-parse-the-markdown-blogposts"&gt;&lt;a href="#step-4-fix-the-cart-being-ahead-of-the-horse-parse-the-markdown-blogposts" style="margin-right: 10px"&gt;#&lt;/a&gt;Step 4. Fix the cart being ahead of the horse: parse the markdown blogposts&lt;/h2&gt;
-&lt;p&gt;In the last post, I use functions "getAllPosts" and "getPostById", these are
+&lt;h2 id="step-4-parse-the-markdown-blogposts"&gt;&lt;a href="#step-4-parse-the-markdown-blogposts" style="margin-right: 10px"&gt;#&lt;/a&gt;Step 4. Parse the markdown blogposts&lt;/h2&gt;
+&lt;p&gt;In the last step, I use functions "getAllPosts" and "getPostById", these are
 functions that I define that parse my markdown blog posts.&lt;/p&gt;
 &lt;p&gt;So let's make those functions. The code below performs markdown parsing manually
 using unified/remark/rehype and allows github flavored markdown. See Footnote 1
 for more info. So first install these&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;npm&lt;/a-f&gt; install gray-matter unified remark-gfm remark-parse remark-rehype rehype-stringify rehype-autolink-headings rehype-slug @leafac/rehype-shiki shiki&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-f&gt;npm&lt;/a-f&gt; install gray-matter unified remark-gfm remark-parse remark-rehype rehype-stringify rehype-autolink-headings rehype-slug rehype-pretty-code shiki&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;And then, add this code&lt;/p&gt;
 &lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-c&gt;// lib/api.ts&lt;/a-c&gt;
 &lt;a-k&gt;import&lt;/a-k&gt; &lt;a-v&gt;fs&lt;/a-v&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;fs&amp;#39;&lt;/a-s&gt;
@@ -2408,7 +2945,6 @@ for more info. So first install these&lt;/p&gt;
     &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;use&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;rehypePrettyCode&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
       &lt;a-pr&gt;theme&lt;/a-pr&gt;: &lt;a-s&gt;&amp;#39;one-dark-pro&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt;
     &lt;a-p&gt;})&lt;/a-p&gt;
-    &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;use&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;rehypeStringify&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
     &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;use&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;rehypeStringify&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
     &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;use&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;rehypeSlug&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
     &lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;use&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;rehypeAutolinkHeadings&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
@@ -2518,7 +3054,7 @@ Hello world!&lt;/code&gt;&lt;/pre&gt;
 ...
 }&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;Then when you use &lt;code&gt;npm run deploy&lt;/code&gt; it will build, push to github pages, and push
-to the regular content to the main branch too&lt;/p&gt;
+the regular content to the main branch too&lt;/p&gt;
 &lt;h2 id="result"&gt;&lt;a href="#result" style="margin-right: 10px"&gt;#&lt;/a&gt;Result&lt;/h2&gt;
 &lt;p&gt;Source &lt;a href="https://github.com/cmdcolin/nextjs-appdir-blog"&gt;https://github.com/cmdcolin/nextjs-appdir-blog&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;Deployed &lt;a href="https://cmdcolin.github.io/nextjs-appdir-blog"&gt;https://cmdcolin.github.io/nextjs-appdir-blog&lt;/a&gt;&lt;/p&gt;
@@ -2538,608 +3074,6 @@ used MDX with my original blog setup with the &lt;code&gt;pages&lt;/code&gt; dir
 but to me it is overkill and harder to understand. If it is desirable or needed
 to use it for your setup, see
 &lt;a href="https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support"&gt;https://github.com/hashicorp/next-mdx-remote#react-server-components-rsc--nextjs-app-directory-support&lt;/a&gt;&lt;/p&gt;</description>
-</item><item>
-<title>Command line productivity stuff</title>
-<link>https://cmdcolin.github.io/posts/2023-03-25-commandlinestuff</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2023-03-25-commandlinestuff</guid>
-<pubDate>Sat, 25 Mar 2023 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;In 2016, I wrote a list of things that I found to be useful or interesting
-information about the work I did at the time
-&lt;a href="https://cmdcolin.github.io/posts/2016-04-06"&gt;https://cmdcolin.github.io/posts/2016-04-06&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;I thought it would be interesting to do the same now&lt;/p&gt;
-&lt;h2 id="aliases"&gt;&lt;a href="#aliases" style="margin-right: 10px"&gt;#&lt;/a&gt;Aliases&lt;/h2&gt;
-&lt;p&gt;I use many "double tap" aliases for lots of things. They are not very
-'mnemonic', but I like the action of double tapping a key. Here is a list of
-some of my favorites. I don't expect you will like the shortenings&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;code&gt;qq&lt;/code&gt; - runs &lt;code&gt;exit&lt;/code&gt; to exit shell&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;ss&lt;/code&gt; - runs &lt;code&gt;yarn start&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;yy&lt;/code&gt; - runs &lt;code&gt;yarn lint&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;bb&lt;/code&gt; - one of my favorite non-obvious ones, it lists all git branches recently
-used in a fzf window
-&lt;code&gt;git branch --sort=-committerdate| fzf --height=20% |xargs git checkout&lt;/code&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;ccc&lt;/code&gt; - runs &lt;code&gt;yarn test --maxWorkers=50%&lt;/code&gt; - my audio glitches out without the
-maxWorkers
-&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;g&lt;/code&gt; - &lt;code&gt;git status&lt;/code&gt;. I will type out &lt;code&gt;git&lt;/code&gt; for other subcommands, but I check
-git status a lot and didn't end up liking one letter &lt;code&gt;g&lt;/code&gt; + subcommand added
-&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;gd&lt;/code&gt; - &lt;code&gt;git diff&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;gggg&lt;/code&gt; - runs &lt;code&gt;git add . &amp;amp;&amp;amp; git commit --amend --no-edit&lt;/code&gt; so I can keep adding
-to the last commit instead of making new commits
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Also recommend &lt;a href="https://github.com/rupa/z"&gt;https://github.com/rupa/z&lt;/a&gt;, very quickly jump to commonly used
-directories. I alias &lt;code&gt;z&lt;/code&gt; to &lt;code&gt;p&lt;/code&gt; because I try to type with my right hand.&lt;/p&gt;
-&lt;h2 id="neovimeditor-stuff"&gt;&lt;a href="#neovimeditor-stuff" style="margin-right: 10px"&gt;#&lt;/a&gt;Neovim/editor stuff&lt;/h2&gt;
-&lt;p&gt;I use neovim, I run lots of stuff off nightly, and my setup changes a lot just
-as I like to tweak things, but here are some currently nice things I like about
-my workflow&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;Visual select block, use &lt;code&gt;gq&lt;/code&gt; to wrap code comments in vim (or &lt;code&gt;gw&lt;/code&gt; with lsp
-enabled, see reason why &lt;code&gt;gw&lt;/code&gt; here
-&lt;a href="https://vi.stackexchange.com/questions/39200/wrapping-comment-in-visual-mode-not-working-with-gq"&gt;https://vi.stackexchange.com/questions/39200/wrapping-comment-in-visual-mode-not-working-with-gq&lt;/a&gt;)&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Add &lt;code&gt;proseWrap: always&lt;/code&gt; to your .prettierrc to wrap e.g. the lines in markdown
-files &lt;a href="https://prettier.io/docs/en/options.html#prose-wrap"&gt;https://prettier.io/docs/en/options.html#prose-wrap&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Setting up "LSP support" in vim can be hard, but rewarding. I went through a
-whole gamut of using w0rp/ale, then coc.nvim, and then now 'built-in neovim
-LSP'. I like it, but it was to me not easy to set up. I recommend
-&lt;a href="https://github.com/VonHeikemen/lsp-zero.nvim"&gt;https://github.com/VonHeikemen/lsp-zero.nvim&lt;/a&gt; as it makes it easier&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Setup format on save. There are many ways to do it, but try to find out some
-way that works for you! For me, I use formatter.nvim to run prettier on most
-web dev filetypes. I use formatter.nvim and not a LSP-based format like
-null-ls because I just haven't gotten it to work with null-ls, but I don't
-think the formatter.nvim is a bad approach either -- formatter.nvim is a bit
-'simpler' compared to LSP based setups&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;To search files in a current directory, I hit &lt;code&gt;,gg&lt;/code&gt; (comma is my leader key)
-which triggers
-&lt;code&gt;map('n', '&amp;lt;leader&amp;gt;gg', '&amp;lt;cmd&amp;gt;Telescope git_files&amp;lt;cr&amp;gt;', default_opts)&lt;/code&gt;, to
-search by text, I use &lt;code&gt;,ff&lt;/code&gt; (comma is my leader key) which triggers
-&lt;code&gt;map('n', '&amp;lt;leader&amp;gt;ff', '&amp;lt;cmd&amp;gt;Telescope live_grep&amp;lt;cr&amp;gt;', default_opts)&lt;/code&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;I do not use a 'sidebar file browser' like nerdtree or similar. As mentioned
-above, I primarily navigate with &lt;code&gt;,gg&lt;/code&gt; but I also use &lt;code&gt;vim-vinegar&lt;/code&gt;, which
-lets me hit &lt;code&gt;-&lt;/code&gt; and that opens a file browser of the current directory, and I
-can hop around and hit keys to rename (R), delete (D), create (%) new files in
-the directory. I often go back to the zsh shell to do more sophisticated
-operations&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Snippets: to &lt;code&gt;console.log&lt;/code&gt;, I created a snippet where I can type &lt;code&gt;cl&lt;/code&gt;, then it
-will popup an autocomplete window, which lets me choose to insert
-&lt;code&gt;console.log({|})&lt;/code&gt; or &lt;code&gt;console.log(|)&lt;/code&gt; where | indicates where the cursor goes
-after hitting enter. The &lt;code&gt;console.log({})&lt;/code&gt; is very handy because if you fill
-in &lt;code&gt;console.log({variable})&lt;/code&gt; then the output will be &lt;code&gt;{variable:5}&lt;/code&gt; so you get
-the variable name and value easily (ref
-&lt;a href="https://github.com/cmdcolin/dotfiles/blob/master/lua/snips.lua"&gt;https://github.com/cmdcolin/dotfiles/blob/master/lua/snips.lua&lt;/a&gt;)&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="typescript"&gt;&lt;a href="#typescript" style="margin-right: 10px"&gt;#&lt;/a&gt;Typescript&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;Use &lt;code&gt;ts-expect-error&lt;/code&gt; instead of &lt;code&gt;ts-ignore&lt;/code&gt; -- probably a better intention
-most of the time&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Use type inference as much as possible -- personal opinion but even things
-like explicit function return type are often worse than the inferred type&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="web-dev"&gt;&lt;a href="#web-dev" style="margin-right: 10px"&gt;#&lt;/a&gt;Web dev&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;Try firefox profiler, it has built-in flamegraph style visualization. For
-Chrome profiler, you can use an external tool &lt;a href="https://speedscope.app/"&gt;https://speedscope.app/&lt;/a&gt; for
-similar
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2 id="tmux"&gt;&lt;a href="#tmux" style="margin-right: 10px"&gt;#&lt;/a&gt;Tmux&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;&lt;code&gt;Ctrl+]&lt;/code&gt; is my prefix in tmux. I use my right hand entirely to type it, then I
-split horizontally with &lt;code&gt;-&lt;/code&gt; and vertically with &lt;code&gt;=&lt;/code&gt;. My general coding
-generally has my screen split vertically with a horizontal on one or both
-sides&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Add the weather in your tmux footer I use
-&lt;code&gt;set -g status-left '#(curl "wttr.in/Albuquerque?u&amp;amp;format=3") ' &lt;/code&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Enable truecolors in tmux! On my machine, I needed the following in my
-tmux.conf:&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;pre&gt;&lt;code&gt;set -g default-terminal "tmux-256color"
-set -ag terminal-overrides ",xterm-256color:RGB"&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Without this, all the neovim color schemes I tried looked not just subtly off,
-but significantly off, because it had only 256 colors without it (way less than
-the millions with true color). Resources&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://gist.github.com/andersevenrud/015e61af2fd264371032763d4ed965b6"&gt;https://gist.github.com/andersevenrud/015e61af2fd264371032763d4ed965b6&lt;/a&gt;
-&lt;a href="https://jdhao.github.io/2018/10/19/tmux_nvim_true_color/"&gt;https://jdhao.github.io/2018/10/19/tmux_nvim_true_color/&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="music-related"&gt;&lt;a href="#music-related" style="margin-right: 10px"&gt;#&lt;/a&gt;Music related&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;code&gt;yda&lt;/code&gt; - alias for getting a song from youtube
-&lt;code&gt;"youtube-dl -f 'bestaudio[ext=m4a]' "&lt;/code&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;vaporwave&lt;/code&gt; - a function to slow down the audio for a track with ffmpeg&lt;/li&gt;
-&lt;/ul&gt;
-&lt;pre&gt;&lt;code class="language-bash"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;vaporwave&lt;/a-f&gt;() {
-  &lt;a-f&gt;ffmpeg&lt;/a-f&gt; &lt;a-co&gt;-i&lt;/a-co&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;1&lt;/a-pr&gt;&lt;a-s&gt;&amp;quot;&lt;/a-s&gt; &lt;a-co&gt;-af&lt;/a-co&gt; &lt;a-s&gt;&amp;quot;asetrate=44100*&lt;/a-s&gt;&lt;a-eb&gt;${&lt;/a-eb&gt;&lt;a-pr&gt;2&lt;/a-pr&gt;&lt;a-eb&gt;:-0.66}&lt;/a-eb&gt;&lt;a-s&gt;,aresample=44100&amp;quot;&lt;/a-s&gt; &lt;a-s&gt;&amp;quot;&lt;/a-s&gt;&lt;a-eb&gt;`&lt;/a-eb&gt;&lt;a-f&gt;basename&lt;/a-f&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-o&gt;$&lt;/a-o&gt;&lt;a-pr&gt;1&lt;/a-pr&gt;&lt;a-eb&gt; .m4a`&lt;/a-eb&gt;&lt;a-s&gt;.vaporwave.m4a&amp;quot;&lt;/a-s&gt;
-}&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;example usage:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;vaporwave file.mp3 # default slowdown factor of 0.66, outputs file.vaporwave.mp3
-vaporwave file.mp3 0.5 # custom slowdown factor, outputs file.vaporwave.mp3&lt;/code&gt;&lt;/pre&gt;
-&lt;h2 id="audio-players"&gt;&lt;a href="#audio-players" style="margin-right: 10px"&gt;#&lt;/a&gt;Audio players&lt;/h2&gt;
-&lt;p&gt;I worked on a couple projects to make custom music players to scratch my own
-itch. I made a Rust one, to try to replace foobar2000, hoping to go back to the
-days of yore when I used a desktop player, and then a web based one when I
-realized I just listen to a lot of youtube anyways now&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;Rust+GTK4 app &lt;a href="https://github.com/cmdcolin/fml9000"&gt;https://github.com/cmdcolin/fml9000&lt;/a&gt;&lt;/li&gt;
-&lt;li&gt;Web based &lt;a href="https://cmdcolin.github.io/ytshuffle/"&gt;https://cmdcolin.github.io/ytshuffle/&lt;/a&gt;&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Currently attempting to get the web based version approved by youtube compliance
-because they give you quite a limited number of API requests, so unless I want
-other users of my app to supply their own key, it seems prudent to get it
-approved&lt;/p&gt;</description>
-</item><item>
-<title>Things typescript didn't catch that should probably be lint rules</title>
-<link>https://cmdcolin.github.io/posts/2023-02-05-typescript-gotchas</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2023-02-05-typescript-gotchas</guid>
-<pubDate>Sun, 05 Feb 2023 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;This is a short list of silly things that I wish Typescript would have caught
-for me, but are silly logic errors&lt;/p&gt;
-&lt;h2 id="using-objectentries-accidentally-instead-of-objectfromentries"&gt;&lt;a href="#using-objectentries-accidentally-instead-of-objectfromentries" style="margin-right: 10px"&gt;#&lt;/a&gt;Using &lt;code&gt;Object.entries&lt;/code&gt; accidentally instead of &lt;code&gt;Object.fromEntries&lt;/code&gt;&lt;/h2&gt;
-&lt;p&gt;Typescript will not complain if you use &lt;code&gt;Object.entries&lt;/code&gt; instead of
-&lt;code&gt;Object.fromEntries&lt;/code&gt;&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;stuff&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;3&lt;/a-n&gt;&lt;a-p&gt;]&lt;/a-p&gt;
-
-&lt;a-c&gt;// woops, meant to use Object.fromEntries&lt;/a-c&gt;
-&lt;a-t&gt;Object&lt;/a-t&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;entries&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;stuff&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;entry&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;entry&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;id&lt;/a-pr&gt;: &lt;a-v&gt;entry&lt;/a-v&gt; &lt;a-p&gt;}]))&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;a href="https://www.typescriptlang.org/play?#code/FAYw9gdgzgLgBLArgM2QXgNoEYA0AmHAZgF1gB5AIwCsBTEGAOhohgCcBLGqACiVQYC2AQwAO3ZmwCeaAHwYJrSTjgBvdgBMAXAskBfYgEoDQA"&gt;playground&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;Summary: should probably be a lint rule (a "types required" lint rule, a la
-@typescript-eslint) not to accept arrays for Object.entries&lt;/p&gt;
-&lt;p&gt;Update 02-27-23: Proposing this rule here
-&lt;a href="https://github.com/typescript-eslint/typescript-eslint/issues/6537"&gt;https://github.com/typescript-eslint/typescript-eslint/issues/6537&lt;/a&gt; (it was
-rejected)&lt;/p&gt;
-&lt;h2 id="passing-garbage-to-the-second-argument-of-arrayprototypemap-accidentally"&gt;&lt;a href="#passing-garbage-to-the-second-argument-of-arrayprototypemap-accidentally" style="margin-right: 10px"&gt;#&lt;/a&gt;Passing garbage to the second argument of Array.prototype.map accidentally&lt;/h2&gt;
-&lt;pre&gt;&lt;code class="language-typescript"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;arr&lt;/a-v&gt;: &lt;a-t&gt;number&lt;/a-t&gt;&lt;a-p&gt;[],&lt;/a-p&gt; &lt;a-v&gt;extra&lt;/a-v&gt;?: &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;: &lt;a-t&gt;boolean&lt;/a-t&gt; &lt;a-p&gt;})&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;extra&lt;/a-v&gt;&lt;a-p&gt;?.&lt;/a-p&gt;&lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-v&gt;console&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;log&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;Hi mom&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;arr&lt;/a-v&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;
-
-&lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;stuff&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-n&gt;1&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-n&gt;3&lt;/a-n&gt;&lt;a-p&gt;]&lt;/a-p&gt;
-
-&lt;a-c&gt;// woops, meant to pass that as second argument to doStuff&lt;/a-c&gt;
-&lt;a-f&gt;doStuff&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;stuff&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;a&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-v&gt;a&lt;/a-v&gt; &lt;a-o&gt;*&lt;/a-o&gt; &lt;a-n&gt;2&lt;/a-n&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-pr&gt;sayHiToMom&lt;/a-pr&gt;: &lt;a-co&gt;true&lt;/a-co&gt; &lt;a-p&gt;}))&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;a href="https://www.typescriptlang.org/play?#code/FAMwrgdgxgLglgewgAgCYIMozCEAKAQwCciAuCMAWwCMBTIgbQF0AaZWgDxiIIH5SA3gGcCATwAScACoIAsgkqlqCBABtaBCAF8AlMgHBkyOPk7c+AOhETpchXoNGjUJELW0LqhAHM8AcklkSgU-HUNkLXCiWmwiFGIiYEjgFwghGGR0nBAAXgYARhYAJhYAZiZgdCxsvCzcC0oCAAdCHIA+AgAqEuExSRl5RW4wWl0dIA"&gt;playground&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;This one would be difficult for typescript to catch, the second arg is
-"thisArg", what the callback refers to as &lt;code&gt;this&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;Summary: should probably be a lint rule to avoid this second arg, as it is
-obscure&lt;/p&gt;
-&lt;p&gt;Update 02-27-23: This lint rule exists already :)
-&lt;a href="https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods"&gt;https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/no-array-method-this-argument.md#disallow-using-the-this-argument-in-array-methods&lt;/a&gt;&lt;/p&gt;
-&lt;h2 id="any-others"&gt;&lt;a href="#any-others" style="margin-right: 10px"&gt;#&lt;/a&gt;Any others?&lt;/h2&gt;
-&lt;p&gt;Any other ones that you find in your work? This is just from the past week for
-me :)&lt;/p&gt;
-&lt;p&gt;I will need to learn how to make eslint rules!&lt;/p&gt;</description>
-</item><item>
-<title>The devinterrupted'ening of /r/programming</title>
-<link>https://cmdcolin.github.io/posts/2022-12-27-devinterrupted</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2022-12-27-devinterrupted</guid>
-<pubDate>Tue, 27 Dec 2022 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;Complaining about spammers is kind of a futile endeavor, and in this case, it
-even seems that there are people behind it which kinda makes me feel bad to
-complain about it, but I keep seeing this spam-type substance on my sacred
-forums.&lt;/p&gt;
-&lt;p&gt;Many of these posts come from a blog called devinterrupted. They post things
-related to "engineering management" type topics. And, they often "hit a chord"
-and get highly upvoted and replied to. It's often the type of thing everyone can
-add their two cents on, or offload some steam. One person called it engagement
-spam and that seems about right.&lt;/p&gt;
-&lt;p&gt;This wouldn't all be so bad, but it is sometimes posted with formulaic titles,
-created by sock puppet accounts and promoting a specific company (linearB). I
-gathered as many posts from them as I can, helpfully grouped into clickbait-y
-categories.&lt;/p&gt;
-&lt;p&gt;Update 2023-01-06: a Reddit user reached out to me who is quite knowledgeable
-about astroturfing campaigns and confirmed my suspicions here that it's all sock
-puppet accounts&lt;/p&gt;
-&lt;h2 id="titleslinks-to-posts"&gt;&lt;a href="#titleslinks-to-posts" style="margin-right: 10px"&gt;#&lt;/a&gt;Titles/links to posts&lt;/h2&gt;
-&lt;h3 id="hot-takes-and-pulling-no-punches"&gt;&lt;a href="#hot-takes-and-pulling-no-punches" style="margin-right: 10px"&gt;#&lt;/a&gt;Hot takes and pulling no punches&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;“There should never be coding exercises in technical interviews. It favors
-people who have time to do them. Disfavors people with FT jobs and families.
-Plus, your job won’t have people over your shoulder watching you code.” My
-favorite hot take from a panel on 'Treating Devs Like Human Beings.'
-&lt;a href="https://www.reddit.com/r/programming/comments/zkj6pb/there_should_never_be_coding_exercises_in/"&gt;https://www.reddit.com/r/programming/comments/zkj6pb/there_should_never_be_coding_exercises_in/&lt;/a&gt;
-(14k comments, 8.7k, Dec 12 2022, one of the most upvoted articles of the year
-on reddit /r/programming)&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;“We all use products that are amazing when the company is like 5 devs, just
-building what makes sense. They grow &amp;amp; through failures of leadership, they
-end up with bloated product teams that don't understand the work of
-developers." Former GitHub VP pulling no punches in recent pod on state of
-tech (413 comments, 3.2k, Dec 20, 2022)
-&lt;a href="https://www.reddit.com/r/programming/comments/zr9tsr/we_all_use_products_that_are_amazing_when_the/"&gt;https://www.reddit.com/r/programming/comments/zr9tsr/we_all_use_products_that_are_amazing_when_the/&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id="tils"&gt;&lt;a href="#tils" style="margin-right: 10px"&gt;#&lt;/a&gt;TIL's&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;TIL That developers in larger companies spend 2.5 more hours a week/10 more
-hours a month in meetings than devs in smaller orgs. It's been dubbed the
-"coordination tax."
-(&lt;a href="https://www.reddit.com/r/programming/comments/zg6ec9/til_that_developers_in_larger_companies_spend_25/"&gt;https://www.reddit.com/r/programming/comments/zg6ec9/til_that_developers_in_larger_companies_spend_25/&lt;/a&gt;,
-517 comments, 4.5k, Dec 8, 2022)&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;TIL 9 out of 10 devs said they would give up 24% of their lifetime earnings if
-they got more meaning in their jobs. Also, 84% say they're disengaged at work
-and don't trust their company leaders.
-&lt;a href="https://www.reddit.com/r/webdev/comments/u9ogin/til_9_out_of_10_devs_said_they_would_give_up_24/"&gt;https://www.reddit.com/r/webdev/comments/u9ogin/til_9_out_of_10_devs_said_they_would_give_up_24/&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;TIL about the "Intent-Perception Gap" in programming. Best exemplified when a
-CTO or manager casually suggests something to their developers they take it as
-a new work commandment or direction for their team.
-&lt;a href="https://www.reddit.com/r/programming/comments/u7dv5m/til_about_the_intentperception_gap_in_programming/"&gt;https://www.reddit.com/r/programming/comments/u7dv5m/til_about_the_intentperception_gap_in_programming/&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;TIL after auditing 2,000 dev teams, data scientists found that programmers are
-waiting on average 4+ days for their review requests to be picked up by
-other ... (partial result from google, post super deleted
-&lt;a href="https://www.reddit.com/r/gamedev/comments/xh649i/deleted_by_user/"&gt;https://www.reddit.com/r/gamedev/comments/xh649i/deleted_by_user/&lt;/a&gt;)&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id="cool-convos"&gt;&lt;a href="#cool-convos" style="margin-right: 10px"&gt;#&lt;/a&gt;Cool convos&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;"Dev burnout drastically decreases when you actually ship things regularly.
-Burnout is caused by crap like toil, rework and spending too much mental
-energy on bottlenecks." Cool conversation with the head engineer of Slack on
-how burnout is caused by all the things that keep devs from coding.
-(&lt;a href="https://www.reddit.com/r/programming/comments/vold1e/dev_burnout_drastically_decreases_when_you/"&gt;https://www.reddit.com/r/programming/comments/vold1e/dev_burnout_drastically_decreases_when_you/&lt;/a&gt;
-also
-&lt;a href="https://www.reddit.com/r/programming/comments/zwjxsf/dev_burnout_drastically_decreases_when_your_team/"&gt;https://www.reddit.com/r/programming/comments/zwjxsf/dev_burnout_drastically_decreases_when_your_team/&lt;/a&gt;)&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;"Dev managers' most overlooked responsibility is to treat dev bandwidth as a
-valuable, limited resource. It's the highest leverage for every
-software-driven company and needs to be calculated as such." Cool convo with
-Stripe's top engineer on how the dev org connects to the rest of the company
-&lt;a href="https://www.reddit.com/r/webdev/comments/wwsrw5/dev_managers_most_overlooked_responsibility_is_to/"&gt;https://www.reddit.com/r/webdev/comments/wwsrw5/dev_managers_most_overlooked_responsibility_is_to/&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;"Developers do nothing good after 45 hours of work." Fun conversation with
-head developer of Netflix on the dumbest things engineering orgs do to kill
-productivity - they really take a crap on retros. (Post deleted
-&lt;a href="https://www.reddit.com/r/Python/comments/umhf4v/developers_do_nothing_good_after_45_hours_of_work/"&gt;https://www.reddit.com/r/Python/comments/umhf4v/developers_do_nothing_good_after_45_hours_of_work/&lt;/a&gt;)&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id="studies-and-interesting-cases"&gt;&lt;a href="#studies-and-interesting-cases" style="margin-right: 10px"&gt;#&lt;/a&gt;Studies and interesting cases&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;“The longer a developer assumes a code review will take, the longer they will
-take to respond to it.” Interesting case for adding estimated review times to
-pull requests (Post deleted after being called a sock puppet account
-&lt;a href="https://www.reddit.com/r/programming/comments/z2bo70/comment/ixgfn2x/?utm_source=share&amp;amp;utm_medium=web2x&amp;amp;context=3"&gt;https://www.reddit.com/r/programming/comments/z2bo70/comment/ixgfn2x/?utm_source=share&amp;amp;utm_medium=web2x&amp;amp;context=3&lt;/a&gt;
-)&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;Study: Developers spend over 2 days a week just waiting for other developers
-to review their code (Post deleted)
-&lt;a href="https://www.reddit.com/r/java/comments/t5f6i7/study_developers_spend_over_2_days_a_week_just/"&gt;https://www.reddit.com/r/java/comments/t5f6i7/study_developers_spend_over_2_days_a_week_just/&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;"The modern pull-request process has caused inefficiencies, particularly
-review delays, as it isn't automated, so speed depends on the availability of
-the right code reviewer." Interesting blog arguing for filtering pull requests
-based on risk in order to promote "continuous merge." (Post deleted, called
-out as a spammer account
-&lt;a href="https://www.reddit.com/r/programming/comments/zdbtfr/the_modern_pullrequest_process_has_caused/"&gt;https://www.reddit.com/r/programming/comments/zdbtfr/the_modern_pullrequest_process_has_caused/&lt;/a&gt;)&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;"Too many companies treat dev burnout like a 24-hour flu where they can just
-send a person home or tell them to take the day off." A trained
-therapist-turned-engineer reveals how she diagnoses healthy dev teams from
-ones doomed to fail.
-&lt;a href="https://www.reddit.com/r/webdev/comments/wonkt6/too_many_companies_treat_dev_burnout_like_a/"&gt;https://www.reddit.com/r/webdev/comments/wonkt6/too_many_companies_treat_dev_burnout_like_a/&lt;/a&gt;&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;There was another highly upvoted post about "cycle time" posted to
-/r/programming probably that I cannot find now&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h3&gt;
-&lt;p&gt;The devinterrupted blog/podcast appears to be related to the linearB company,
-who advocate a notion of "cycle time" (&lt;a href="https://linearb.io/blog/cycle-time/"&gt;https://linearb.io/blog/cycle-time/&lt;/a&gt;) as a
-developer metric engineering managers should look at. They interview some
-interesting people but someone referred to it as "engagement spam". They promote
-the "gitStream" product on all the posts on devinterrupted.
-&lt;a href="https://linearb.io/dev/gitstream/"&gt;https://linearb.io/dev/gitstream/&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;Update 2023: I would bet the "contextkeeper" blog is related because some
-sockpuppet accounts are posting from both blogs&lt;/p&gt;
-&lt;p&gt;I'd recommend linearB stop posting these things, or pretending that they are not
-behind these posts.&lt;/p&gt;</description>
-</item><item>
-<title>The React tutorial I wish I had</title>
-<link>https://cmdcolin.github.io/posts/2022-11-20-the-react-tutorial-i-wish-i-had</link>
-<guid isPermaLink="true">https://cmdcolin.github.io/posts/2022-11-20-the-react-tutorial-i-wish-i-had</guid>
-<pubDate>Sun, 20 Nov 2022 00:00:00 +0000</pubDate>
-<description>&lt;p&gt;When I was learning React, I found it very challenging, and my eyes would glaze
-over any time I tried to learn it.&lt;/p&gt;
-&lt;p&gt;Here is a short tutorial that could help you get started. Ultimately, for me,
-sitting down with a book was what finally helped me, but this blogpost aims to
-be a sort of TLDR for certain concepts.&lt;/p&gt;
-&lt;h3 id="the-simplest-react-component"&gt;&lt;a href="#the-simplest-react-component" style="margin-right: 10px"&gt;#&lt;/a&gt;The simplest React component&lt;/h3&gt;
-&lt;p&gt;Here is a "React component" that prints hello world in a div&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;HelloWorld&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Hello world!&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The HTML-like syntax inside JS is called JSX (see appendix below for how it
-works).&lt;/p&gt;
-&lt;p&gt;I like to think of React components as "functions that return HTML". That is an
-oversimplification, but it can be a helpful thinking tool to help you get
-started.&lt;/p&gt;
-&lt;h3 id="using-our-helloworld-component-in-another-component"&gt;&lt;a href="#using-our-helloworld-component-in-another-component" style="margin-right: 10px"&gt;#&lt;/a&gt;Using our &lt;code&gt;HelloWorld&lt;/code&gt; component in another component&lt;/h3&gt;
-&lt;p&gt;We said React can be thought of as "functions that return HTML" but we can also
-combine them together.&lt;/p&gt;
-&lt;p&gt;For example, we can create a component named "App" that uses our "HelloWorld"
-component&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;App&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;p&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;This is my app&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;p&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-cr&gt;HelloWorld&lt;/a-cr&gt; &lt;a-p&gt;/&amp;gt;&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;)&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;It is common to have an "App" level component, that renders all the other
-components in your page&lt;/p&gt;
-&lt;h3 id="how-do-these-components-get-rendered-to-html"&gt;&lt;a href="#how-do-these-components-get-rendered-to-html" style="margin-right: 10px"&gt;#&lt;/a&gt;How do these components get rendered to HTML?&lt;/h3&gt;
-&lt;p&gt;Typically, just once in your app, you use ReactDOM to render the "App" level
-component to the page.&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-v&gt;createRoot&lt;/a-v&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;react-dom/client&amp;#39;&lt;/a-s&gt;
-
-&lt;a-f&gt;createRoot&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;document&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;getElementById&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;root&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)).&lt;/a-p&gt;&lt;a-f&gt;render&lt;/a-f&gt;&lt;a-p&gt;(&amp;lt;&lt;/a-p&gt;&lt;a-cr&gt;App&lt;/a-cr&gt; &lt;a-p&gt;/&amp;gt;)&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;And in your index.html you have e.g.&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-html"&gt;&lt;a-co&gt;&amp;lt;!doctype html&lt;/a-co&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-&lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;html&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;body&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt; &lt;a-at&gt;id&lt;/a-at&gt;=&amp;quot;&lt;a-s&gt;root&lt;/a-s&gt;&amp;quot;&lt;a-p&gt;&amp;gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;body&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;html&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The index.html guarantees that the document.getElementById('root') succeeds, and
-then react renders the 'App' component into this div&lt;/p&gt;
-&lt;h3 id="accepting-parameters-to-your-components"&gt;&lt;a href="#accepting-parameters-to-your-components" style="margin-right: 10px"&gt;#&lt;/a&gt;Accepting parameters to your components&lt;/h3&gt;
-&lt;p&gt;React components can accept "props" which are like parameters to your component&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;Hello&lt;/a-t&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;props&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;name&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-v&gt;props&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;name&lt;/a-pr&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Hello &lt;/a-s&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;name&lt;/a-v&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt;!&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;We then pass props using HTML like attributes&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;App&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-cr&gt;Hello&lt;/a-cr&gt; &lt;a-at&gt;name&lt;/a-at&gt;&lt;a-o&gt;=&lt;/a-o&gt;&lt;a-s&gt;&amp;quot;Colin&amp;quot;&lt;/a-s&gt; &lt;a-p&gt;/&amp;gt;&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;)&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;This will print "Hello Colin!"&lt;/p&gt;
-&lt;h3 id="rendering-lists-of-items"&gt;&lt;a href="#rendering-lists-of-items" style="margin-right: 10px"&gt;#&lt;/a&gt;Rendering lists of items&lt;/h3&gt;
-&lt;p&gt;The &lt;code&gt;{name}&lt;/code&gt; inside the div is a little snippet of plain-JS code. It can be used
-to do more complicated things. For example you can render a list of items&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;List&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;list&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;Apples&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;Oranges&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;Pears&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;]&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;ul&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;list&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;map&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;item&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;(&lt;/a-p&gt;
-        &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;li&lt;/a-tg&gt; &lt;a-at&gt;key&lt;/a-at&gt;&lt;a-o&gt;=&lt;/a-o&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;item&lt;/a-v&gt;&lt;a-p&gt;}&amp;gt;{&lt;/a-p&gt;&lt;a-v&gt;item&lt;/a-v&gt;&lt;a-p&gt;}&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;li&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;))}&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;ul&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;)&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Inside the "list" each item has a key prop that is specified. See the appendix
-below for why keys are needed, and &lt;a href="https://react.dev/learn/rendering-lists"&gt;https://react.dev/learn/rendering-lists&lt;/a&gt; for
-more discussion&lt;/p&gt;
-&lt;h3 id="how-do-i-use-react-in-my-own-app"&gt;&lt;a href="#how-do-i-use-react-in-my-own-app" style="margin-right: 10px"&gt;#&lt;/a&gt;How do I use React in my own app?&lt;/h3&gt;
-&lt;p&gt;Commonly, React is downloaded from npm using your package manager, but often
-requires some extra steps to get JSX to compile, which is often done by Babel. I
-will not cover a minimal React setup here, but I will recommend a couple setups
-that make it easy for starting out.&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;Use &lt;code&gt;vite&lt;/code&gt;. You run &lt;code&gt;npm create vite@latest&lt;/code&gt; on your command line, follow the
-steps to create a React app (with or without TypeScript). Then it starts a
-"dev server" at &lt;a href="http://localhost:5173"&gt;http://localhost:5173&lt;/a&gt;, and you can then change files, and the
-results are instantly updated in your web browser&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;If you don't want to run commands on your computer, try CodeSandbox: this is a
-100% web-based IDE that you can use to experiment with React or other
-toolkits, visit &lt;a href="https://codesandbox.io"&gt;https://codesandbox.io&lt;/a&gt; and run "Create" and then click "React
-app", this is the React app that it creates
-&lt;a href="https://codesandbox.io/s/cool-moon-7x96jk"&gt;https://codesandbox.io/s/cool-moon-7x96jk&lt;/a&gt; (note that there are many others
-like this like StackBlitz, etc. also)&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;IMPORTANT! If you are trying to incorporate React into a legacy or existing
-project, then I encourage you to not bring in any legacy baggage in your brain.
-Come into this with an open mind and just experiment in these starter kit
-environments first.&lt;/p&gt;
-&lt;p&gt;It can be difficult to bolt on React to your existing mental model and existing
-legacy apps. Just approaching it fresh to learn the basics will help.&lt;/p&gt;
-&lt;h3 id="conclusion"&gt;&lt;a href="#conclusion" style="margin-right: 10px"&gt;#&lt;/a&gt;Conclusion&lt;/h3&gt;
-&lt;p&gt;I hope this helps you get started with React, let me know if you have any
-questions.&lt;/p&gt;
-&lt;h3 id="appendix-why-list-items-need-keys"&gt;&lt;a href="#appendix-why-list-items-need-keys" style="margin-right: 10px"&gt;#&lt;/a&gt;Appendix: Why list items need keys&lt;/h3&gt;
-&lt;p&gt;Keys help React identify which items in a list changed, were added, or were
-removed. Without them, React would have to re-render the entire list on every
-update instead of updating only the affected items.&lt;/p&gt;
-&lt;h3 id="appendix-jsx-explained"&gt;&lt;a href="#appendix-jsx-explained" style="margin-right: 10px"&gt;#&lt;/a&gt;Appendix: JSX explained&lt;/h3&gt;
-&lt;p&gt;The HTML-like syntax may look odd in JS code. So code like this:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;HelloWorld&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Hello world&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;would get converted to this by Babel or another JSX transpiler:&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-js"&gt;&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-cr&gt;HelloWorld&lt;/a-cr&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-c&gt;// null just means no props to the div element&lt;/a-c&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-cr&gt;React&lt;/a-cr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;createElement&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;div&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-co&gt;null&lt;/a-co&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-s&gt;&amp;#39;Hello world&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;It's not common to write React without JSX, but as seen above, it can be done :)&lt;/p&gt;
-&lt;h3 id="appendix-common-learning-pitfalls"&gt;&lt;a href="#appendix-common-learning-pitfalls" style="margin-right: 10px"&gt;#&lt;/a&gt;Appendix: Common learning pitfalls&lt;/h3&gt;
-&lt;p&gt;The React learning experience, when it's good, is quite nice. Many people find
-react 'easy to learn'. But there can be many roadblocks&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;You can be bogged down by many different sometimes conflicted learning
-resources - The new docs at &lt;a href="https://react.dev"&gt;https://react.dev&lt;/a&gt; ideally make the learning
-experience better but honestly, it's still a web based resource, and it is
-easy to get distracted on ye olde' internet&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;You can be bogged down by the difficulty in setting up your dev environment -
-as I mentioned above the 'just choose vite' is often a good choice for single
-page apps these days. It is much less of a wild west than when I learned
-in 2018. But understanding that there are transpilers for the JSX syntax and
-such is not easy, and often runs on the command line so learning the command
-line is often an important stepping stone to becoming comfortable with modern
-JS dev tooling.&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;You can be bogged down by the many "tangential" concepts that complicate the
-modern web like state management, hooks, async/await, ESM modules, etc. there
-is a steep learning curve and it just takes time to develop an intuition for
-them.&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;React codebases often use newer features of javascript like destructuring,
-which can be confusing for newcomers ("Why does this function have curly
-braces in the place of the function arguments?"...that is modern
-'destructuring' syntax in javascript. So instead of
-&lt;code&gt;function MyComponent(props) { return &amp;lt;div&amp;gt;{props.name}&amp;lt;/div&amp;gt; }&lt;/code&gt; React
-components generally say
-&lt;code&gt;function MyComponent({name}) { return &amp;lt;div&amp;gt;{name}&amp;lt;/div&amp;gt; }&lt;/code&gt; even though the
-two are equivalent&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;You can be confused by weird concepts like "controlled" components (and how
-React hooks like useState integrate with these) — see the useState appendix
-below for an intro&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;You can be bogged down by Typescript or PropTypes - When I was learning React,
-the concept of 'prop-types' was very common
-(&lt;a href="https://legacy.reactjs.org/docs/typechecking-with-proptypes.html"&gt;https://legacy.reactjs.org/docs/typechecking-with-proptypes.html&lt;/a&gt;). PropTypes
-are fully optional though, and are just used to check the types of props at
-runtime. Most modern React instead uses compile time checking with TypeScript
-now, but TypeScript can be tricky also&lt;/p&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id="appendix-usestate"&gt;&lt;a href="#appendix-usestate" style="margin-right: 10px"&gt;#&lt;/a&gt;Appendix: useState&lt;/h3&gt;
-&lt;p&gt;The component HelloWorld does not do much, it just renders a simple &lt;code&gt;div&lt;/code&gt;. How
-do you make dynamic content in React? One way is with React hooks like useState
-and useEffect.&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-v&gt;useState&lt;/a-v&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;react&amp;#39;&lt;/a-s&gt;
-
-&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;FormField&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;value&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;setValue&lt;/a-v&gt;&lt;a-p&gt;]&lt;/a-p&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-f&gt;useState&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;Initial value&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;clicked&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;setClicked&lt;/a-v&gt;&lt;a-p&gt;]&lt;/a-p&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-f&gt;useState&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-co&gt;false&lt;/a-co&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;input&lt;/a-tg&gt; &lt;a-at&gt;value&lt;/a-at&gt;&lt;a-o&gt;=&lt;/a-o&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;value&lt;/a-v&gt;&lt;a-p&gt;}&lt;/a-p&gt; &lt;a-at&gt;onChange&lt;/a-at&gt;&lt;a-o&gt;=&lt;/a-o&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;evt&lt;/a-v&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-f&gt;setValue&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;evt&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;target&lt;/a-pr&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;value&lt;/a-pr&gt;&lt;a-p&gt;)}&lt;/a-p&gt; &lt;a-p&gt;/&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;button&lt;/a-tg&gt; &lt;a-at&gt;onClick&lt;/a-at&gt;&lt;a-o&gt;=&lt;/a-o&gt;&lt;a-p&gt;{()&lt;/a-p&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-f&gt;setClicked&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-co&gt;true&lt;/a-co&gt;&lt;a-p&gt;)}&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Click me&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;button&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-      &lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;clicked&lt;/a-v&gt; ? &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;p&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;You clicked the button!&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;p&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt; : &lt;a-co&gt;null&lt;/a-co&gt;&lt;a-p&gt;}&lt;/a-p&gt;
-      &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Current value: &lt;/a-s&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-v&gt;value&lt;/a-v&gt;&lt;a-p&gt;}&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-    &lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;)&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;This adds 'state' to the component. Specifically, when the user types in the
-input box, that makes your component (the function) re-run, or "re-render".
-Then, notably, the new value that the user typed is passed back into the 'value'
-in the input box, which is actually the value displayed in the input box.&lt;/p&gt;
-&lt;p&gt;This is called a 'controlled component' in React terms: we control the value
-that is displayed by the &lt;code&gt;&amp;lt;input&amp;gt;&lt;/code&gt; box with the 'value prop' and any time the
-user types something, we run the setValue callback, and then it re-renders. Any
-time a 'setter' from the useState is called, React re-renders the component.&lt;/p&gt;
-&lt;p&gt;There are also uncontrolled components, but it is worth understanding the
-controlled component perspective to see how just typing a letter in the input
-box causes a re-render. That makes your app suddenly more dynamic and 'reactive'
-to a user's typing or button presses, etc.&lt;/p&gt;
-&lt;h3 id="appendix-useeffect"&gt;&lt;a href="#appendix-useeffect" style="margin-right: 10px"&gt;#&lt;/a&gt;Appendix: useEffect&lt;/h3&gt;
-&lt;p&gt;The useEffect hook runs after the component renders. You can use it to fetch
-data from an API, for example: "after this component renders, go fetch some data
-from this API". Then you can combine it with useState to re-render once the
-fetch completes.&lt;/p&gt;
-&lt;p&gt;example&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;import&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt; &lt;a-v&gt;useState&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;useEffect&lt;/a-v&gt; &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;from&lt;/a-k&gt; &lt;a-s&gt;&amp;#39;react&amp;#39;&lt;/a-s&gt;
-
-&lt;a-c&gt;// I use this myfetch helper a lot, many examples with fetch neglect to handle&lt;/a-c&gt;
-&lt;a-c&gt;// !result.ok&lt;/a-c&gt;
-&lt;a-k&gt;async&lt;/a-k&gt; &lt;a-k&gt;function&lt;/a-k&gt; &lt;a-f&gt;myfetch&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;url&lt;/a-v&gt;: &lt;a-t&gt;string&lt;/a-t&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;result&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-k&gt;await&lt;/a-k&gt; &lt;a-f&gt;fetch&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;url&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-  &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-o&gt;!&lt;/a-o&gt;&lt;a-v&gt;result&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;ok&lt;/a-pr&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-k&gt;throw&lt;/a-k&gt; &lt;a-k&gt;new&lt;/a-k&gt; &lt;a-t&gt;Error&lt;/a-t&gt;&lt;a-p&gt;(&lt;/a-p&gt;
-      &lt;a-s&gt;`HTTP &lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;result&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;status&lt;/a-pr&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt; fetching &lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;url&lt;/a-v&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt; &lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-k&gt;await&lt;/a-k&gt;&lt;a-eb&gt; &lt;/a-eb&gt;&lt;a-v&gt;result&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;text&lt;/a-f&gt;&lt;a-p&gt;()}&lt;/a-p&gt;&lt;a-s&gt;`&lt;/a-s&gt;&lt;a-p&gt;,&lt;/a-p&gt;
-    &lt;a-p&gt;)&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt;
-  &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-v&gt;result&lt;/a-v&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;json&lt;/a-f&gt;&lt;a-p&gt;()&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;
-&lt;a-k&gt;function&lt;/a-k&gt; &lt;a-t&gt;FetchStuff&lt;/a-t&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;data&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;setData&lt;/a-v&gt;&lt;a-p&gt;]&lt;/a-p&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-f&gt;useState&lt;/a-f&gt;&lt;a-p&gt;()&lt;/a-p&gt;
-  &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-p&gt;[&lt;/a-p&gt;&lt;a-v&gt;error&lt;/a-v&gt;&lt;a-p&gt;,&lt;/a-p&gt; &lt;a-v&gt;setError&lt;/a-v&gt;&lt;a-p&gt;]&lt;/a-p&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-f&gt;useState&lt;/a-f&gt;&lt;a-p&gt;()&lt;/a-p&gt;
-  &lt;a-f&gt;useEffect&lt;/a-f&gt;&lt;a-p&gt;(()&lt;/a-p&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-c&gt;// useEffect callbacks can&amp;#39;t be async directly, so we use an immediately&lt;/a-c&gt;
-    &lt;a-c&gt;// invoked async function expression (IIFE) as a workaround&lt;/a-c&gt;
-    &lt;a-p&gt;;(&lt;/a-p&gt;&lt;a-k&gt;async&lt;/a-k&gt; &lt;a-p&gt;()&lt;/a-p&gt; &lt;a-o&gt;=&amp;gt;&lt;/a-o&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-      &lt;a-k&gt;try&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-        &lt;a-k&gt;const&lt;/a-k&gt; &lt;a-v&gt;result&lt;/a-v&gt; &lt;a-o&gt;=&lt;/a-o&gt; &lt;a-k&gt;await&lt;/a-k&gt; &lt;a-f&gt;myfetch&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-s&gt;&amp;#39;/my/api&amp;#39;&lt;/a-s&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-        &lt;a-f&gt;setData&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;result&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-      &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;catch&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;e&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-        &lt;a-f&gt;setError&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;e&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt;
-      &lt;a-p&gt;}&lt;/a-p&gt;
-    &lt;a-p&gt;})()&lt;/a-p&gt;
-  &lt;a-p&gt;},&lt;/a-p&gt; &lt;a-p&gt;[])&lt;/a-p&gt; &lt;a-c&gt;// the empty array means this effect runs only once on mount&lt;/a-c&gt;
-  &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;data&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Got some data &lt;/a-s&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-t&gt;JSON&lt;/a-t&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-f&gt;stringify&lt;/a-f&gt;&lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;data&lt;/a-v&gt;&lt;a-p&gt;)}&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;else&lt;/a-k&gt; &lt;a-k&gt;if&lt;/a-k&gt; &lt;a-p&gt;(&lt;/a-p&gt;&lt;a-v&gt;error&lt;/a-v&gt;&lt;a-p&gt;)&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt; &lt;a-at&gt;style&lt;/a-at&gt;&lt;a-o&gt;=&lt;/a-o&gt;&lt;a-p&gt;{{&lt;/a-p&gt; &lt;a-pr&gt;background&lt;/a-pr&gt;: &lt;a-s&gt;&amp;#39;red&amp;#39;&lt;/a-s&gt; &lt;a-p&gt;}}&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Error &lt;/a-s&gt;&lt;a-p&gt;{&lt;/a-p&gt;&lt;a-s&gt;`&lt;/a-s&gt;&lt;a-p&gt;${&lt;/a-p&gt;&lt;a-v&gt;error&lt;/a-v&gt;&lt;a-p&gt;}&lt;/a-p&gt;&lt;a-s&gt;`&lt;/a-s&gt;&lt;a-p&gt;}&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt; &lt;a-k&gt;else&lt;/a-k&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Loading...&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Notably, instead of manually doing this, many people use a pre-made 'hook
-library' like 'react-query' or 'swr' &lt;a href="https://tanstack.com/query/latest"&gt;https://tanstack.com/query/latest&lt;/a&gt;
-&lt;a href="https://swr.vercel.app/"&gt;https://swr.vercel.app/&lt;/a&gt; which automatically helps with handling aborting,
-caching, and other things like that regarding async fetch behavior&lt;/p&gt;
-&lt;h3 id="appendix-class-based-components"&gt;&lt;a href="#appendix-class-based-components" style="margin-right: 10px"&gt;#&lt;/a&gt;Appendix: Class based components&lt;/h3&gt;
-&lt;p&gt;In the old days, React used "class based components", here is the Hello world
-example as a class based component&lt;/p&gt;
-&lt;pre&gt;&lt;code class="language-tsx"&gt;&lt;a-k&gt;class&lt;/a-k&gt; &lt;a-t&gt;HelloWorld&lt;/a-t&gt; &lt;a-k&gt;extends&lt;/a-k&gt; &lt;a-t&gt;React&lt;/a-t&gt;&lt;a-p&gt;.&lt;/a-p&gt;&lt;a-pr&gt;Component&lt;/a-pr&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-  &lt;a-f&gt;render&lt;/a-f&gt;&lt;a-p&gt;()&lt;/a-p&gt; &lt;a-p&gt;{&lt;/a-p&gt;
-    &lt;a-k&gt;return&lt;/a-k&gt; &lt;a-p&gt;&amp;lt;&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;&lt;a-s&gt;Hello world!&lt;/a-s&gt;&lt;a-p&gt;&amp;lt;/&lt;/a-p&gt;&lt;a-tg&gt;div&lt;/a-tg&gt;&lt;a-p&gt;&amp;gt;&lt;/a-p&gt;
-  &lt;a-p&gt;}&lt;/a-p&gt;
-&lt;a-p&gt;}&lt;/a-p&gt;&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The class based components had other "lifecycle functions" like
-"componentDidMount" and such that do not exist in function based components. In
-function components, React hooks are used instead.&lt;/p&gt;
-&lt;p&gt;You will probably mostly see function components instead of class based
-components these days&lt;/p&gt;</description>
 </item>
 </channel>
 </rss>

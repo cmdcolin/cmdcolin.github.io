@@ -1,0 +1,71 @@
+# Draws the figure for "A data analysis of 'Code was never the hard part'"
+# Usage, from this folder: Rscript plot.R out.png
+library(ggplot2)
+library(patchwork)
+
+insult_thread <- 49222189
+hue <- scales::hue_pal()(4)
+wording_colors <- c("hard part" = hue[1], "bottleneck" = hue[3])
+site_colors <- c("reddit" = hue[4], "Hacker News" = hue[2])
+wording_labels <- c("\"...never the hard part\"", "\"...never the bottleneck\"")
+
+hn <- read.csv("hn_comments.csv")
+hn$date <- as.Date(hn$date)
+hn$wording <- factor(hn$wording, levels = names(wording_colors))
+recent <- hn[hn$date >= "2020-01-01", ]
+
+# Comments per week
+recent$week <- as.Date(cut(recent$date, "week"))
+weekly <- as.data.frame(table(week = recent$week, wording = recent$wording))
+weekly$week <- as.Date(weekly$week)
+spike <- max(table(recent$week))
+spike_week <- as.Date(names(which.max(table(recent$week))))
+a <- ggplot(weekly, aes(week + 3, Freq, fill = wording)) +
+  geom_col(width = 7) +
+  annotate("text", x = spike_week - 25, y = spike - 1, hjust = 1, vjust = 1, size = 4.2, lineheight = 0.95,
+    label = "Mostly from one thread:\n\"Code was never the hard part\"\nis an insult to all programmers") +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.04))) +
+  scale_fill_manual(values = wording_colors, labels = wording_labels) +
+  labs(x = NULL, y = "Comments per week", fill = NULL,
+    title = "Hacker News comments saying code was never the hard part, by week") +
+  theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
+
+# Comments per million by year, without the one big thread
+totals <- read.csv("hn_totals.csv")
+per_year <- tapply(totals$posts_and_comments, substr(totals$quarter, 1, 4), sum)
+rest <- recent[recent$story_id != insult_thread, ]
+yearly <- as.data.frame(table(year = format(rest$date, "%Y"), wording = rest$wording))
+yearly$rate <- 1e6 * yearly$Freq / per_year[as.character(yearly$year)]
+b <- ggplot(yearly, aes(year, rate, fill = wording)) +
+  geom_col(position = "dodge", show.legend = FALSE) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+  scale_fill_manual(values = wording_colors) +
+  labs(x = NULL, y = "Per million posts and comments", title = "By year, without the big thread")
+
+# What people say the hard part is
+reddit <- read.csv("reddit_counts.csv")
+counted <- strsplit(hn$categories[hn$counted == "yes"], ";")
+hn_counts <- sapply(reddit$category, function(k) sum(sapply(counted, function(x) k %in% x)))
+said <- rbind(
+  data.frame(category = reddit$category, pct = 100 * reddit$comments / 74, site = "reddit"),
+  data.frame(category = reddit$category, pct = 100 * hn_counts / length(counted), site = "Hacker News")
+)
+no_answer <- c("Says the phrase is cope", "Doesn't say")
+named <- setdiff(names(sort(tapply(said$pct, said$category, mean))), no_answer)
+said$category <- factor(said$category, levels = c(no_answer, named))
+said$site <- factor(said$site, levels = names(site_colors))
+c <- ggplot(said, aes(pct, category, fill = site)) +
+  geom_col(position = position_dodge(reverse = TRUE), width = 0.8) +
+  geom_hline(yintercept = 2.5, linetype = "dashed", colour = "grey40") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.05))) +
+  scale_y_discrete(labels = scales::label_wrap(22)) +
+  scale_fill_manual(values = site_colors, labels = c("reddit (74 comments)", sprintf("Hacker News (%d)", length(counted)))) +
+  labs(x = "% of comments since 2024", y = NULL, fill = NULL, title = "What they say the hard part is") +
+  theme(legend.position = "bottom")
+
+p <- a / (b | c) + plot_layout(heights = c(1, 1.15)) +
+  plot_annotation(caption = "2026 is through Nov 20. Claude sorted the comments into categories, and one comment can be in several") &
+  theme(text = element_text(size = 14), plot.title = element_text(size = 15), plot.title.position = "plot",
+    panel.grid.major.x = element_line())
+ggsave(commandArgs(TRUE)[1], p, width = 11, height = 9.5, dpi = 150)

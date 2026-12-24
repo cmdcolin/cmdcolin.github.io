@@ -7,32 +7,31 @@
   <a-p>-</a-p> <a-s>cat tests/travis.conf | envsubst &gt; tests/travis-envsubst.conf</a-s>
   <a-p>-</a-p> <a-s>nginx -c `pwd`/tests/travis-envsubst.conf</a-s>
 <a-pr>script</a-pr><a-p>:</a-p>
-  <a-p>-</a-p> <a-s>wget http://localhost:9000/yourfiles</a-s></code></pre><p>Then your nginx config file can look like this</p><pre><code>    worker_processes 10;
-    pid /tmp/nginx.pid;
+  <a-p>-</a-p> <a-s>wget http://localhost:9000/yourfiles</a-s></code></pre><p>Then your nginx config file can look like this</p><pre><code class="language-nginx">    <a-f>worker_processes</a-f> <a-n>10</a-n>;
+    <a-f>pid</a-f> <a-s>/tmp/nginx.pid</a-s>;
 
-    error_log /tmp/error.log;
+    <a-f>error_log</a-f> <a-s>/tmp/error.log</a-s>;
 
-    events {
-        worker_connections 768;
-    }
+    <a-f>events</a-f> <a-p>{</a-p>
+        <a-f>worker_connections</a-f> <a-n>768</a-n>;
+    <a-p>}</a-p>
 
-    http {
-        client_body_temp_path /tmp/nginx_client_body;
-        fastcgi_temp_path     /tmp/nginx_fastcgi_temp;
-        proxy_temp_path       /tmp/nginx_proxy_temp;
-        scgi_temp_path        /tmp/nginx_scgi_temp;
-        uwsgi_temp_path       /tmp/nginx_uwsgi_temp;
+    <a-f>http</a-f> <a-p>{</a-p>
+        <a-f>client_body_temp_path</a-f> <a-s>/tmp/nginx_client_body</a-s>;
+        <a-f>fastcgi_temp_path</a-f>     <a-s>/tmp/nginx_fastcgi_temp</a-s>;
+        <a-f>proxy_temp_path</a-f>       <a-s>/tmp/nginx_proxy_temp</a-s>;
+        <a-f>scgi_temp_path</a-f>        <a-s>/tmp/nginx_scgi_temp</a-s>;
+        <a-f>uwsgi_temp_path</a-f>       <a-s>/tmp/nginx_uwsgi_temp</a-s>;
 
-        server {
-            listen 9000 default_server;
+        <a-f>server</a-f> <a-p>{</a-p>
+            <a-f>listen</a-f> <a-n>9000</a-n> <a-s>default_server</a-s>;
 
-            server_name localhost;
-            location / {
-                root $TRAVIS_BUILD_DIR;
-                index  index.html index.htm;
-            }
-            error_log /tmp/error.log;
-            access_log /tmp/access.log;
-        }
-    }
-</code></pre><p>Then, when travis-CI is run, it uses envsubst to replace <code>$TRAVIS_BUILD_DIR</code> in the <code>tests/travis.conf</code> file, and then boots up nginx</p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>
+            <a-f>server_name</a-f> <a-s>localhost</a-s>;
+            <a-f>location</a-f> / <a-p>{</a-p>
+                <a-f>root</a-f> <a-v>$TRAVIS_BUILD_DIR</a-v>;
+                <a-f>index</a-f>  <a-s>index.html</a-s> <a-s>index.htm</a-s>;
+            <a-p>}</a-p>
+            <a-f>error_log</a-f> <a-s>/tmp/error.log</a-s>;
+            <a-f>access_log</a-f> <a-s>/tmp/access.log</a-s>;
+        <a-p>}</a-p>
+    <a-p>}</a-p></code></pre><p>Then, when travis-CI is run, it uses envsubst to replace <code>$TRAVIS_BUILD_DIR</code> in the <code>tests/travis.conf</code> file, and then boots up nginx</p></div><script src="https://giscus.app/client.js" data-repo="cmdcolin/cmdcolin.github.io" data-repo-id="MDEwOlJlcG9zaXRvcnkyNjE0OTY3Nw==" data-category="General" data-category-id="DIC_kwDOAY8DLc4CO-L9" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="en" crossorigin="anonymous" async></script></article></div><footer class="footer-style"><a class="footer-link" href="/">Home</a> <a class="footer-link" href="/archive">Blog archive</a> <a class="footer-link" href="https://github.com/cmdcolin/">Github</a> <a class="footer-link" href="/projects">Projects</a> <a class="footer-link" href="/about">About</a></footer></body></html>
