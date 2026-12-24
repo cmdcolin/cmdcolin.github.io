@@ -504,51 +504,119 @@ See https://cmdcolin.github.io/posts/2025-01-12-pureesm
 
 ## Footnote 3 - trusted publishing with pnpm
 
-As of 2026, we suggest `pnpm` over `npm`/`yarn` for new packages, and we publish
-with npm's "trusted publishing" instead of a long-lived `NPM_TOKEN`.
+_Updated Dec 2026 to match what we use in the [GMOD](https://github.com/GMOD)
+packages._
 
-### How trusted publishing works
+We now use `pnpm` instead of `npm`/`yarn` for our packages, and publish them
+from GitHub Actions with npm's
+[trusted publishing](https://docs.npmjs.com/trusted-publishers). You tell npm
+which GitHub workflow is allowed to publish your package, and the workflow gets
+a short-lived credential when it runs, so there is no `NPM_TOKEN` to store,
+rotate or leak.
 
-npm can treat a specific GitHub Actions workflow as a trusted publisher for your
-package. The workflow authenticates with a short-lived OIDC token that GitHub
-issues at run time, so you don't have to store and rotate a secret, and there is
-no long-lived credential to leak if a repo or CI log is compromised.
+### Tell npm which workflow can publish
 
-To set it up:
+The package has to exist on npm first, so publish the first version by hand with
+`npm publish --access public`. Then run this (it needs npm 11.15 or newer, and
+2FA on your npm account):
 
-1. On your package's page on npmjs.com, go to **Settings → Trusted Publisher**,
-   and add a GitHub Actions publisher: your GitHub org/repo and the workflow
-   filename (e.g. `publish.yml`).
-2. In that workflow, grant the job `permissions: id-token: write` and run
-   `npm publish` (this works even if you use `pnpm` for everything else, because
-   the OIDC support is in `npm`'s CLI).
-
-```yaml
-publish:
-  if: startsWith(github.ref, 'refs/tags/v')
-  runs-on: ubuntu-latest
-  permissions:
-    id-token: write
-    contents: read
-  steps:
-    - uses: actions/checkout@v7
-    - uses: pnpm/action-setup@v6
-    - uses: actions/setup-node@v7
-      with:
-        node-version: 24.x
-        cache: pnpm
-        registry-url: 'https://registry.npmjs.org'
-    - run: pnpm install --frozen-lockfile
-    - run: pnpm build
-    - run: npm publish --access public
+```sh
+npm trust github mypackage --repo yourname/mypackage --file publish.yml --allow-publish
 ```
 
-This file doesn't need a `NODE_AUTH_TOKEN` or `secrets.NPM_TOKEN`.
+You can also do this on npmjs.com, in the "Trusted Publisher" section of your
+package's settings. Make sure to allow `npm publish` there. By default, new
+configurations only allow `npm stage publish`, where you approve each release by
+hand.
+
+A few things to know:
+
+- A new configuration expires if you don't publish with it within 2 days
+- `repository.url` in your package.json has to match the GitHub repo
+- It doesn't work on self-hosted runners
+
+### Add the GitHub Actions workflow
+
+This is `.github/workflows/publish.yml`. It runs the tests on every push, and if
+the push is a version tag, it also publishes to npm and makes a GitHub release:
+
+```yaml
+name: Push
+
+on: push
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.x
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test --run
+
+  publish:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+          registry-url: 'https://registry.npmjs.org'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: npm publish --access public
+
+  release:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+```
+
+Notes:
+
+- `id-token: write` lets the job publish without a stored token. Only the
+  publish job has it
+- The long hashes pin each action to an exact version, since a tag like `v7` can
+  be changed to point at different code later
+- The publish job doesn't use a cache, so it can't pick up something that
+  another run put there
+- `pnpm/action-setup` gets the pnpm version from the `packageManager` field in
+  your package.json, e.g. `"packageManager": "pnpm@11.15.1"`
+- You don't need `--provenance`, since npm adds it automatically for public
+  packages in public repos
+- `pnpm publish --access public --no-git-checks` works too, and we use it in a
+  few packages
 
 ### Making a release with `pnpm version patch`
 
-The rest of the release flow is just `pnpm version`'s built-in lifecycle
-scripts, run locally:
+Add these scripts to your package.json:
 
 ```json
 {
@@ -559,24 +627,24 @@ scripts, run locally:
 }
 ```
 
-Then a release is just:
+Then to make a release, run this (or `minor`/`major`):
 
 ```sh
 pnpm version patch
 ```
 
-This runs `preversion` (so you never tag a build that's broken), bumps the
-version and commits it, tags the commit `vX.Y.Z`, then runs `postversion`, which
-pushes the commit and tag. The pushed tag matches the workflow's
-`if: startsWith(github.ref, 'refs/tags/v')` condition, so GitHub Actions picks
-it up, rebuilds, and runs `npm publish` under the trusted-publisher OIDC flow,
-so you don't need a token or a manual `npm publish` from your laptop.
+This runs your checks, bumps the version, commits and tags it, and pushes the
+tag. GitHub Actions then does the rest.
 
-See any of the `gmod` packages, e.g.
-https://github.com/GMOD/hclust/blob/main/.github/workflows/publish.yml, for a
-full working example.
+Our real workflows also write a changelog with
+[git-cliff](https://git-cliff.org) in a `version` script and use it for the
+release notes. See https://github.com/GMOD/genbank-js for a full working
+example.
 
-Note: trusted publishing only secures the _publish_ step. Anyone who can push a
-`v*` tag can trigger it, so also protect tag creation (GitHub Settings → Rules →
-Rulesets, restrict who can create tags matching `v*`) and require review on
-`main` before anything lands there.
+### Limit who can publish
+
+Anyone who can push a `v*` tag can now publish your package, so limit who can
+create those tags (GitHub Settings → Rules → Rulesets) and require review on
+`main`. Once a release has worked, you can also go to "Publishing access" in
+your package's npm settings and pick "Require two-factor authentication and
+disallow tokens", so that an old token can't be used to publish.
