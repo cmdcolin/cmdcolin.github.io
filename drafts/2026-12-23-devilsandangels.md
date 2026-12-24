@@ -52,9 +52,9 @@ LLMs also absolutely destroyed the commons of question and answer forums. The
 random link I found, and the example I contributed back, were part of how people
 used to help each other with this stuff
 
-Later I used Claude to enhance the two and combine them. Now
-[the music player](https://github.com/cmdcolin/fml9000) has YouTube in it, and
-it works in the browser, so you can browse your local music and YouTube together
+Later I used Claude to enhance the music player and ytshuffle and combine them.
+Now [the app](https://github.com/cmdcolin/fml9000) has YouTube in it, and it
+works in the browser, so you can browse your local music and YouTube together
 
 It still doesn't interest me. Unfortunately the music player is unused, because
 I just listen to music on YouTube. I don't think it ever really recapitulated
@@ -83,7 +83,7 @@ first two were:
 - You should be enjoying agentic coding
 
 I was joking, but that's the duality of it. It's very empowering for anyone to
-be able to make something like this, but it also rips away the expertise you
+be able to make their own software, but it also rips away the expertise you
 developed from working on something for a long time
 
 The twist in the movie is that Jacob has been dying the entire time. All the
