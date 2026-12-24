@@ -171,6 +171,10 @@ I have access to a 24-core server, and I also set up my other laptop, an Intel
 MacBook Pro. It ran about 2,900 of our test files in a bit over 5 minutes, and
 my main laptop didn't have to do any of it
 
+People now criticize Claude for 'overengineering'. It's unclear to me if this is
+a good criticism, but if Claude does write more code and more tests than you
+would have, the extra computers help you run them all
+
 ### Set up ssh on your home network
 
 1. On the other computer, turn on ssh. On Ubuntu, run
