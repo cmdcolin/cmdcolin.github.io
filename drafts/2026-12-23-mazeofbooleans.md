@@ -205,11 +205,6 @@ options are mostly things like timeouts and file paths, there might not be a
 language for that, and then it's just the naming and the 'one choice' parts that
 will help you
 
-Having one design also helps coding agents, which can add booleans a lot faster
-than we can. If an agent knows how to color reads by a field, it knows how to
-color genes by one. And if it guesses at a name that doesn't exist,
-`jbrowse validate` rejects it and lists what is allowed
-
 ## Arguments against doing this
 
 - **It's harder to override.** With separate booleans, you can change one and
@@ -230,6 +225,11 @@ color genes by one. And if it guesses at a name that doesn't exist,
 - **It looks more general than it is.** You can color reads by `strand`, but to
   filter on it you have to write `flags.REVERSE`. Not every comparison works on
   every field either, so you need good error messages for the ones that don't
+- **A lot of people like flat settings.** I think most programs don't go this
+  far, and a flat list of keys is easy to write and easy to search for. It often
+  isn't very clear what the keys do though, or which ones go together. VS Code
+  has something in between, with keys like `editor.minimap.enabled`, which are
+  flat but still say what they belong to
 - **It's harder for simple things.** If you just want to hide the mismatches,
   `hideMismatches: true` is easier to guess and to type than
   `pileup.mismatches.show: false`
@@ -250,8 +250,17 @@ I still think it's better, maybe even if the code is more complex. You can
 express a lot more with it, and the configuration is one cohesive design, where
 before it was whatever had grown there over the years. The overriding problem is
 real though, so work out how your defaults combine before you nest anything. And
-the short forms, like `"color": "strand"`, help with the simple things. But I'm
-open to critique on this
+the short forms, like `"color": "strand"`, help with the simple things.
+
+Coding agents might change the equation too. The best thing about flat settings
+is that they're easy to write by hand, but if an agent is writing them, maybe
+being consistent matters more than being easy to write. If an agent knows how to
+color reads by a field, it knows how to color genes by one, and if it guesses at
+a name that doesn't exist, `jbrowse validate` rejects it and lists what is
+allowed. You still have to read what it wrote, and I think being consistent
+helps with that too
+
+I'm open to critique on all of this
 
 _First drafted on December 23, 2026. This is LLM aided writing, made with Claude
 Code from my notes and the JBrowse code_
