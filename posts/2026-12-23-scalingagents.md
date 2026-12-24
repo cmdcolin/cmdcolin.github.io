@@ -155,12 +155,13 @@ You can also ask Claude to find your slowest tests and speed them up. It got
 five of ours from 6.7 seconds down to 1.9, and it broke the code on purpose to
 check that the faster tests still failed
 
-## Queue heavy jobs so your computer doesn't swap
+## Limit how many heavy jobs run at once so your computer doesn't swap
 
 Even with a faster typecheck, a dozen agents running one at the same time is
 about 19GB of memory (12 x 1.6GB), which can make your computer swap. It is
-faster overall if they wait in line. This script runs any command, but only lets
-two of them run at a time:
+faster overall if they wait their turn, which is called a concurrency limit (or
+a semaphore). This script runs any command, but only lets two of them run at a
+time:
 
 ```bash
 #!/bin/bash
