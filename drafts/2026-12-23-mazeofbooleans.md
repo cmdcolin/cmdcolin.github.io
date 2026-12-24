@@ -193,8 +193,8 @@ inspiration came from:
 
 - [Vega-Lite](https://vega.github.io/vega-lite/), where you write a plot as
   JSON. We mostly use its words
-- [GenomeSpy](https://genomespy.app), which is inspired by Vega-Lite and made
-  for genomics
+- [GenomeSpy](https://genomespy.app) and [Gosling](https://gosling-lang.org),
+  which are grammars like this made for genomics
 - [ggplot2](https://ggplot2.tidyverse.org), which does this in R
 - The Grammar of Graphics, the book by Leland Wilkinson that the idea comes
   from, though I haven't read it
