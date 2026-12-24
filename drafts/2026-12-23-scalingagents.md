@@ -6,8 +6,8 @@ date: 2026-12-23
 **TL;DR:** if you run a bunch of Claude Codes at once, your computer becomes the
 bottleneck. Move their temp files off /tmp, turn off plugins that use a lot of
 memory, make your lint and typecheck fast, let only a couple of heavy jobs run
-at a time, send the tests to another computer, and add checks that stop an agent
-from pushing broken code
+at a time, send the tests to a second or third computer over ssh, and add checks
+that stop an agent from pushing broken code
 
 I often have several Claude Code sessions going on my laptop, which has 32GB of
 RAM and 8 cores. Claude mostly waits on the network, but each session also runs
@@ -123,18 +123,67 @@ And in `~/.claude/settings.json`:
 }
 ```
 
-## Run the tests on another computer
+## Run the tests on a second or third computer
 
-If you can ssh to it, Claude can use it. I have access to a 24-core server, and
-I also set up my other laptop, an Intel MacBook Pro. It ran about 2,900 of our
-test files in a bit over 5 minutes, and my main laptop didn't have to do any of
-it
+If you can ssh to a computer, Claude can use it. You don't need a cloud account
+or anything fancy. An old laptop on your home network works, and plain ssh is
+enough
 
-I had Claude write a script for this. It copies over the current branch,
-including uncommitted changes, runs the affected tests, and prints the results.
-If the MacBook is asleep or busy, it uses the server instead. The agents just
-run that one command and don't have to think about which computer it uses. We
-have a hook for this too, which blocks big test runs on my laptop
+I have access to a 24-core server, and I also set up my other laptop, an Intel
+MacBook Pro. It ran about 2,900 of our test files in a bit over 5 minutes, and
+my main laptop didn't have to do any of it
+
+### Set up ssh on your home network
+
+1. On the other computer, turn on ssh. On Ubuntu, run
+   `sudo apt install openssh-server`. On a Mac, go to System Settings → General
+   → Sharing and turn on Remote Login. Also set it to not go to sleep
+2. On your main computer, copy your ssh key over so it doesn't ask for a
+   password (run `ssh-keygen` first if you don't have a key):
+
+```bash
+ssh-copy-id you@othercomputer.local
+```
+
+3. Give it a short name in `~/.ssh/config`:
+
+```
+Host testbox
+  HostName othercomputer.local
+  User you
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%r@%h:%p
+  ControlPersist 10m
+```
+
+4. Check that `ssh testbox hostname` works, and install node, git, and whatever
+   else your tests need
+
+The `.local` name usually works on a home network, but you can use the IP
+address if it doesn't. The `Control` lines make ssh reuse one connection, which
+helps because agents connect a lot
+
+Then you can copy your code over and run the tests with one command:
+
+```bash
+rsync -a --delete --exclude .git --exclude node_modules \
+  --filter=':- .gitignore' ./ testbox:myrepo/ &&
+  ssh testbox 'cd myrepo && pnpm install && pnpm test'
+```
+
+This includes uncommitted changes, and skips anything in your .gitignore. It
+also deletes files from `myrepo` on the other computer that you don't have
+locally, so only use that folder for this. Put it in a script, and tell Claude
+about it in your CLAUDE.md, e.g. "run the full tests with ./test-remote.sh, not
+on this computer". Claude can do everything your user can do on that computer,
+so make it a separate account if there is anything you care about on there
+
+### Let Claude pick a computer that is free
+
+Our script does a bit more than that. It only runs the tests affected by the
+change, and if the MacBook is asleep or busy, it uses the server instead. The
+agents just run that one command and don't have to think about which computer it
+uses. We have a hook for this too, which blocks big test runs on my laptop
 
 Some things we ran into:
 
@@ -178,12 +227,20 @@ branch, so agents don't edit the same files at the same time. A few traps:
   so one agent can pop another one's changes
 - Delete worktrees when they're done, and the dev servers that go with them
 
+## Keep backups
+
+With this many agents running commands, I want a copy of my files somewhere they
+don't normally touch. I had Claude help me set up a Raspberry Pi 4 with a big
+external drive as storage on my home network, also just over ssh. It's too slow
+to run tests on, but my laptop now backs up to it every night with
+[restic](https://restic.net)
+
 ## Where to start
 
 The /tmp fix and a pre-push hook are the easiest, so I'd do those first. If your
 computer is still slow, look at memory before CPU, because swapping makes
-everything slow. Setting up another computer takes the longest, but it's the one
-that lets you keep adding agents
+everything slow. Setting up a second computer takes the longest, but it's the
+one that lets you keep adding agents
 
 See also:
 [Maximizing agentic coding, or, wtf is a PRD](/posts/2026-03-15-maxagent)
