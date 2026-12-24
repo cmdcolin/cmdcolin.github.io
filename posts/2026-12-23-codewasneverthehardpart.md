@@ -3,16 +3,17 @@ title: A data analysis of 'Code was never the hard part'
 date: 2026-12-23
 ---
 
+![Hacker News comments saying code was never the hard part by week and by year, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
+
 A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
 lobste.rs, and what people say the hard part is
 
 ## The phrase took off in 2025 and 2026
 
-![Hacker News comments using the phrase, per million posts and comments, by quarter, with the insult thread labelled](/media/codewasneverthehardpart_hn_growth.png)
-
-- The wording is old, showing up on Hacker News as early as
-  [2013](https://news.ycombinator.com/item?id=5522990)
+- The wording is old. On Hacker News, the "hard part" version shows up by
+  [2013](https://news.ycombinator.com/item?id=5522990) and the "bottleneck"
+  version by [2010](https://news.ycombinator.com/item?id=1415600)
 - It was rare for years, then took off in 2025 and again in 2026, even leaving
   out the one big thread arguing about it
 - Posts and threads about it:
@@ -21,8 +22,6 @@ lobste.rs, and what people say the hard part is
   - [Why does everyone say writing code was not the hard part?](https://redd.it/1xnk3av)
 
 ## "Typing" and "coding" versions of the phrase
-
-![Hacker News comments per million posts and comments, by year, 'hard part' vs 'bottleneck' wording, excluding the insult thread](/media/codewasneverthehardpart_wording.png)
 
 - "Typing was never the bottleneck" is specific and true, and lends the broader
   claim credibility
@@ -36,8 +35,6 @@ lobste.rs, and what people say the hard part is
     ([lobste.rs](https://lobste.rs/c/tt0kgp))
 
 ## What people say the hard part is
-
-![What reddit and Hacker News commenters say the hard part is, if not the code, as a share of comments on each site](/media/codewasneverthehardpart_bar.png)
 
 The phrase gets used from every side:
 
@@ -72,13 +69,19 @@ hard part was always something else and typing was just where the time went
 ## Data
 
 - reddit: Arctic Shift archive, 5 programming subreddits, 2024 to Nov 2026. A
-  capped sample, hand-checked for false matches, so not charted over time
+  capped sample, checked by Claude for false matches, so not charted over time
 - Hacker News: Algolia exact phrase search for 18 variants, normalized by total
-  posts and comments. Comments since 2024 were hand-checked for the hard part
-  chart
+  posts and comments. Claude read each comment since 2024 to sort it into the
+  hard part categories. Older ones weren't checked, so a few may be false
+  matches
 - lobste.rs: site search, too few hits to chart
 - The two sites were tallied separately, and HN comments tend to name more
   things, so the order of the bars means more than the gaps between sites
+- CSV files and the R script:
+  [Hacker News comments](/data/codewasneverthehardpart/hn_comments.csv),
+  [Hacker News totals](/data/codewasneverthehardpart/hn_totals.csv),
+  [reddit counts](/data/codewasneverthehardpart/reddit_counts.csv),
+  [plot.R](/data/codewasneverthehardpart/plot.R)
 
 _First drafted on November 20, 2026. I started this by hand a little, but it is
 mostly written by Claude, which also collected the comments and made the charts_
