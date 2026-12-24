@@ -64,24 +64,23 @@ said <- rbind(
   data.frame(category = reddit$category, pct = 100 * reddit$comments / 74, site = "reddit"),
   data.frame(category = reddit$category, pct = 100 * hn_counts / length(counted), site = "Hacker News")
 )
-no_answer <- c("Says the phrase is cope", "Doesn't say")
-named <- setdiff(names(sort(tapply(said$pct, said$category, mean))), no_answer)
-said$category <- factor(said$category, levels = c(no_answer, named))
+no_answer <- c("Doesn't say", "Says the phrase is cope")
+named <- setdiff(names(sort(tapply(said$pct, said$category, mean), decreasing = TRUE)), no_answer)
+said$category <- factor(said$category, levels = c(named, no_answer))
 said$site <- factor(said$site, levels = names(site_colors))
 groups <- c("Names a hard part", "Other responses")
 said$group <- factor(ifelse(said$category %in% no_answer, groups[2], groups[1]), levels = groups)
-b <- ggplot(said, aes(pct, category, fill = site)) +
-  geom_col(position = position_dodge(reverse = TRUE), width = 0.8) +
-  facet_wrap(~group, ncol = 1, scales = "free_y", space = "free_y") +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.05))) +
-  scale_y_discrete(labels = scales::label_wrap(40)) +
+b <- ggplot(said, aes(category, pct, fill = site)) +
+  geom_col(position = "dodge", width = 0.75) +
+  facet_wrap(~group, nrow = 1, scales = "free_x", space = "free_x") +
+  scale_x_discrete(labels = scales::label_wrap(14)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
   scale_fill_manual(values = site_colors, labels = c("reddit (74 comments)", sprintf("Hacker News (%d)", length(counted)))) +
-  labs(x = "% of comments since 2024", y = NULL, fill = NULL, title = "What they say the hard part is") +
-  theme(legend.position = "bottom", strip.text = element_text(hjust = 0), panel.spacing.y = unit(14, "pt"))
+  labs(x = NULL, y = "% of comments since 2024", fill = NULL, title = "What they say the hard part is") +
+  theme(legend.position = "bottom", strip.text = element_text(hjust = 0))
 
-# free() lets the top chart use the full width instead of lining up with the long labels below
-p <- free(a) / b + plot_layout(heights = c(1, 1.2)) +
+p <- a / b + plot_layout(heights = c(1, 1.05)) +
   plot_annotation(caption = "The top charts are through Nov 15, 2026. Claude sorted the comments into categories, and one comment can be in several") &
   theme(text = element_text(size = 14), plot.title = element_text(size = 15), plot.title.position = "plot",
     panel.grid.major.x = element_line())
-ggsave(commandArgs(TRUE)[1], p, width = 11, height = 10.5, dpi = 150)
+ggsave(commandArgs(TRUE)[1], p, width = 11, height = 10, dpi = 150)
