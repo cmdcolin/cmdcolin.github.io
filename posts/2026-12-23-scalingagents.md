@@ -11,9 +11,11 @@ paste the prompt into Claude and it will do it for you
 ## Keep /tmp from filling up on Ubuntu
 
 I kept getting 'No space left on device' errors even though my disk had plenty
-of room. It turns out that recent Ubuntu keeps /tmp in memory instead of on your
-disk ([source][1]), and Claude Code and my tests were filling it up. There are
-two ways to avoid this:
+of room. It turns out this is a fairly recent change in Ubuntu: /tmp used to be
+on your disk, but since 24.10 it is kept in memory, and can only use up to half
+of it ([source][1]). If you stick to the LTS releases, 26.04 is the first one
+with this change. Claude Code and my tests were filling it up. There are two
+ways to avoid this:
 
 - **Have Ubuntu keep /tmp on your disk.** This is what I did. Run
   `sudo systemctl mask tmp.mount` and reboot
