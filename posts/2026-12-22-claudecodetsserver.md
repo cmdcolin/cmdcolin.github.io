@@ -116,6 +116,9 @@ to 12GB in a few seconds.
 See also:
 [Too many Claude Codes, not enough /tmp](/posts/2026-12-21-claudecodetmpfs)
 
+_First drafted on December 22, 2026. This is LLM aided writing, made with Claude
+Code_
+
 [1]: https://code.claude.com/docs/en/plugins/code-intelligence
 [2]:
   https://code.claude.com/docs/en/plugins/troubleshooting#language-server-doesnt-start

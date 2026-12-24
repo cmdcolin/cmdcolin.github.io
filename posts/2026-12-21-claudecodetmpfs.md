@@ -91,6 +91,9 @@ A tmpfs lives in RAM, but a full /tmp wasn't a memory problem for me [^ram]
 See also:
 [Too many Claude Codes, too many tsservers](/posts/2026-12-22-claudecodetsserver)
 
+_First drafted on November 20, 2026. This is LLM aided writing, made with Claude
+Code_
+
 [1]: https://www.mail-archive.com/ubuntu-devel@lists.ubuntu.com/msg11663.html
 [2]:
   https://code.claude.com/docs/en/claude-directory.md#session-scratchpad-directory
