@@ -12,7 +12,8 @@ wording_labels <- c("\"...never the hard part\"", "\"...never the bottleneck\"")
 hn <- read.csv("hn_comments.csv")
 hn$date <- as.Date(hn$date)
 hn$wording <- factor(hn$wording, levels = names(wording_colors))
-recent <- hn[hn$date >= "2020-01-01", ]
+# counted is "no" for false matches, and blank for older comments nobody checked
+recent <- hn[hn$date >= "2020-01-01" & hn$counted != "no", ]
 
 # One thread arguing about the phrase has far more matches than any other,
 # so both charts over time leave it out
@@ -20,17 +21,17 @@ in_thread <- recent$story_id == insult_thread
 thread_comments <- sum(in_thread)
 recent <- recent[!in_thread, ]
 
-# Comments per week
-recent$week <- as.Date(cut(recent$date, "week"))
-weekly <- as.data.frame(table(week = recent$week, wording = recent$wording))
-weekly$week <- as.Date(weekly$week)
-a <- ggplot(weekly, aes(week + 3, Freq, fill = wording)) +
-  geom_col(width = 7) +
+# Comments per month
+recent$month <- as.Date(cut(recent$date, "month"))
+monthly <- as.data.frame(table(month = recent$month, wording = recent$wording))
+monthly$month <- as.Date(monthly$month)
+a <- ggplot(monthly, aes(month + 15, Freq, fill = wording)) +
+  geom_col(width = 27) +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.01)) +
-  scale_y_continuous(breaks = seq(0, 100, 2), minor_breaks = NULL, expand = expansion(mult = c(0, 0.04))) +
+  scale_y_continuous(breaks = seq(0, 100, 5), minor_breaks = NULL, expand = expansion(mult = c(0, 0.04))) +
   scale_fill_manual(values = wording_colors, labels = wording_labels) +
-  labs(x = NULL, y = "Comments per week", fill = NULL,
-    title = "Hacker News comments saying code was never the hard part, by week",
+  labs(x = NULL, y = "Comments per month", fill = NULL,
+    title = "Hacker News comments saying code was never the hard part, by month",
     subtitle = sprintf("Leaves out %d comments from one August 2026 thread arguing about the phrase", thread_comments)) +
   theme(legend.position = "inside", legend.position.inside = c(0.01, 0.97), legend.justification = c(0, 1))
 

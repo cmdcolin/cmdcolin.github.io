@@ -3,7 +3,7 @@ title: A data analysis of 'Code was never the hard part'
 date: 2026-12-23
 ---
 
-![Hacker News comments saying code was never the hard part by week and by year, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
+![Hacker News comments saying code was never the hard part by month and by year, and what commenters say the hard part is](/media/codewasneverthehardpart.png)
 
 A common refrain in debates about AI and programming jobs is "code was never the
 hard part". I had Claude check how often this is said on reddit, Hacker News and
@@ -76,7 +76,8 @@ hard part was always something else and typing was just where the time went
   matches
 - The two charts over time leave out 45 comments from
   [one thread](https://news.ycombinator.com/item?id=49222189) arguing about the
-  phrase, since it hid the rest of the trend. The hard part tally includes them
+  phrase, since it hid the rest of the trend. The hard part tally includes them,
+  and dropping them would move each category by 3 points at most
 - lobste.rs: site search, too few hits to chart
 - The two sites were tallied separately, and HN comments tend to name more
   things, so the order of the bars means more than the gaps between sites
