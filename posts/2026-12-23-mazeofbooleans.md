@@ -31,12 +31,16 @@ Most messy booleans are actually one of five things:
 
 The last two come up in apps that show data.
 
-For plain on/off settings, name the thing and say it in the positive:
+For plain on/off settings, name the thing, then say whether it is on:
 
-- Visuals: `header.show`, `legend.show` and `tooltips.show` instead of
-  `hideHeader`, `drawLegend` and `displayTooltips`.
-- Behavior: `cache.enabled` and `telemetry.enabled` instead of `noCache` and
-  `enableTelemetry`.
+- Things you see: `header.show` instead of `hideHeader`, `drawHeader` or
+  `displayHeader`.
+- Things it does: `cache.enabled` instead of `noCache`, `useCache` or
+  `enableCache`.
+- No negatives, so `noCache: false` becomes `cache.enabled: true`. The default
+  flips with the name, and old configs need their value inverted.
+- No verb in the name, so there is one spelling to remember instead of `show`,
+  `draw`, `use` and `enable`.
 - New options then have a place to go (`header.search.show` instead of
   `hideHeaderSearch`).
 
