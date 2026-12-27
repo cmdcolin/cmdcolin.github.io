@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Sun, 27 Dec 2026 07:21:52 +0000</lastBuildDate>
+<lastBuildDate>Sun, 27 Dec 2026 07:31:34 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -133,7 +133,9 @@ their choice isn't lost (&lt;code&gt;labels.show&lt;/code&gt; + &lt;code&gt;labe
 &lt;li&gt;Leave flags separate if both can be on at once (e.g., bold and italic).&lt;/li&gt;
 &lt;/ul&gt;
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;A number:&lt;/strong&gt; &lt;code&gt;enableRetry&lt;/code&gt; → &lt;code&gt;retry.count&lt;/code&gt;, where 0 means off.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A number:&lt;/strong&gt; &lt;code&gt;enableRetry&lt;/code&gt; + &lt;code&gt;retryCount&lt;/code&gt; → &lt;code&gt;retry.count&lt;/code&gt;, where 0 means off.
+That is fine when nobody needs the old number back.
+&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Several settings:&lt;/strong&gt; &lt;code&gt;compactMode: true&lt;/code&gt; → expose the parts (&lt;code&gt;sidebar.show&lt;/code&gt;,
 &lt;code&gt;text.size&lt;/code&gt;, &lt;code&gt;rows.spacing&lt;/code&gt;) and keep the shortcut as an optional preset that
 the parts override.
@@ -158,8 +160,8 @@ keep, so there is no show or hide to remember.
 &lt;li&gt;No negatives, so &lt;code&gt;noCache: false&lt;/code&gt; becomes &lt;code&gt;cache.enabled: true&lt;/code&gt;. The default
 flips with the name, and old configs need their value inverted.
 &lt;/li&gt;
-&lt;li&gt;No verb in the name, so there is one spelling to remember instead of &lt;code&gt;show&lt;/code&gt;,
-&lt;code&gt;draw&lt;/code&gt;, &lt;code&gt;use&lt;/code&gt; and &lt;code&gt;enable&lt;/code&gt;.
+&lt;li&gt;No verb in the thing's name, so the ending is always &lt;code&gt;.show&lt;/code&gt; or &lt;code&gt;.enabled&lt;/code&gt;
+instead of a mix of &lt;code&gt;hide&lt;/code&gt;, &lt;code&gt;draw&lt;/code&gt;, &lt;code&gt;display&lt;/code&gt;, &lt;code&gt;use&lt;/code&gt; and &lt;code&gt;enable&lt;/code&gt;.
 &lt;/li&gt;
 &lt;li&gt;New options then have a place to go (&lt;code&gt;header.search.show&lt;/code&gt; instead of
 &lt;code&gt;hideHeaderSearch&lt;/code&gt;).
@@ -183,7 +185,7 @@ like &lt;code&gt;editor.minimap.enabled&lt;/code&gt;).
 genome browser I work on, and it took more than a month. A few old settings
 had no equivalent, and we can't rewrite other people's plugins.
 &lt;/li&gt;
-&lt;li&gt;Coding agents might change the equation too. Short flags like &lt;code&gt;hideHeader&lt;/code&gt; are
+&lt;li&gt;Coding agents might change the equation. Short flags like &lt;code&gt;hideHeader&lt;/code&gt; are
 easier to type by hand, but if an agent is writing the config, maybe being
 consistent matters more.
 &lt;/li&gt;
