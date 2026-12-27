@@ -42,6 +42,8 @@ lobste.rs, and what people say the hard part is
 
 ![What Hacker News commenters say the hard part is](/media/codewasneverthehardpart-answers.png)
 
+- The top answers are tied: knowing what to build, and people, product and
+  leadership, with 45 comments each. Design and correctness aren't far behind
 - Of the 215 comments, 123 name a hard part, 54 don't say, and 38 only say the
   phrase is cope
 - The smaller reddit sample gives similar answers, but with 7 to 13 comments for
