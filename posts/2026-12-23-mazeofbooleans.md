@@ -41,7 +41,7 @@ For plain on/off settings, name the thing, then say whether it is on:
 - No negatives, so `noCache: false` becomes `cache.enabled: true`. The default
   flips with the name, and old configs need their value inverted.
 - No verb in the thing's name, so the ending is always `.show` or `.enabled`
-  instead of a mix of `hide`, `draw`, `display`, `use` and `no`.
+  instead of a mix of `hide`, `draw`, `display`, `use` and `enable`.
 - New options then have a place to go (`header.search.show` instead of
   `hideHeaderSearch`).
 
