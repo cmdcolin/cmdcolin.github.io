@@ -20,7 +20,13 @@ your documentation 100% automatically generated
 ## Write puppeteer scripts for your screenshots
 
 I recommend making puppeteer scripts for this. You can make AI agents write
-puppeteer scripts pretty effectively
+puppeteer scripts pretty effectively, with a prompt like this:
+
+<blockquote class="prompt">
+Write a puppeteer script that opens our app, goes through the steps in this
+tutorial, and saves a screenshot at each step. Find elements with accessible
+selectors, and add one command that regenerates all of the screenshots
+</blockquote>
 
 ## Make a small 'review' webapp to help review screenshots
 
@@ -33,7 +39,7 @@ file named reviews.json.
 Then, I just periodically ask Claude 'please read bad items in reviews.json and
 continue making fixes'.
 
-![](/screenshot-reviews.png)
+![Screenshot review app showing the new and old version of a screenshot side by side, with approve and deny buttons and a box for the deny reason](/screenshot-reviews.png)
 
 ## Pixel tolerance and CI runs
 

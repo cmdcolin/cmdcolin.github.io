@@ -28,7 +28,7 @@ are...'worthwhile'.
 - You should be using git worktrees to implement changes. I previously said I
   wasn't using these but now I am
 - You should be using a custom claude statusbar (mine
-  https://github.com/cmdcolin/dotfiles/tree/main/claude)
+  https://github.com/cmdcolin/dotfiles/tree/main/statusline)
 
 ## Running tests on a remote server
 
