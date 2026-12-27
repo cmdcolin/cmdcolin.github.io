@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Sun, 27 Dec 2026 07:06:32 +0000</lastBuildDate>
+<lastBuildDate>Sun, 27 Dec 2026 07:21:52 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -147,13 +147,19 @@ keep, so there is no show or hide to remember.
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;The last two come up in apps that show data.&lt;/p&gt;
-&lt;p&gt;For plain on/off settings, name the thing and say it in the positive:&lt;/p&gt;
+&lt;p&gt;For plain on/off settings, name the thing, then say whether it is on:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;Visuals: &lt;code&gt;header.show&lt;/code&gt;, &lt;code&gt;legend.show&lt;/code&gt; and &lt;code&gt;tooltips.show&lt;/code&gt; instead of
-&lt;code&gt;hideHeader&lt;/code&gt;, &lt;code&gt;drawLegend&lt;/code&gt; and &lt;code&gt;displayTooltips&lt;/code&gt;.
+&lt;li&gt;Things you see: &lt;code&gt;header.show&lt;/code&gt; instead of &lt;code&gt;hideHeader&lt;/code&gt;, &lt;code&gt;drawHeader&lt;/code&gt; or
+&lt;code&gt;displayHeader&lt;/code&gt;.
 &lt;/li&gt;
-&lt;li&gt;Behavior: &lt;code&gt;cache.enabled&lt;/code&gt; and &lt;code&gt;telemetry.enabled&lt;/code&gt; instead of &lt;code&gt;noCache&lt;/code&gt; and
-&lt;code&gt;enableTelemetry&lt;/code&gt;.
+&lt;li&gt;Things it does: &lt;code&gt;cache.enabled&lt;/code&gt; instead of &lt;code&gt;noCache&lt;/code&gt;, &lt;code&gt;useCache&lt;/code&gt; or
+&lt;code&gt;enableCache&lt;/code&gt;.
+&lt;/li&gt;
+&lt;li&gt;No negatives, so &lt;code&gt;noCache: false&lt;/code&gt; becomes &lt;code&gt;cache.enabled: true&lt;/code&gt;. The default
+flips with the name, and old configs need their value inverted.
+&lt;/li&gt;
+&lt;li&gt;No verb in the name, so there is one spelling to remember instead of &lt;code&gt;show&lt;/code&gt;,
+&lt;code&gt;draw&lt;/code&gt;, &lt;code&gt;use&lt;/code&gt; and &lt;code&gt;enable&lt;/code&gt;.
 &lt;/li&gt;
 &lt;li&gt;New options then have a place to go (&lt;code&gt;header.search.show&lt;/code&gt; instead of
 &lt;code&gt;hideHeaderSearch&lt;/code&gt;).
