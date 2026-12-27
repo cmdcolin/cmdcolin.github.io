@@ -4,7 +4,7 @@ date: 2026-12-23
 ---
 
 **TL;DR:** running a few Claude Codes at once is really useful, but it can slow
-your computer down, and it gets harder to check all the code. Here are some
+your computer down, and it gets easier to miss a broken build. Here are some
 things you can set up ahead of time to help with that. For most of them, you can
 paste the prompt into Claude and it will do it for you
 
@@ -26,9 +26,11 @@ ways to avoid this:
 
 ## Check if you need the TypeScript plugin
 
-I saw an infographic that said LSP saves tokens, so I've been testing the
-[typescript-lsp plugin][2] on and off. I don't think it worked for me. When I
-looked through my logs, Claude hadn't used it once
+I saw an infographic that said LSP saves tokens, so I tried the [typescript-lsp
+plugin][2] multiple times. I don't think it worked for me. When I looked through
+my logs, Claude hadn't once used it to look something up. It did show Claude
+type errors after edits, and a few were real, but running the typecheck finds
+those too
 
 It also starts a separate TypeScript server for every session. Those used 24GB
 of my 32GB of memory by themselves, and then the tests, lint and command line
@@ -52,7 +54,13 @@ claude --worktree
 ```
 
 It goes in `.claude/worktrees`, so add that to your .gitignore. When you exit,
-it helps you clean up ([docs][3])
+it helps you clean up ([docs][3]). A couple things to know:
+
+- A new worktree doesn't have your node_modules, so you need to install
+  dependencies in it
+- It also doesn't have ignored files like `.env`. You can list the ones you want
+  copied over in a `.worktreeinclude` file
+- Cleaning up doesn't check for ignored files, so copy out any you want to keep
 
 ## Make lint, typecheck and tests fast
 
