@@ -15,20 +15,23 @@ lobste.rs, and what people say the hard part is
   [2013](https://news.ycombinator.com/item?id=5522990) and the "bottleneck"
   version by [2010](https://news.ycombinator.com/item?id=1415600)
 - It was rare for years, then took off in 2025 and again in 2026. Even leaving
-  out the one big thread arguing about it, Hacker News went from 4 comments in
-  2024 to 41 in 2025 and 126 in 2026 through Nov 20
+  out the one big thread arguing about it, Hacker News went from 4 to 13
+  comments a year in 2020 to 2024, to 41 in 2025 and 126 in 2026 through Nov 20
+- The 2025 jump was mostly the "bottleneck" version, with 28 comments vs 13 for
+  "hard part". In 2026 both are common, with 71 and 55
 - Posts and threads about it:
   - [Generating code was never the hard part](https://nick.scialli.me/blog/generating-code-was-never-the-hard-part/)
   - ["Code was never the hard part" is an insult to all programmers](https://news.ycombinator.com/item?id=49222189)
   - [Why does everyone say writing code was not the hard part?](https://redd.it/1xnk3av)
 
-## "Typing" and "coding" versions of the phrase
+## "Code", "coding" and "typing" versions of the phrase
 
-- "Typing was never the bottleneck" is specific and true, and lends the broader
-  claim credibility
-- "Coding was never the hard part" is broader, and uses "coding" to mean typing
-- The "bottleneck" version caught on first, and both are common now
-- People mix them up, and some point it out:
+- Of the 216 Hacker News comments since 2024, 77 say "code", 70 say something
+  like "writing code", 47 say "coding" and 16 say "typing"
+- The "typing" ones are nearly all "typing was never the bottleneck"
+- Are these all the same claim? Coding could include the design and debugging
+  too, not just the typing
+- Some people point out the difference:
   - "The article is misunderstanding a phrase 'writing code isn't the hard
     part', conflating it with 'coding isn't the hard part'"
     ([reddit](https://reddit.com/comments/1vjqvtt/_/p2ne5gg))
@@ -37,12 +40,18 @@ lobste.rs, and what people say the hard part is
 
 ## What people say the hard part is
 
-![What reddit and Hacker News commenters say the hard part is](/media/codewasneverthehardpart-answers.png)
+![What Hacker News commenters say the hard part is](/media/codewasneverthehardpart-answers.png)
 
-The phrase gets used from every side:
+- Of the 216 comments, 124 name a hard part, 54 don't say, and 38 only say the
+  phrase is cope
+- The smaller reddit sample gives similar answers, but with 7 to 13 comments for
+  each one, it's too small to rank them
 
-- AI skeptics: "the bottleneck has moved downstream"
-  ([reddit](https://reddit.com/comments/1wzhdj4/_/peng3ip))
+The phrase gets used in different ways:
+
+- AI skeptics: "LLMs still do a terrible job in many of my domains. writing the
+  code was never the hard part"
+  ([Hacker News](https://news.ycombinator.com/item?id=48634808))
 - AI enthusiasts: "Coding is just tedious work"
   ([reddit](https://reddit.com/comments/1pdid2j/_/nsaa5ea))
 - By analogy: "mathematical notations is not the hard part of mathematics"
@@ -63,11 +72,12 @@ The phrase gets used from every side:
 - The lines in the trend charts leave out 45 comments from
   [one thread](https://news.ycombinator.com/item?id=49222189) arguing about the
   phrase, since it hid the rest of the trend. The triangles show the count with
-  it included, not drawn to scale. The hard part tally includes them, and
-  dropping them would move each category by 3 points at most
+  it included, not drawn to scale. The other counts include them. Without that
+  thread, "writing code" is the most common wording, since the thread's title
+  says "code", and the order of the hard part answers stays the same
 - lobste.rs: site search, too few hits to chart
-- The two sites were tallied separately, and HN comments tend to name more
-  things, so the order of the bars means more than the gaps between sites
+- The wording counts depend on which 18 variants were searched for. Claude
+  sorted them with a text match and then read through the matches
 - CSV files and the R script:
   [Hacker News comments](/data/codewasneverthehardpart/hn_comments.csv),
   [Hacker News totals](/data/codewasneverthehardpart/hn_totals.csv),
