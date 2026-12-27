@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Thu, 24 Dec 2026 21:01:41 +0000</lastBuildDate>
+<lastBuildDate>Sun, 27 Dec 2026 07:06:32 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -115,36 +115,45 @@ aided writing, made with Claude Code from my notes, scripts and commit messages&
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
 <description>&lt;p&gt;Configuration often grows "organically". You add one boolean at a time until
 &lt;code&gt;hideXylophone&lt;/code&gt; sits next to &lt;code&gt;showZebra&lt;/code&gt;, and you have to remember which flags
-show things and which ones hide them.&lt;/p&gt;
-&lt;p&gt;Most messy booleans are actually one of four things:&lt;/p&gt;
+show things and which ones hide them. Some flags can also contradict each other
+(&lt;code&gt;colorByStatus&lt;/code&gt; and &lt;code&gt;colorByPriority&lt;/code&gt; both on), and it isn't clear which one
+wins.&lt;/p&gt;
+&lt;p&gt;Most messy booleans are actually one of five things:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;One choice:&lt;/strong&gt; &lt;code&gt;darkMode&lt;/code&gt; + &lt;code&gt;highContrast&lt;/code&gt; →
-&lt;code&gt;theme: "light" | "dark" | "highContrast"&lt;/code&gt;.
+&lt;li&gt;&lt;strong&gt;One choice:&lt;/strong&gt; &lt;code&gt;darkMode&lt;/code&gt; + &lt;code&gt;useSystemTheme&lt;/code&gt; →
+&lt;code&gt;theme: "light" | "dark" | "system"&lt;/code&gt;.
 &lt;ul&gt;
-&lt;li&gt;Name it after what you're choosing, not one answer.&lt;/li&gt;
+&lt;li&gt;Name it after what you're choosing, not one answer (&lt;code&gt;theme&lt;/code&gt;, not
+&lt;code&gt;darkMode&lt;/code&gt;).
+&lt;/li&gt;
 &lt;li&gt;Keep on/off separate if people will hide something and bring it back, so
-their choice isn't lost (&lt;code&gt;labels.show&lt;/code&gt; + &lt;code&gt;labels.placement&lt;/code&gt;).
+their choice isn't lost (&lt;code&gt;labels.show&lt;/code&gt; + &lt;code&gt;labels.placement&lt;/code&gt;, not
+&lt;code&gt;labels: "none" | "top" | "bottom"&lt;/code&gt;).
 &lt;/li&gt;
 &lt;li&gt;Leave flags separate if both can be on at once (e.g., bold and italic).&lt;/li&gt;
 &lt;/ul&gt;
 &lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A number:&lt;/strong&gt; &lt;code&gt;enableRetry&lt;/code&gt; → &lt;code&gt;retry.count&lt;/code&gt;, where 0 means off.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Several settings:&lt;/strong&gt; &lt;code&gt;compactMode: true&lt;/code&gt; → expose the parts (&lt;code&gt;sidebar.show&lt;/code&gt;,
+&lt;code&gt;text.size&lt;/code&gt;, &lt;code&gt;rows.spacing&lt;/code&gt;) and keep the shortcut as an optional preset that
+the parts override.
+&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;A filter:&lt;/strong&gt; &lt;code&gt;hideArchived&lt;/code&gt;, &lt;code&gt;showDrafts&lt;/code&gt; → a single &lt;code&gt;filter&lt;/code&gt; list with
-entries like &lt;code&gt;{ field: "archived", equal: false }&lt;/code&gt;.
+entries like &lt;code&gt;{ field: "archived", equal: false }&lt;/code&gt;. Every entry says what to
+keep, so there is no show or hide to remember.
 &lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;A data field:&lt;/strong&gt; &lt;code&gt;colorByStatus&lt;/code&gt;, &lt;code&gt;colorByPriority&lt;/code&gt; →
 &lt;code&gt;color: { field: "status" }&lt;/code&gt;.
 &lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Several settings:&lt;/strong&gt; &lt;code&gt;compactMode: true&lt;/code&gt; → expose the parts (&lt;code&gt;sidebar.show&lt;/code&gt;,
-&lt;code&gt;text.size&lt;/code&gt;, &lt;code&gt;rows.spacing&lt;/code&gt;) and treat the shortcut as optional.
-&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;For plain on/off settings, name the thing and use one convention:&lt;/p&gt;
+&lt;p&gt;The last two come up in apps that show data.&lt;/p&gt;
+&lt;p&gt;For plain on/off settings, name the thing and say it in the positive:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;Visuals: &lt;code&gt;header.show&lt;/code&gt;, &lt;code&gt;legend.show&lt;/code&gt; and &lt;code&gt;tooltips.show&lt;/code&gt; instead of
 &lt;code&gt;hideHeader&lt;/code&gt;, &lt;code&gt;drawLegend&lt;/code&gt; and &lt;code&gt;displayTooltips&lt;/code&gt;.
 &lt;/li&gt;
-&lt;li&gt;Behavior: &lt;code&gt;cache.enabled&lt;/code&gt; and &lt;code&gt;retry.enabled&lt;/code&gt; instead of &lt;code&gt;noCache&lt;/code&gt; and
-&lt;code&gt;enableRetry&lt;/code&gt;.
+&lt;li&gt;Behavior: &lt;code&gt;cache.enabled&lt;/code&gt; and &lt;code&gt;telemetry.enabled&lt;/code&gt; instead of &lt;code&gt;noCache&lt;/code&gt; and
+&lt;code&gt;enableTelemetry&lt;/code&gt;.
 &lt;/li&gt;
 &lt;li&gt;New options then have a place to go (&lt;code&gt;header.search.show&lt;/code&gt; instead of
 &lt;code&gt;hideHeaderSearch&lt;/code&gt;).
@@ -157,6 +166,9 @@ entries like &lt;code&gt;{ field: "archived", equal: false }&lt;/code&gt;.
 &lt;a href="https://ggplot2.tidyverse.org"&gt;ggplot2&lt;/a&gt;, or query languages for filters).
 &lt;/li&gt;
 &lt;li&gt;Skip the rewrite if your config is small. Fixing the names might be enough.&lt;/li&gt;
+&lt;li&gt;A filter list is a small query language, and it is harder to build a checkbox
+for. It pays off when you have many of these flags, not one.
+&lt;/li&gt;
 &lt;li&gt;You don't have to nest anything. Nested settings need rules for how they merge
 with the defaults, and flat dotted keys avoid some of that (VS Code uses keys
 like &lt;code&gt;editor.minimap.enabled&lt;/code&gt;).
@@ -165,17 +177,17 @@ like &lt;code&gt;editor.minimap.enabled&lt;/code&gt;).
 genome browser I work on, and it took more than a month. A few old settings
 had no equivalent, and we can't rewrite other people's plugins.
 &lt;/li&gt;
-&lt;li&gt;Coding agents might change the equation too. Flat keys are easier to type by
-hand, but if an agent is writing the config, maybe being consistent matters
-more.
+&lt;li&gt;Coding agents might change the equation too. Short flags like &lt;code&gt;hideHeader&lt;/code&gt; are
+easier to type by hand, but if an agent is writing the config, maybe being
+consistent matters more.
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;&lt;strong&gt;Prompt to audit your own config:&lt;/strong&gt;&lt;/p&gt;
 &lt;blockquote class="prompt"&gt;
 List every boolean in our configuration. For each one, tell me if it is really
-one choice out of a few, a filter, a field in the data, several settings at
-once, or just on or off. Suggest a new name for each, and point out where the
-names are inconsistent. Don't change any code yet.
+one choice out of a few, a number, several settings at once, a filter, a field
+in the data, or just on or off. Suggest a new name for each, and point out where
+the names are inconsistent. Don't change any code yet.
 &lt;/blockquote&gt;
 &lt;p&gt;&lt;em&gt;First drafted on December 23, 2026. This is LLM aided writing, made with Claude
 Code from my notes&lt;/em&gt;&lt;/p&gt;</description>
