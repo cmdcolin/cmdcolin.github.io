@@ -9,7 +9,6 @@ theme_set(theme_grey(base_size = 14) + theme(plot.title = element_text(size = 15
 insult_thread <- 49222189
 hue <- scales::hue_pal()(4)
 wording_colors <- c("both" = "grey25", "hard part" = hue[1], "bottleneck" = hue[3])
-site_colors <- c("reddit" = hue[4], "Hacker News" = hue[2])
 wording_labels <- c("both" = "Both combined", "hard part" = "\"...never the hard part\"", "bottleneck" = "\"...never the bottleneck\"")
 
 hn <- read.csv("hn_comments.csv")
@@ -74,27 +73,21 @@ trend <- ggplot(smoothed, aes(half + 7, Freq, colour = wording)) +
     caption = "Thin line: raw count. Thick line: rolling average. Both leave out the marked thread. Through Nov 15, 2026")
 ggsave(file.path(out, "codewasneverthehardpart-trend.png"), trend, width = 11, height = 5, dpi = 150)
 
-# What people say the hard part is
-reddit <- read.csv("reddit_counts.csv")
-counted <- strsplit(hn$categories[hn$counted == "yes"], ";")
-hn_counts <- sapply(reddit$category, function(k) sum(sapply(counted, function(x) k %in% x)))
-said <- rbind(
-  data.frame(category = reddit$category, pct = 100 * reddit$comments / 74, site = "reddit"),
-  data.frame(category = reddit$category, pct = 100 * hn_counts / length(counted), site = "Hacker News")
-)
+# What people say the hard part is, among the Hacker News comments that name one.
+# A comment can name several, so these add up to more than the number of comments
 no_answer <- c("Doesn't say", "Says the phrase is cope")
-named <- setdiff(names(sort(tapply(said$pct, said$category, mean), decreasing = TRUE)), no_answer)
-said$category <- factor(said$category, levels = c(named, no_answer))
-said$site <- factor(said$site, levels = names(site_colors))
-groups <- c("Names a hard part", "Other responses")
-said$group <- factor(ifelse(said$category %in% no_answer, groups[2], groups[1]), levels = groups)
-answers <- ggplot(said, aes(category, pct, fill = site)) +
-  geom_col(position = "dodge", width = 0.75) +
-  facet_wrap(~group, nrow = 1, scales = "free_x", space = "free_x") +
-  scale_x_discrete(labels = scales::label_wrap(14)) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
-  scale_fill_manual(values = site_colors, labels = c("reddit (74 comments)", sprintf("Hacker News (%d)", length(counted)))) +
-  labs(x = NULL, y = "% of comments since 2024", fill = NULL, title = "What commenters say the hard part is",
-    caption = "Claude sorted the comments into categories, and one comment can be in several") +
-  theme(legend.position = "bottom")
+counted <- strsplit(hn$categories[hn$counted == "yes"], ";")
+named <- Filter(length, lapply(counted, setdiff, no_answer))
+said <- as.data.frame(table(category = unlist(named)), responseName = "comments")
+said <- said[order(said$category == "Other", -said$comments), ]
+said$category <- factor(said$category, levels = said$category)
+answers <- ggplot(said, aes(category, comments)) +
+  geom_col(width = 0.7, fill = hue[2]) +
+  geom_text(aes(label = comments), vjust = -0.5, size = 5) +
+  scale_x_discrete(labels = scales::label_wrap(16)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  labs(x = NULL, y = "Comments", title = "What Hacker News commenters say the hard part is",
+    subtitle = sprintf("%d comments since 2024 name a hard part. One comment can count in multiple categories", length(named)),
+    caption = "Claude sorted the comments into categories") +
+  theme(plot.subtitle = element_text(size = 13), panel.grid.major.x = element_blank())
 ggsave(file.path(out, "codewasneverthehardpart-answers.png"), answers, width = 11, height = 5.5, dpi = 150)

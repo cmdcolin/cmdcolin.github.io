@@ -6,7 +6,7 @@
 <link>https://cmdcolin.github.io/</link>
 <atom:link href="https://cmdcolin.github.io/rss.xml" rel="self" type="application/rss+xml" />
 <language>en</language>
-<lastBuildDate>Sun, 27 Dec 2026 23:34:24 +0000</lastBuildDate>
+<lastBuildDate>Sun, 27 Dec 2026 23:45:29 +0000</lastBuildDate>
 <generator>pox</generator>
 <item>
 <title>Notes on scaling up agentic coding</title>
@@ -14,7 +14,7 @@
 <guid isPermaLink="true">https://cmdcolin.github.io/posts/2026-12-23-scalingagents</guid>
 <pubDate>Wed, 23 Dec 2026 00:00:00 +0000</pubDate>
 <description>&lt;p&gt;&lt;strong&gt;TL;DR:&lt;/strong&gt; running a few Claude Codes at once is really useful, but it can slow
-your computer down, and it gets harder to check all the code. Here are some
+your computer down, and it gets easier to miss a broken build. Here are some
 things you can set up ahead of time to help with that. For most of them, you can
 paste the prompt into Claude and it will do it for you&lt;/p&gt;
 &lt;h2 id="keep-tmp-from-filling-up-on-ubuntu"&gt;&lt;a href="#keep-tmp-from-filling-up-on-ubuntu" style="margin-right: 10px"&gt;#&lt;/a&gt;Keep /tmp from filling up on Ubuntu&lt;/h2&gt;
@@ -35,9 +35,11 @@ yourself sometimes
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="check-if-you-need-the-typescript-plugin"&gt;&lt;a href="#check-if-you-need-the-typescript-plugin" style="margin-right: 10px"&gt;#&lt;/a&gt;Check if you need the TypeScript plugin&lt;/h2&gt;
-&lt;p&gt;I saw an infographic that said LSP saves tokens, so I've been testing the
-&lt;a href="https://code.claude.com/docs/en/plugins/code-intelligence"&gt;typescript-lsp plugin&lt;/a&gt; on and off. I don't think it worked for me. When I
-looked through my logs, Claude hadn't used it once&lt;/p&gt;
+&lt;p&gt;I saw an infographic that said LSP saves tokens, so I tried the &lt;a href="https://code.claude.com/docs/en/plugins/code-intelligence"&gt;typescript-lsp
+plugin&lt;/a&gt; multiple times. I don't think it worked for me. When I looked through
+my logs, Claude hadn't once used it to look something up. It did show Claude
+type errors after edits, and a few were real, but running the typecheck finds
+those too&lt;/p&gt;
 &lt;p&gt;It also starts a separate TypeScript server for every session. Those used 24GB
 of my 32GB of memory by themselves, and then the tests, lint and command line
 typechecks ran on top of that. Oops&lt;/p&gt;
@@ -50,7 +52,16 @@ same files. A worktree does the same thing with less hassle: it's a separate
 folder for a branch, and Claude Code can make one for you:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;claude --worktree&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;It goes in &lt;code&gt;.claude/worktrees&lt;/code&gt;, so add that to your .gitignore. When you exit,
-it helps you clean up (&lt;a href="https://code.claude.com/docs/en/worktrees"&gt;docs&lt;/a&gt;)&lt;/p&gt;
+it helps you clean up (&lt;a href="https://code.claude.com/docs/en/worktrees"&gt;docs&lt;/a&gt;). A couple things to know:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;A new worktree doesn't have your node_modules, so you need to install
+dependencies in it
+&lt;/li&gt;
+&lt;li&gt;It also doesn't have ignored files like &lt;code&gt;.env&lt;/code&gt;. You can list the ones you want
+copied over in a &lt;code&gt;.worktreeinclude&lt;/code&gt; file
+&lt;/li&gt;
+&lt;li&gt;Cleaning up doesn't check for ignored files, so copy out any you want to keep&lt;/li&gt;
+&lt;/ul&gt;
 &lt;h2 id="make-lint-typecheck-and-tests-fast"&gt;&lt;a href="#make-lint-typecheck-and-tests-fast" style="margin-right: 10px"&gt;#&lt;/a&gt;Make lint, typecheck and tests fast&lt;/h2&gt;
 &lt;p&gt;Claude runs these a lot, so making them faster helps every session&lt;/p&gt;
 &lt;ul&gt;
@@ -120,8 +131,9 @@ show things and which ones hide them. Some flags can also contradict each other
 wins.&lt;/p&gt;
 &lt;p&gt;We ran into this with &lt;a href="https://jbrowse.org"&gt;JBrowse&lt;/a&gt;, a genome browser I work
 on. When we redid the settings, some of the booleans turned out to be better as
-something else. Here are some questions you can ask about yours, with made-up
-examples:&lt;/p&gt;
+something else. It took us more than a month, so if your config is small, you
+might not need a rewrite, and fixing the names might be enough.&lt;/p&gt;
+&lt;p&gt;Here are some questions you can ask about your booleans, with made-up examples:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Is it one choice out of a few?&lt;/strong&gt; &lt;code&gt;darkMode&lt;/code&gt; + &lt;code&gt;useSystemTheme&lt;/code&gt; could be
 &lt;code&gt;theme: "light" | "dark" | "system"&lt;/code&gt;.
@@ -163,16 +175,14 @@ This flips the default, so old configs need their value inverted.
 &lt;/ul&gt;
 &lt;p&gt;&lt;strong&gt;Other tips:&lt;/strong&gt;&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;If your config is small, you might not need a rewrite. Fixing the names might
-be enough.
-&lt;/li&gt;
 &lt;li&gt;Borrow an existing vocabulary if one fits (e.g., grammar of graphics like
 &lt;a href="https://vega.github.io/vega-lite/"&gt;Vega-Lite&lt;/a&gt; or
 &lt;a href="https://ggplot2.tidyverse.org"&gt;ggplot2&lt;/a&gt;, or query languages for filters).
 &lt;/li&gt;
 &lt;li&gt;If people will hide something and bring it back, it can help to keep on/off
 separate, so their choice isn't lost (&lt;code&gt;labels.show&lt;/code&gt; + &lt;code&gt;labels.placement&lt;/code&gt;, not
-&lt;code&gt;labels: "none" | "top" | "bottom"&lt;/code&gt;).
+&lt;code&gt;labels: "none" | "top" | "bottom"&lt;/code&gt;). The same goes for &lt;code&gt;retry.count&lt;/code&gt; above:
+setting it to 0 loses the old number, which may or may not matter to you.
 &lt;/li&gt;
 &lt;li&gt;A filter list is harder to hook up to a checkbox than a boolean is, so it
 might not be worth it for one or two flags.
@@ -181,8 +191,8 @@ might not be worth it for one or two flags.
 with the defaults, and flat dotted keys avoid some of that (VS Code uses keys
 like &lt;code&gt;editor.minimap.enabled&lt;/code&gt;).
 &lt;/li&gt;
-&lt;li&gt;It can be a lot of work. It took us more than a month, a few old settings had
-no equivalent, and we can't rewrite other people's plugins.
+&lt;li&gt;Some things might not carry over. A few of our old settings had no equivalent,
+and we can't rewrite other people's plugins.
 &lt;/li&gt;
 &lt;li&gt;Coding agents might change the equation. Short flags like &lt;code&gt;hideHeader&lt;/code&gt; are
 easier to type by hand, but if an agent is writing the config, maybe being
@@ -214,8 +224,11 @@ lobste.rs, and what people say the hard part is&lt;/p&gt;
 version by &lt;a href="https://news.ycombinator.com/item?id=1415600"&gt;2010&lt;/a&gt;
 &lt;/li&gt;
 &lt;li&gt;It was rare for years, then took off in 2025 and again in 2026. Even leaving
-out the one big thread arguing about it, Hacker News went from 4 comments in
-2024 to 41 in 2025 and 126 in 2026 through Nov 20
+out the one big thread arguing about it, Hacker News went from 4 to 13
+comments a year in 2020 to 2024, to 41 in 2025 and 125 in 2026 through Nov 20
+&lt;/li&gt;
+&lt;li&gt;The 2025 jump was mostly the "bottleneck" version, with 28 comments vs 13 for
+"hard part". In 2026 both are common, with 70 and 55
 &lt;/li&gt;
 &lt;li&gt;Posts and threads about it:
 &lt;ul&gt;
@@ -225,14 +238,16 @@ out the one big thread arguing about it, Hacker News went from 4 comments in
 &lt;/ul&gt;
 &lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2 id="typing-and-coding-versions-of-the-phrase"&gt;&lt;a href="#typing-and-coding-versions-of-the-phrase" style="margin-right: 10px"&gt;#&lt;/a&gt;"Typing" and "coding" versions of the phrase&lt;/h2&gt;
+&lt;h2 id="code-coding-and-typing-versions-of-the-phrase"&gt;&lt;a href="#code-coding-and-typing-versions-of-the-phrase" style="margin-right: 10px"&gt;#&lt;/a&gt;"Code", "coding" and "typing" versions of the phrase&lt;/h2&gt;
 &lt;ul&gt;
-&lt;li&gt;"Typing was never the bottleneck" is specific and true, and lends the broader
-claim credibility
+&lt;li&gt;Of the 215 Hacker News comments since 2024, 77 say "code", 70 say something
+like "writing code", 48 say "coding" and 16 say "typing"
 &lt;/li&gt;
-&lt;li&gt;"Coding was never the hard part" is broader, and uses "coding" to mean typing&lt;/li&gt;
-&lt;li&gt;The "bottleneck" version caught on first, and both are common now&lt;/li&gt;
-&lt;li&gt;People mix them up, and some point it out:
+&lt;li&gt;The "typing" ones are nearly all "typing was never the bottleneck"&lt;/li&gt;
+&lt;li&gt;Are these all the same claim? Coding could include the design and debugging
+too, not just the typing
+&lt;/li&gt;
+&lt;li&gt;Some people point out the difference:
 &lt;ul&gt;
 &lt;li&gt;"The article is misunderstanding a phrase 'writing code isn't the hard
 part', conflating it with 'coding isn't the hard part'"
@@ -245,14 +260,27 @@ part', conflating it with 'coding isn't the hard part'"
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="what-people-say-the-hard-part-is"&gt;&lt;a href="#what-people-say-the-hard-part-is" style="margin-right: 10px"&gt;#&lt;/a&gt;What people say the hard part is&lt;/h2&gt;
-&lt;p&gt;&lt;img src="/media/codewasneverthehardpart-answers.png" alt="What reddit and Hacker News commenters say the hard part is"&gt;&lt;/p&gt;
-&lt;p&gt;The phrase gets used from every side:&lt;/p&gt;
+&lt;p&gt;&lt;img src="/media/codewasneverthehardpart-answers.png" alt="What Hacker News commenters say the hard part is"&gt;&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;AI skeptics: "the bottleneck has moved downstream"
-(&lt;a href="https://reddit.com/comments/1wzhdj4/_/peng3ip"&gt;reddit&lt;/a&gt;)
+&lt;li&gt;The top answers are tied: knowing what to build, and people, product and
+leadership, with 45 comments each. Design and correctness aren't far behind
 &lt;/li&gt;
-&lt;li&gt;AI enthusiasts: "Coding is just tedious work"
-(&lt;a href="https://reddit.com/comments/1pdid2j/_/nsaa5ea"&gt;reddit&lt;/a&gt;)
+&lt;li&gt;Of the 215 comments, 123 name a hard part, 54 don't say, and 38 only say the
+phrase is cope
+&lt;/li&gt;
+&lt;li&gt;The smaller reddit sample gives similar answers, but with 7 to 13 comments for
+each one, it's too small to rank them
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The phrase gets used in different ways:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;AI skeptics: "LLMs still do a terrible job in many of my domains. writing the
+code was never the hard part"
+(&lt;a href="https://news.ycombinator.com/item?id=48634808"&gt;Hacker News&lt;/a&gt;)
+&lt;/li&gt;
+&lt;li&gt;AI enthusiasts: "I've never learned so much and so fast as I do with LLMs
+[...] coding was never the hard part"
+(&lt;a href="https://news.ycombinator.com/item?id=46641105"&gt;Hacker News&lt;/a&gt;)
 &lt;/li&gt;
 &lt;li&gt;By analogy: "mathematical notations is not the hard part of mathematics"
 (&lt;a href="https://reddit.com/comments/1vjqvtt/_/p2nfhq9"&gt;reddit&lt;/a&gt;)
@@ -260,6 +288,24 @@ part', conflating it with 'coding isn't the hard part'"
 &lt;li&gt;Against it: "Anytime someone says writing code isn't the hard part I know they
 never worked on anything remotely complex"
 (&lt;a href="https://reddit.com/comments/1xnk3av/_/19s4gz51bn8f8"&gt;reddit&lt;/a&gt;)
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id="some-say-the-hard-part-is-reviewing"&gt;&lt;a href="#some-say-the-hard-part-is-reviewing" style="margin-right: 10px"&gt;#&lt;/a&gt;Some say the hard part is reviewing&lt;/h2&gt;
+&lt;p&gt;About 10 of the Hacker News comments talk about reviewing or checking the code.
+Did AI make this the hard part, or was it always?&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;It was always hard, and AI makes it harder: "The second step has always been
+hard and AI makes it a magnitude harder"
+(&lt;a href="https://news.ycombinator.com/item?id=47076871"&gt;Hacker News&lt;/a&gt;), where the
+second step is understanding the thought process behind the code
+&lt;/li&gt;
+&lt;li&gt;It's the hard part now: "writing code was the bottleneck which has been
+eliminated. The bottleneck is now design, review, and quality assessments"
+(&lt;a href="https://news.ycombinator.com/item?id=47761113"&gt;Hacker News&lt;/a&gt;)
+&lt;/li&gt;
+&lt;li&gt;It used to be part of writing: "when you write it manually you are doing the
+review and sanity checking in real time"
+(&lt;a href="https://news.ycombinator.com/item?id=47284427"&gt;Hacker News&lt;/a&gt;)
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="data"&gt;&lt;a href="#data" style="margin-right: 10px"&gt;#&lt;/a&gt;Data&lt;/h2&gt;
@@ -276,12 +322,13 @@ matches
 &lt;li&gt;The lines in the trend charts leave out 45 comments from
 &lt;a href="https://news.ycombinator.com/item?id=49222189"&gt;one thread&lt;/a&gt; arguing about the
 phrase, since it hid the rest of the trend. The triangles show the count with
-it included, not drawn to scale. The hard part tally includes them, and
-dropping them would move each category by 3 points at most
+it included, not drawn to scale. The other counts include them. Without that
+thread, "writing code" is the most common wording, since the thread's title
+says "code", and the order of the hard part answers stays the same
 &lt;/li&gt;
 &lt;li&gt;lobste.rs: site search, too few hits to chart&lt;/li&gt;
-&lt;li&gt;The two sites were tallied separately, and HN comments tend to name more
-things, so the order of the bars means more than the gaps between sites
+&lt;li&gt;The wording counts depend on which 18 variants were searched for. Claude
+sorted them with a text match and then read through the matches
 &lt;/li&gt;
 &lt;li&gt;CSV files and the R script:
 &lt;a href="/data/codewasneverthehardpart/hn_comments.csv"&gt;Hacker News comments&lt;/a&gt;,
@@ -324,7 +371,7 @@ program...a ralph-loop is like a do-while loop
 wasn't using these but now I am
 &lt;/li&gt;
 &lt;li&gt;You should be using a custom claude statusbar (mine
-&lt;a href="https://github.com/cmdcolin/dotfiles/tree/main/claude"&gt;https://github.com/cmdcolin/dotfiles/tree/main/claude&lt;/a&gt;)
+&lt;a href="https://github.com/cmdcolin/dotfiles/tree/main/statusline"&gt;https://github.com/cmdcolin/dotfiles/tree/main/statusline&lt;/a&gt;)
 &lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id="running-tests-on-a-remote-server"&gt;&lt;a href="#running-tests-on-a-remote-server" style="margin-right: 10px"&gt;#&lt;/a&gt;Running tests on a remote server&lt;/h2&gt;
@@ -608,7 +655,12 @@ system more automated. Specifically: you should aim to make the screenshots in
 your documentation 100% automatically generated&lt;/p&gt;
 &lt;h2 id="write-puppeteer-scripts-for-your-screenshots"&gt;&lt;a href="#write-puppeteer-scripts-for-your-screenshots" style="margin-right: 10px"&gt;#&lt;/a&gt;Write puppeteer scripts for your screenshots&lt;/h2&gt;
 &lt;p&gt;I recommend making puppeteer scripts for this. You can make AI agents write
-puppeteer scripts pretty effectively&lt;/p&gt;
+puppeteer scripts pretty effectively, with a prompt like this:&lt;/p&gt;
+&lt;blockquote class="prompt"&gt;
+Write a puppeteer script that opens our app, goes through the steps in this
+tutorial, and saves a screenshot at each step. Find elements with accessible
+selectors, and add one command that regenerates all of the screenshots
+&lt;/blockquote&gt;
 &lt;h2 id="make-a-small-review-webapp-to-help-review-screenshots"&gt;&lt;a href="#make-a-small-review-webapp-to-help-review-screenshots" style="margin-right: 10px"&gt;#&lt;/a&gt;Make a small 'review' webapp to help review screenshots&lt;/h2&gt;
 &lt;p&gt;To help visually inspect the large set of screenshots, I made a simple review
 app that puts all the screenshots on a webpage with a couple filters, and then I
@@ -617,7 +669,7 @@ express.js server, with a textfield for the deny reason, which it writes to a
 file named reviews.json.&lt;/p&gt;
 &lt;p&gt;Then, I just periodically ask Claude 'please read bad items in reviews.json and
 continue making fixes'.&lt;/p&gt;
-&lt;p&gt;&lt;img src="/screenshot-reviews.png" alt=""&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src="/screenshot-reviews.png" alt="Screenshot review app showing the new and old version of a screenshot side by side, with approve and deny buttons and a box for the deny reason"&gt;&lt;/p&gt;
 &lt;h2 id="pixel-tolerance-and-ci-runs"&gt;&lt;a href="#pixel-tolerance-and-ci-runs" style="margin-right: 10px"&gt;#&lt;/a&gt;Pixel tolerance and CI runs&lt;/h2&gt;
 &lt;p&gt;You can also add things like a pixel tolerance threshold (e.g., flag only if &amp;gt;1%
 of pixels changed) if you encounter minor test flakiness. I don't necessarily
@@ -681,8 +733,9 @@ like this:&lt;/p&gt;
 &lt;p&gt;"Ralph is an autonomous AI agent loop that runs repeatedly until all PRD items
 are complete."&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;It references the term PRD repeatedly without ever defining it (feel free to
-search in their readme to see).&lt;/p&gt;
+&lt;p&gt;It references the term PRD repeatedly without ever really explaining it (it is
+spelled out as "Product Requirements Documents" partway down the readme, but
+that's about it).&lt;/p&gt;
 &lt;p&gt;&lt;img src="/media/prd2.png" alt="picture lovingly handmade using silly gimp fx"&gt;&lt;/p&gt;
 &lt;p&gt;I've worked in software for many years now (ow my back) and hadn't come across
 the word &lt;a href="https://en.wikipedia.org/wiki/Product_requirements_document"&gt;PRD&lt;/a&gt;...So
@@ -761,8 +814,8 @@ just driving Claude manually you don't need any of it. A plain &lt;code&gt;PRD.m
 &lt;code&gt;todo.md&lt;/code&gt;) is fine.&lt;/p&gt;
 &lt;h2 id="footnote-3---why-the-ralph-repo-uses-json"&gt;&lt;a href="#footnote-3---why-the-ralph-repo-uses-json" style="margin-right: 10px"&gt;#&lt;/a&gt;Footnote 3 - Why the Ralph repo uses JSON&lt;/h2&gt;
 &lt;p&gt;There are reasons to not pass the entire todo list to the agent every time so
-the ralph json format can be useful for this, but worth just understanding the
-basic toolkit&lt;/p&gt;</description>
+the ralph json format can be useful for this, but I think it's worth
+understanding the plain TODO list version first&lt;/p&gt;</description>
 </item><item>
 <title>Using tree sitter for syntax highlighting on the blog</title>
 <link>https://cmdcolin.github.io/posts/2026-02-08-treesitterblog</link>
