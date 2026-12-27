@@ -19,7 +19,8 @@ Most messy booleans are actually one of five things:
     their choice isn't lost (`labels.show` + `labels.placement`, not
     `labels: "none" | "top" | "bottom"`).
   - Leave flags separate if both can be on at once (e.g., bold and italic).
-- **A number:** `enableRetry` → `retry.count`, where 0 means off.
+- **A number:** `enableRetry` + `retryCount` → `retry.count`, where 0 means off.
+  That is fine when nobody needs the old number back.
 - **Several settings:** `compactMode: true` → expose the parts (`sidebar.show`,
   `text.size`, `rows.spacing`) and keep the shortcut as an optional preset that
   the parts override.
@@ -39,8 +40,8 @@ For plain on/off settings, name the thing, then say whether it is on:
   `enableCache`.
 - No negatives, so `noCache: false` becomes `cache.enabled: true`. The default
   flips with the name, and old configs need their value inverted.
-- No verb in the name, so there is one spelling to remember instead of `show`,
-  `draw`, `use` and `enable`.
+- No verb in the thing's name, so the ending is always `.show` or `.enabled`
+  instead of a mix of `hide`, `draw`, `display`, `use` and `no`.
 - New options then have a place to go (`header.search.show` instead of
   `hideHeaderSearch`).
 
@@ -58,7 +59,7 @@ For plain on/off settings, name the thing, then say whether it is on:
 - It can be a lot of work. We did this for [JBrowse](https://jbrowse.org), a
   genome browser I work on, and it took more than a month. A few old settings
   had no equivalent, and we can't rewrite other people's plugins.
-- Coding agents might change the equation too. Short flags like `hideHeader` are
+- Coding agents might change the equation. Short flags like `hideHeader` are
   easier to type by hand, but if an agent is writing the config, maybe being
   consistent matters more.
 
